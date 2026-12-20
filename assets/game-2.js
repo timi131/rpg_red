@@ -8,6 +8,7 @@ function editorCellClick(index){
   const obj=OBJECTS[brush],id='custom_'+Date.now()+'_'+Math.floor(Math.random()*10000);
   const node={id,name:obj.name,icon:obj.icon,x,y,type:brush,links:[],guard:obj.guard||0,rate:obj.rate||0,desc:obj.desc};
   if(brush==='chest'||brush==='artifact')node.found=false;
+  if(brush==='town'){node.people=Number($('townRace').value)||0;node.name=KINGDOM_TEMPLATES[node.people].capital;node.free=true;node.guard=6}
   if(NODES.length){const nearest=NODES.reduce((best,n)=>Math.hypot((n.x-x)*14,(n.y-y)*9)<Math.hypot((best.x-x)*14,(best.y-y)*9)?n:best,NODES[0]);node.links.push(nearest.id);nearest.links=nearest.links||[];if(!nearest.links.includes(id))nearest.links.push(id)}
   NODES.push(node);if(!traversable(index))mapTerrain[index]='plain';if(state)state.nodes[id]={owner:null,guard:node.guard,garrison:0,found:false};
   selectedEditorNode=id;setEditorStatus(`Добавлен объект «${obj.name}».`);
@@ -131,7 +132,7 @@ function generateWorld(){
   if(mapTerrain[index]==='water')mapTerrain[index]='plain';
  });
  connectGeneratedNodes(nodes);
- NODES=nodes;settleMap(true);
+ NODES=nodes;assignPeoples();settleMap(true);
  currentMapName=({continent:'Земли Георганда',islands:'Острова Георганда',archipelago:'Архипелаг Георганда'})[type]+' — '+({small:'малый мир',medium:'средний мир',large:'большой мир',huge:'огромный мир'})[size];
  $('mapNameInput').value=currentMapName;
  if(state){
@@ -169,7 +170,7 @@ function validateMapData(data){
 function importMapFile(file){
  if(!file)return;const reader=new FileReader();
  reader.onload=()=>{try{
-  const data=validateMapData(JSON.parse(reader.result));NODES=JSON.parse(JSON.stringify(data.nodes));
+  const data=validateMapData(JSON.parse(reader.result));NODES=JSON.parse(JSON.stringify(data.nodes));NODES.filter(n=>n.type==='town').forEach((n,i)=>{if(!PEOPLES[n.people])n.people=i%6});
   setMapDimensions(data.grid?.columns||14,data.grid?.rows||9);
   mapTerrain=Array.isArray(data.terrain)&&data.terrain.length===GRID_COLS*GRID_ROWS?data.terrain:Array(GRID_COLS*GRID_ROWS).fill('plain');
   worldSettings={...worldSettings,...(data.settings||{})};
@@ -208,10 +209,10 @@ function render(){
   if(isPlayerOwner(d.owner))b.classList.add('owned');else if(d.owner)b.classList.add('enemyOwned');
   if(d.owner)b.style.setProperty('--kingdom-color',kingdomColor(d.owner));
   if(d.guard>0)b.classList.add('guarded');
-  b.title=n.name+(d.owner?' · '+kingdomLabel(d.owner):'');
+  b.title=n.name+(n.type==='town'?' · '+PEOPLES[nation(n)].name:'')+(d.owner?' · '+kingdomLabel(d.owner):'');
   b.setAttribute('aria-label',b.title);
   const icon=document.createElement('span'),label=document.createElement('span');
-  icon.className='icon';const art=siteArt(n.type);
+  icon.className='icon';const art=n.type==='town'?siteArt(n.type).replaceAll('#256681',PEOPLES[nation(n)].roof):siteArt(n.type);
   if(art){icon.innerHTML=art;b.classList.add('building-pin')}else icon.textContent=n.icon;
   label.className='place';label.textContent=n.name;
   b.append(icon,label);
@@ -220,7 +221,7 @@ function render(){
  });
  const p=getNode(state.playerPos)||getNode('town')||NODES[0];$('heroToken').style.left=p.x+'%';$('heroToken').style.top=p.y+'%';$('heroToken').innerHTML=figure(h.id);$('enemyToken').innerHTML=figure('raider');
  const e=getNode(state.enemyPos)||getNode('enemycamp')||NODES[NODES.length-1];$('enemyToken').style.left=e.x+'%';$('enemyToken').style.top=e.y+'%';
- $('enemyToken').hidden=!state.explored[square(e)];
+ $('enemyToken').hidden=!state.explored[square(e)]||isPlayerOwner(state.nodes[e.id]?.owner);
  $('heroToken').classList.toggle('traveller',!landmark(here()));
  layoutAtlas();
  $('endDay').disabled=state.won||state.lost;

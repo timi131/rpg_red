@@ -341,7 +341,7 @@ main{max-width:1880px;padding:12px}
 #cityDesc,#siteDesc{color:#d6cdb3}
 #townFunds{color:#ffde93;font-weight:600}
 #townView{position:relative;width:100%;aspect-ratio:2;isolation:isolate;border-block:1px solid #bb985d;box-sizing:content-box}
-#townView svg{display:block;width:100%;height:100%;position:absolute;inset:0}
+#townView>svg{display:block;width:100%;height:100%;position:absolute;inset:0}
 .townPin{position:absolute;transform:translate(-50%,-25%);border-radius:5px;padding:4px 8px;font:600 clamp(12px,1.1vw,15px) system-ui;color:#fff1bf;background:#0d2422ee;white-space:nowrap;box-shadow:0 3px 8px #16201888;border-color:#efc078}
 .townPin:before{content:'';position:absolute;bottom:100%;left:0;width:100%;height:clamp(22px,5vw,70px)}
 .townPin.plot{background:#362c22e8;border-style:dashed}
@@ -380,3 +380,38 @@ main{max-width:1880px;padding:12px}
 }
 @media(max-width:720px){.townPin:before{height:20px}}
 body:has(#cityModal.open){overflow:hidden}
+
+.origin{margin:0 auto 18px;padding:10px 0;border-block:1px solid #84673d}
+.origin label{color:#f6d694;font-size:18px;margin-right:12px}
+.origin select,#townRace{font:15px system-ui;padding:8px;background:#1b352e;color:#fff0c9;border:1px solid #977942;border-radius:6px;max-width:100%}
+#lineage{display:flex;justify-content:center;align-items:center;gap:22px;margin-top:6px;color:#d1c8a5;font:14px system-ui}
+#lineage div{display:flex;gap:16px}
+#lineage span{display:flex;align-items:center;gap:4px;color:#fff2d4}
+#lineage svg,.portraitUnit svg{width:54px;height:54px}
+.portraitUnit{float:left;margin-right:7px}
+#tree{width:min(730px,96vw);padding:12px;max-height:90svh}
+#tree .townTop{position:sticky;top:0}
+#tree p{font:14px/1.4 system-ui}
+.branch{display:flex;align-items:center;gap:16px;padding:3px 0;position:relative}
+.branch .branch:before{content:'←';position:absolute;left:-16px;color:#efcf91}
+#treeList>.branch{border-top:1px solid #876c4266;padding:8px 0}
+#treeList button{font-size:13px;padding:6px 9px;min-width:90px}
+#townArmy{max-width:60%;font-size:13px;overflow-wrap:anywhere}
+.captain{font:18px Georgia;position:absolute;color:#ffe49d;top:-14%;left:0;text-shadow:1px 1px 3px black}
+@media(max-width:720px){
+ #townArmy{max-width:100%}
+ #lineage{flex-direction:column;gap:5px;font-size:11px}
+ #lineage span{flex-direction:column;max-width:27vw}
+ #townList{grid-template-columns:repeat(3,1fr)}
+ #treeList button{min-width:0;font-size:11px;padding:4px}
+ #treeName{font-size:16px}
+ #tree .townTop{position:static}
+ #treeOpen{order:4}
+ .townTop #townFunds{width:auto}
+}
+
+#townView svg.person{width:100px;height:100px}
+#treeList{overflow-x:auto}
+#treeList .branch{width:max-content}
+#treeList>.branch{min-width:100%}
+#townView .townPin{font-size:clamp(11px,1.05vw,14px)}

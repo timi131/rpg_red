@@ -12,7 +12,7 @@ function showNodeAction(id){
  const box=$('actionButtons');box.innerHTML='';
  const add=(txt,fn,cls='')=>{const b=document.createElement('button');b.textContent=txt;if(cls)b.className=cls;b.onclick=fn;box.append(b)};
  if(at&&n.type==='town'&&isPlayerOwner(d.owner))add('Открыть город',openCity,'primary');
- if(at&&n.type==='town'&&!isPlayerOwner(d.owner))add('Атаковать столицу',()=>startBattle(id),'primary');
+ if(at&&n.type==='town'&&!isPlayerOwner(d.owner))add(n.free?'Атаковать город':'Атаковать столицу',()=>startBattle(id),'primary');
  if(at&&n.type==='chest'&&!d.found)add('Открыть сундук',()=>collectChest(id),'primary');
  if(at&&n.type==='artifact'&&d.guard)add('Вступить в бой',()=>startBattle(id),'primary');
  if(at&&n.type==='artifact'&&!d.guard&&!d.found)add('Забрать артефакт',()=>collectArtifact(id),'primary');
@@ -44,7 +44,7 @@ function renderRoster(){
  state.roster.forEach((r,i)=>{
   const h=heroById(r.id),b=document.createElement('button');
   b.className='roster-item'+(i===state.activeIndex?' active':'');
-  b.textContent=`${h.face} ${h.name} · ${r.troops} бойц.`;
+  b.textContent=h.name+' · '+composition(r);
   b.title=`Позиция: ${getNode(r.pos).name}; артефактов: ${(r.artifacts||[]).length}`;
   b.onclick=()=>switchHero(i);list.append(b);
  });
@@ -66,8 +66,8 @@ function transferTroops(){
  const idx=Number($('transferTarget').value),target=state.roster[idx];
  if(!target||target.pos!==state.playerPos){showToast('Герои должны находиться в одной точке.');return}
  if(state.troops<3){showToast('Нужно оставить себе хотя бы одного бойца.');return}
- const giver=state.roster[state.activeIndex],moved=Math.min(2,archers(giver));
- target.ranged=archers(target)+moved;giver.ranged=archers(giver)-moved;
+ const giver=state.roster[state.activeIndex];
+ maintainRanks(target).push(...maintainRanks(giver).splice(-2));
  state.troops-=2;target.troops+=2;state.roster[state.activeIndex].troops=state.troops;syncPlayerKingdom();
  log(`Передано два бойца герою ${heroById(target.id).name}.`);render();
 }
@@ -82,7 +82,7 @@ function hireHero(){
  if(state.roster.length>=3){showToast('В отряде может быть не больше трёх героев.');return}
  if(!id){showToast('В таверне больше нет свободных героев.');return}
  if(state.gold<250){showToast('Нужно 250 золота для найма героя.');return}
- state.gold-=250;state.roster.push({id,pos:state.playerPos,troops:4,hp:100,artifacts:[]});syncPlayerKingdom();
+ state.gold-=250;const k=nation(atTown())*3;state.roster.push({id,ranks:[k,k,k,k+1],pos:state.playerPos,troops:4,hp:100,artifacts:[]});syncPlayerKingdom();
  log(`В таверне нанят герой ${heroById(id).name}. Он ожидает в столице с четырьмя бойцами.`);
  updateHireOptions();render();showToast('Новый герой присоединился к походу.');
 }

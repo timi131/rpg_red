@@ -52,13 +52,13 @@ function syncPlayerKingdom(){
  const k=playerKingdom();if(!k)return;
  if(state.roster?.[state.activeIndex]){
   const active=state.roster[state.activeIndex];
-  active.troops=state.troops;active.ranged=archers(active);
+  active.troops=state.troops;maintainRanks(active);
  }
  k.gold=state.gold;k.wood=state.wood;k.crystal=state.crystal;
  k.army=state.roster?.length?state.roster.reduce((sum,r)=>sum+(r.troops||0),0):state.troops;
 }
 function setupKingdoms(){
- const capitals=NODES.filter(n=>n.type==='town');
+ const capitals=NODES.filter(n=>n.type==='town'&&!n.free);
  const capitalList=capitals.length?capitals.slice():[];
  if(capitalList.length<2){
   const fort=getNode('enemycamp');
@@ -81,6 +81,9 @@ function setupKingdoms(){
  NODES.forEach(n=>{
   const d=state.nodes[n.id]||(state.nodes[n.id]={owner:null,guard:n.guard||0,garrison:0,found:false});
   const faction=factions.find(k=>k.capitalId===n.id);
+  if(n.type==='town'&&n.id!=='town'&&!d.city){
+   const c=townData(n);c.level.archery=1;c.stock.archery=growth(c,'archery');
+  }
   if(faction){d.owner=faction.id;d.guard=0;d.garrison=faction.ai?6:0}
  });
  syncPlayerKingdom();
@@ -95,7 +98,7 @@ function renderKingdomPanel(){
   card.style.setProperty('--kingdom-color',k.color);
   const title=document.createElement('h3');title.textContent=(k.id===state.playerKingdomId?'👑 ':'')+k.name;
   const meta=document.createElement('div');meta.className='kingdom-meta';
-  meta.textContent=`${capital?.name||'Столица утрачена'} · ${k.ai?'ИИ':'Твоя фракция'}${k.alive?'':' · пало'}`;
+  meta.textContent=`${capital?.name||'Столица утрачена'} · ${PEOPLES[nation(capital)].name} · ${k.ai?'ИИ':'Твоя фракция'}${k.alive?'':' · пало'}`;
   const stats=document.createElement('div');stats.className='kingdom-stats';
   stats.innerHTML=`<span>🪙 ${k.gold}</span><span>🪵 ${k.wood}</span><span>💎 ${k.crystal}</span>`;
   const army=document.createElement('div');army.className='kingdom-army';army.textContent=`⚔️ Армия: ${k.army} бойцов`;
@@ -103,7 +106,7 @@ function renderKingdomPanel(){
  });
 }
 function newGame(){
- loadSavedMapTemplate();settleMap();
+ loadSavedMapTemplate();assignPeoples();settleMap();
  const startNode=getNode('town')||NODES[0],enemyNode=getNode('enemycamp')||NODES[NODES.length-1];
  state={hero:selectedHero.id,day:1,gold:150,wood:3,crystal:2,troops:8,playerPos:startNode.id,enemyPos:enemyNode.id,enemyStrength:9,moves:2,enemyMoves:1,wall:false,won:false,lost:false,spellUsed:false,enemyTarget:null,activeIndex:0,
   roster:[{id:selectedHero.id,pos:startNode.id,troops:8,hp:100,artifacts:[]}],
@@ -134,7 +137,7 @@ function loadSavedMapTemplate(){
   const raw=localStorage.getItem('georgrandCustomMap');
   if(raw){const data=JSON.parse(raw);if(Array.isArray(data.nodes)&&data.nodes.length>=2){NODES=JSON.parse(JSON.stringify(data.nodes));const cols=data.grid?.columns||14,rows=data.grid?.rows||9;setMapDimensions(cols,rows);mapTerrain=Array.isArray(data.terrain)&&data.terrain.length===GRID_COLS*GRID_ROWS?data.terrain.slice():Array(GRID_COLS*GRID_ROWS).fill('plain');worldSettings={...worldSettings,...(data.settings||{})};currentMapName=(data.name||'Моя карта').slice(0,40);$('mapNameInput').value=currentMapName;return}}
  }catch(e){}
- NODES=JSON.parse(JSON.stringify(BASE_NODES));whiteRidge();worldSettings={size:'medium',type:'continent',kingdoms:3,players:2};currentMapName='Белый Кряж';
+ NODES=JSON.parse(JSON.stringify(BASE_NODES));whiteRidge();addFreeTowns();worldSettings={size:'medium',type:'continent',kingdoms:3,players:2};currentMapName='Белый Кряж';
  $('mapNameInput').value=currentMapName;
 }
 function setMapDimensions(cols,rows){

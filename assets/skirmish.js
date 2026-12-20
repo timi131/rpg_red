@@ -27,12 +27,29 @@ function beginSkirmish(){
  function unit(name,kind,enemy,at,hp,count,ranged=false){
   if(count&&hp>0)units.push({name,kind,enemy,at,hp,max:hp,count,ranged,guard:false});
  }
- const friends=archers(state.roster[state.activeIndex]),foes=Math.floor(battle.enemyPower/3);
- const rear=friends?Math.floor(battle.playerHp*.32):0,back=foes?Math.floor(battle.enemyHp*.32):0;
- unit(h.name,state.hero,false,19,battle.playerHp-rear,Math.max(1,state.troops-friends));
- unit('Чёрная стража','raider',true,25,battle.enemyHp-back,battle.enemyPower-foes);
- unit('Следопыты','ranger',false,27,rear,friends,true);
- unit('Охотники','hunter',true,17,back,foes,true);
+ const squads=groups(state.roster[state.activeIndex]);
+ const target=getNode(battle.node),town=target.type==='town'&&!battle.enemyHero;
+ const defenders=town?nation(target)*3:null;
+ const foeCount=Math.floor(battle.enemyPower/3);
+ const starts=[19,27,1,36,10,28,18,0,9,37,2,11,20,29,38,3,12,21];
+ const back=foeCount?Math.floor(battle.enemyHp*.32):0;
+ function deploy(name,code,enemy,at,hp,count,leader=false){
+  const race=PEOPLES[Math.floor(code/3)],tier=code%3;
+  units.push({name,kind:leader?state.hero:'creature',code,enemy,at,hp,max:hp,count,ranged:tier===1,
+   guard:false,power:race.power[tier],armor:race.armor[tier]});
+ }
+ squads.forEach(({name,size,code},i)=>{
+  const hp=battle.playerHp*size/state.troops;
+  deploy(i===0?h.name+' · '+name:name,code,false,starts[i],hp,size,i===0);
+  if(i===0){
+   if(town)deploy(PEOPLES[nation(target)].names[0],defenders,true,25,battle.enemyHp-back,battle.enemyPower-foeCount);
+   else unit('Чёрная стража','raider',true,25,battle.enemyHp-back,battle.enemyPower-foeCount);
+  }
+ });
+ if(foeCount){
+  if(town)deploy(PEOPLES[nation(target)].names[1],defenders+1,true,17,back,foeCount);
+  else unit('Охотники','hunter',true,17,back,foeCount,true);
+ }
  Object.assign(battle,{units,turn:0,busy:false});
  $('battleTitle').textContent='Битва · '+getNode(battle.node).name;
  $('battleLog').textContent='Выбери подсвеченную клетку или противника. Лучники стреляют через всё поле.';
@@ -40,7 +57,7 @@ function beginSkirmish(){
 }
 function targetsFor(u){
  return living().filter(v=>v.enemy!==u.enemy).map(v=>({v,path:hexPath(u.at,v.at)}))
- .filter(t=>t.path.length).sort((a,b)=>a.path.length-b.path.length);
+ .filter(t=>t.path.length||u.ranged).sort((a,b)=>a.path.length-b.path.length);
 }
 function paintField(){
  const field=$('field'),u=actor();
@@ -49,7 +66,7 @@ function paintField(){
  $('initiative').textContent='Раунд '+battle.round+'   ·   '+(u.enemy?'Ход врага':'Твой ход')+'   ·   '+u.name+'  ×'+countOf(u);
  $('attackBtn').disabled=$('defendBtn').disabled=$('retreatBtn').disabled=!own;
  $('spellBtn').disabled=!own||battle.spellUsed||u.kind!==state.hero;
- $('attackBtn').textContent=u.ranged?'Выстрел':targetsFor(u)[0]?.path.length>4?'Сблизиться':'Атаковать';
+ $('attackBtn').textContent=u.ranged?'Выстрел':!targetsFor(u).length?'Оборона':targetsFor(u)[0]?.path.length>4?'Сблизиться':'Атаковать';
  for(let i=0;i<boardWidth*boardHeight;i++){
   const cell=document.createElement('button'),v=occupant(i);
   const y=Math.floor(i/boardWidth);
@@ -59,7 +76,7 @@ function paintField(){
    cell.classList.add(v.enemy?'foe':'ally');
    if(v===u)cell.classList.add('acting');
    cell.id='piece'+battle.units.indexOf(v);
-   cell.innerHTML=figure(v.kind)+'<span class="stack">'+(v.guard?'◆ ':'')+countOf(v)+'</span><span class="vital" style="width:'+v.hp/v.max*72+'%"></span>';
+   cell.innerHTML=(v.code==null?figure(v.kind):creature(v.code))+(v.kind===state.hero?'<i class="captain">♛</i>':'')+'<span class="stack">'+(v.guard?'◆ ':'')+countOf(v)+'</span><span class="vital" style="width:'+v.hp/v.max*72+'%"></span>';
    cell.title=v.name+' · '+Math.ceil(v.hp)+' здоровья · '+(v.ranged?'Стрелки':'Ближний бой');
    cell.setAttribute('aria-label',cell.title);
   }else if(own&&hexPath(u.at,i).length===2)cell.classList.add('step');
@@ -92,6 +109,7 @@ async function strike(u,v,spell){
  }
  const h=heroById(state.hero);
  let amount=spell?h.spellDamage+(state.roster[state.activeIndex].runes?10:0)+(h.id==='shoroh'?4:0):(u.enemy?battle.enemyPower*1.9:battle.playerPower*1.45)*(u.ranged?.75:1)*(.7+.3*countOf(u)/u.count);
+ if(!spell)amount*=(u.power||1)*(1-(v.armor||0)/100);
  if(v.guard)amount*=.5;
  if(u.enemy&&h.id==='torvald')amount*=.68;
  amount=Math.max(1,Math.round(amount));v.hp=Math.max(0,v.hp-amount);
@@ -106,7 +124,7 @@ async function orderHex(i,command=''){
  if(spell&&(battle.spellUsed||u.kind!==state.hero))return;
  if(command!=='guard'&&target?.enemy===u.enemy)return;
  const path=command==='guard'?[]:hexPath(u.at,i);
- if(command!=='guard'&&(!path.length||!target&&path.length>3))return;
+ if(command!=='guard'&&(!path.length&&!(target&&(u.ranged||spell))||!target&&path.length>3))return;
  battle.busy=true;paintField();
  if(command==='guard'){
   u.guard=true;$('battleLog').textContent=u.name+' держит оборону. Урон снижен вдвое до следующего хода.';
@@ -130,9 +148,9 @@ async function orderHex(i,command=''){
   battle.busy=true;
   await delayFight(520);
   battle.busy=false;
-  await orderHex(targetsFor(actor())[0].v.at);
+  const next=targetsFor(actor())[0];if(next)await orderHex(next.v.at);else await orderHex(actor().at,'guard');
  }
 }
-function playerAttack(){if(battle&&!actor().enemy)orderHex(targetsFor(actor())[0].v.at)}
-function castSpell(){if(battle&&!actor().enemy)orderHex(targetsFor(actor())[0].v.at,'spell')}
+function playerAttack(){if(battle&&!actor().enemy){const t=targetsFor(actor())[0];if(t)orderHex(t.v.at);else defend()}}
+function castSpell(){if(battle&&!actor().enemy)orderHex((targetsFor(actor())[0]?.v||living().find(u=>u.enemy)).at,'spell')}
 function defend(){if(battle&&!actor().enemy)orderHex(actor().at,'guard')}
