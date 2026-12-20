@@ -1,5 +1,6 @@
 // Adventure map: one logical square is 100 world pixels.
-const costs={plain:2,road:1,swamp:4,snow:3};
+const costs={plain:2,road:1,swamp:4,snow:3,cave:3};
+function terrainCost(i,known){const t=mapTerrain[i];return (t==='water'&&known&&state.roster[state.activeIndex].ship?2:costs[t])+(known&&state.weather==='Дождь'&&t==='swamp'?1:0)}
 const daily=id=>{
  const r=state?.roster.find(x=>x.id===id);
  return (id==='shoroh'?16:14)+(r?modifiers(r).stride:0);
@@ -77,13 +78,15 @@ function uncover(i){
 }
 // Dijkstra with diagonal corner checks and terrain-dependent entry costs.
 function findPath(from,to,known=true){
- if(!traversable(to))return null;
- const queue=new Set([from]),dist=mapTerrain.map(()=>Infinity),prev=[];
+ if(!Number.isFinite(terrainCost(to,known)))return null;
+ const queue=[[from,0]],dist=mapTerrain.map(()=>Infinity),prev=[];
+ const score=(i,d)=>d+Math.max(Math.abs(col(i)-col(to)),Math.abs(row(i)-row(to)));
+ function push(v){let i=queue.length;queue.push(v);while(i){const p=(i-1)>>1;if(queue[p][1]<=v[1])break;queue[i]=queue[p];i=p}queue[i]=v}
+ function pop(){const a=queue[0],z=queue.pop();if(queue.length){let i=0;while(i*2+1<queue.length){let j=i*2+1;if(j+1<queue.length&&queue[j+1][1]<queue[j][1])j++;if(queue[j][1]>=z[1])break;queue[i]=queue[j];i=j}queue[i]=z}return a}
+ queue[0][1]=score(from,0);
  dist[from]=0;
- while(queue.size){
-  let i;
-  for(const j of queue)if(i===undefined||dist[j]<dist[i])i=j;
-  queue.delete(i);
+ while(queue.length){
+  const [i,priority]=pop();if(priority!==score(i,dist[i]))continue;
   if(i===to){
    const steps=[];
    for(let j=i;j!==from;j=prev[j])steps.push({i:j,total:dist[j]});
@@ -95,10 +98,10 @@ function findPath(from,to,known=true){
   }
   for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
    const x=col(i),y=row(i),j=cellAt(x+dx,y+dy);
-   if(!traversable(j)||known&&!state.explored[j])continue;
-   if(dx&&dy&&(!traversable(cellAt(x+dx,y))||!traversable(cellAt(x,y+dy))))continue;
-   const value=dist[i]+costs[mapTerrain[j]]+(dx&&dy?1:0);
-   if(value<dist[j]){prev[j]=i;dist[j]=value;queue.add(j)}
+   if(!Number.isFinite(terrainCost(j,known))||known&&!state.explored[j])continue;
+   if(dx&&dy&&(!Number.isFinite(terrainCost(cellAt(x+dx,y),known))||!Number.isFinite(terrainCost(cellAt(x,y+dy),known))))continue;
+   const value=dist[i]+terrainCost(j,known)+(dx&&dy?1:0);
+   if(value<dist[j]){prev[j]=i;dist[j]=value;push([j,score(j,value)])}
   }
  }
  return null;
@@ -138,7 +141,7 @@ async function travel(){
  const {steps,goal}=plan;
  const today=steps.filter(s=>s.total<=state.moves);
  if(!today.length)return;
- const last=today.at(-1),n=landmark(last.i);
+ let last=today.at(-1),n=landmark(last.i);
  const token=$('heroToken'),r=state.roster[state.activeIndex];
  marching=true;
  $('gameScreen').inert=true;$('gameTools').inert=true;
@@ -172,6 +175,7 @@ async function travel(){
    $('mapStatus').textContent='Движение · '+state.moves+' / '+daily(state.hero);
    $('actionText').textContent=getNode(state.playerPos).name+' · осталось '+state.moves+' очк.';
    drawRoutes();
+   if(state.kingdoms.some(k=>k.ai&&k.alive&&enemyCell(k)===step.i)){last=step;n=landmark(step.i);break}
   }
   if(last.i===goal)delete r.goal;
   actionNode=n?.id||null;
@@ -179,7 +183,7 @@ async function travel(){
  }finally{
   token.classList.remove('walking','west');marching=false;
   $('gameScreen').inert=false;$('gameTools').inert=false;
-  render();followHero();
+  render();followHero();encounterEnemy();
  }
 }
 function followHero(){
@@ -190,13 +194,14 @@ function followHero(){
 }
 function tapMap(e){
  const box=$('mapWorld').getBoundingClientRect();
- inspectCell(cellAt(Math.floor((e.clientX-box.left)/mapZoom/100),Math.floor((e.clientY-box.top)/mapZoom/100)));
+ const i=cellAt(Math.floor((e.clientX-box.left)/mapZoom/100),Math.floor((e.clientY-box.top)/mapZoom/100));if(editorMode&&!editorPanMode&&i>=0)editorCellClick(i);else inspectCell(i);
 }
 function drawRoutes(){
  const canvas=$('fog');
- if(canvas.width!==WORLD_W||canvas.height!==WORLD_H){canvas.width=WORLD_W;canvas.height=WORLD_H}
+ const scale=Math.max(1,Math.ceil(Math.max(WORLD_W,WORLD_H)/2400)),w=Math.ceil(WORLD_W/scale),h=Math.ceil(WORLD_H/scale);
+ if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;canvas.style.width=WORLD_W+'px';canvas.style.height=WORLD_H+'px'}
  const ctx=canvas.getContext('2d');
- ctx.clearRect(0,0,WORLD_W,WORLD_H);
+ ctx.setTransform(1/scale,0,0,1/scale,0,0);ctx.clearRect(0,0,WORLD_W,WORLD_H);
  if(editorMode)return;
  mapTerrain.forEach((kind,i)=>{
   const x=col(i)*100,y=row(i)*100;
@@ -236,3 +241,4 @@ $('miniMap').onclick=e=>{
  mapPanY=$('mapCanvas').clientHeight/2-(e.clientY-r.top)/r.height*WORLD_H*mapZoom;
  applyMapTransform();
 };
+

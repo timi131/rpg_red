@@ -1,16 +1,16 @@
 function finishBattle(win){
  const id=battle.node,n=getNode(id),h=heroById(state.hero);$('battleModal').classList.remove('open');
  if(win){
-  if(!state.nodes[id].awarded&&!battle.enemyHero){
+  if(!battle.enemyHero&&!state.nodes[id].awarded){
    state.nodes[id].awarded=true;
    gainXP(60+8*battle.enemyPower);
    if(['ruins','town','tower','mountain','forest'].includes(n.type))findRelic();
   }
-  const d=state.nodes[id],oldOwner=battle.targetOwner;state.playerHp=100;const roster=state.roster[state.activeIndex];
+  const d=state.nodes[id]||{},oldOwner=battle.targetOwner;state.playerHp=100;const roster=state.roster[state.activeIndex];
   const casualties=battle.units.filter(u=>!u.enemy).flatMap(u=>Array(u.count-countOf(u)).fill(u.code));
   for(const k of casualties){const i=roster.ranks.indexOf(k);if(i>=0&&roster.ranks.length>1)roster.ranks.splice(i,1)}
   state.troops=roster.ranks.length;
-  if(battle.enemyHero){state.enemyStrength=Math.max(5,(state.enemyStrength||9)-2);state.enemyPos='enemycamp';state.gold+=75;log('Вражеский герой разбит и отступает. Найдено 75 золотых.');state.roster[state.activeIndex].troops=state.troops;state.roster[state.activeIndex].hp=state.playerHp;syncPlayerKingdom();battle=null;actionNode=null;render();return}
+  if(battle.enemyHero){const k=kingdomById(battle.enemyKingdom);if(k){k.army=Math.max(3,Math.floor(k.army/3));k.cell=square(getNode(k.capitalId))}state.enemyStrength=Math.max(5,(state.enemyStrength||9)-2);state.enemyPos='enemycamp';state.gold+=75;log('Вражеский герой разбит и отступает. Найдено 75 золотых.');state.roster[state.activeIndex].troops=state.troops;state.roster[state.activeIndex].hp=state.playerHp;syncPlayerKingdom();battle=null;actionNode=null;render();return}
   d.guard=0;d.owner=state.playerKingdomId;d.garrison=Math.max(4,h.id==='adelin'?7:5);
   const defeated=kingdomById(oldOwner);
   if(defeated&&defeated.capitalId===id){defeated.alive=false;defeated.army=0;log(`Столица пала! Королевство «${defeated.name}» потеряло свою корону.`)}
@@ -23,7 +23,7 @@ function finishBattle(win){
  }else{
   state.playerHp=65;state.troops=Math.max(1,state.troops-2);state.playerPos=state.playerCapitalId||'town';state.moves=0;syncPlayerKingdom();log(`Поражение у объекта «${n.name}». Герой отступает в столицу.`);
  }
- battle=null;actionNode=win?id:null;render();if(!win)followHero();
+ battle=null;actionNode=win?id:null;campaignResult();render();if(!win)followHero();
 }
 function moveEnemy(){
  if((state.kingdoms||[]).length>1)return;
@@ -51,7 +51,7 @@ function kingdomIncome(k){
  const income={gold:0,wood:0,crystal:0};
  NODES.forEach(n=>{
   if(state.nodes[n.id]?.owner!==k.id)return;
-  if(n.type==='town'&&isPlayerOwner(k.id))income.gold+=tax(townData(n));
+  if(n.type==='town')income.gold+=tax(townData(n));
   if(n.type==='gold')income.gold+=n.rate||40;
   if(n.type==='wood')income.wood+=n.rate||2;
   if(n.type==='crystal')income.crystal+=n.rate||1;
@@ -59,33 +59,7 @@ function kingdomIncome(k){
  k.gold+=income.gold;k.wood+=income.wood;k.crystal+=income.crystal;
  return income;
 }
-function runKingdomAI(k){
- if(!k.ai||!k.alive)return;
- if(k.gold>=60&&k.wood>=1){k.gold-=60;k.wood-=1;k.army+=3}
- const owned=NODES.filter(n=>state.nodes[n.id]?.owner===k.id);
- const targets=NODES.filter(n=>['gold','wood','crystal'].includes(n.type)&&!state.nodes[n.id]?.owner);
- let target=targets.sort((a,b)=>{
-  const da=owned.length?Math.min(...owned.map(o=>distance(o.id,a.id))):999;
-  const db=owned.length?Math.min(...owned.map(o=>distance(o.id,b.id))):999;
-  return da-db;
- })[0];
- if(target&&k.army>=Math.max(5,(target.guard||0)+2)){
-  const cost=Math.max(2,Math.min(4,Math.ceil((target.guard||0)/3)));
-  k.army-=cost;const d=state.nodes[target.id];d.owner=k.id;d.guard=0;d.garrison=cost+1;
-  log(`Королевство «${k.name}» захватило объект «${target.name}».`);
-  return;
- }
- const rivals=NODES.filter(n=>['gold','wood','crystal'].includes(n.type)&&state.nodes[n.id]?.owner&&state.nodes[n.id].owner!==k.id);
- const rival=rivals.sort((a,b)=>{
-  const da=owned.length?Math.min(...owned.map(o=>distance(o.id,a.id))):999;
-  const db=owned.length?Math.min(...owned.map(o=>distance(o.id,b.id))):999;
-  return da-db;
- })[0];
- if(rival&&k.army>(state.nodes[rival.id].garrison||0)+8){
-  k.army-=4;state.nodes[rival.id].owner=k.id;state.nodes[rival.id].garrison=4;
-  log(`Королевство «${k.name}» отняло шахту «${rival.name}» у соперника.`);
- }
-}
+function runKingdomAI(k){runCampaignAI(k)}
 function randomEvent(){
  const roll=Math.random();
  if(roll<0.22){const amount=35+Math.floor(Math.random()*46);state.gold+=amount;log(`Случайное событие: путники оставили в лагере ${amount} золотых.`);showToast(`Находка: +${amount} золота`)}
@@ -96,6 +70,7 @@ function randomEvent(){
  else log('Случайное событие: над Белым Кряжем пронёсся холодный ветер. Ночь прошла спокойно.');
 }
 function endDay(){
+ if(state.seats){multiplayerEnd();return}
  if(state.won||state.lost)return;
  syncPlayerKingdom();
  const playerIncome=kingdomIncome(playerKingdom());
@@ -106,11 +81,11 @@ function endDay(){
   if(income.gold+income.wood+income.crystal>0)log(`Королевство «${k.name}» получило доход: +${income.gold} золота, +${income.wood} древесины, +${income.crystal} кристаллов.`);
   runKingdomAI(k);
  });
- moveEnemy();randomEvent();syncPlayerKingdom();state.day++;weeklyMuster();for(const r of state.roster){r.points=daily(r.id);restMana(r)}state.moves=daily(state.hero);state.roster[state.activeIndex].pos=state.playerPos;state.roster[state.activeIndex].troops=state.troops;state.roster[state.activeIndex].hp=state.playerHp;actionNode=null;render();
+ randomEvent();adventureDay();syncPlayerKingdom();state.day++;weeklyMuster();for(const r of state.roster){r.points=daily(r.id);restMana(r)}state.moves=daily(state.hero);state.roster[state.activeIndex].pos=state.playerPos;state.roster[state.activeIndex].troops=state.troops;state.roster[state.activeIndex].hp=state.playerHp;actionNode=null;render();encounterEnemy();
 }
 function saveGame(){if(state.roster?.[state.activeIndex]){state.roster[state.activeIndex].pos=state.playerPos;state.roster[state.activeIndex].troops=state.troops;state.roster[state.activeIndex].hp=state.playerHp}syncPlayerKingdom();state.terrain=[...mapTerrain];localStorage.setItem('georgrand10',JSON.stringify({state,map:mapData()}));showToast('Сохранение записано в этом браузере.')}
-function loadGame(){
- const raw=localStorage.getItem('georgrand10');if(!raw){showToast('Сохранение не найдено.');return}
+function loadGame(remoteSave=null){
+ const raw=remoteSave&&typeof remoteSave==='object'&&remoteSave.state?JSON.stringify(remoteSave):localStorage.getItem('georgrand10');if(!raw){showToast('Сохранение не найдено.');return}
  try{const saved=JSON.parse(raw);state=saved.state||saved;if(saved.map){const data=validateMapData(saved.map);NODES=JSON.parse(JSON.stringify(data.nodes));NODES.filter(n=>n.type==='town').forEach((n,i)=>{if(!PEOPLES[n.people])n.people=i%6});setMapDimensions(data.grid?.columns||14,data.grid?.rows||9);mapTerrain=Array.isArray(data.terrain)&&data.terrain.length===GRID_COLS*GRID_ROWS?[...data.terrain]:Array(GRID_COLS*GRID_ROWS).fill('plain');worldSettings={...worldSettings,...(data.settings||{})};currentMapName=data.name||'Моя карта'}else{currentMapName='Моя карта';if(Array.isArray(state.terrain)&&state.terrain.length===126)mapTerrain=[...state.terrain]}$('mapNameInput').value=currentMapName;selectedHero=heroById(state.hero);state.roster=state.roster||[{id:state.hero,pos:state.playerPos,troops:state.troops,hp:state.playerHp,artifacts:[]}];state.activeIndex=state.activeIndex||0;
  if(!state.kingdoms||!state.kingdoms.length){setupKingdoms()}else{state.playerKingdomId=state.playerKingdomId||state.kingdoms[0].id;state.playerCapitalId=state.playerCapitalId||state.kingdoms[0].capitalId;const pk=playerKingdom();if(pk){state.gold=pk.gold;state.wood=pk.wood;state.crystal=pk.crystal}}
  $('heroSelect').classList.remove('active');$('gameScreen').classList.add('active');$('resources').hidden=false;$('gameTools').hidden=false;actionNode=null;settleMap();startJourney(false);log('Сохранение загружено.');render();requestAnimationFrame(centerHero);showToast('Партия восстановлена.')}catch(e){showToast('Не удалось загрузить сохранение.')}
@@ -136,10 +111,11 @@ $('mapCanvas').addEventListener('pointermove',e=>{
  if(Math.abs(dx)+Math.abs(dy)>3)panPointer.moved=true;
  if(panPointer.moved){mapPanX=panPointer.px+dx;mapPanY=panPointer.py+dy;applyMapTransform();$('mapCanvas').classList.add('panning')}
 });
-$('mapCanvas').addEventListener('pointerup',e=>{if(panPointer&&panPointer.id===e.pointerId){if(!editorMode&&!panPointer.moved)tapMap(e);panPointer=null;$('mapCanvas').classList.remove('panning')}});
+$('mapCanvas').addEventListener('pointerup',e=>{if(panPointer&&panPointer.id===e.pointerId){if(!panPointer.moved&&(!editorMode||!editorPanMode))tapMap(e);panPointer=null;$('mapCanvas').classList.remove('panning')}});
 $('mapCanvas').addEventListener('pointercancel',()=>{panPointer=null;$('mapCanvas').classList.remove('panning')});
 window.addEventListener('resize',()=>{if($('gameScreen').classList.contains('active'))editorMode?fitMap():followHero()});
 $('transferBtn').onclick=transferTroops;
-$('attackBtn').onclick=playerAttack;$('spellBtn').onclick=castSpell;$('defendBtn').onclick=defend;$('retreatBtn').onclick=()=>{if(!battle)return;$('battleModal').classList.remove('open');state.playerPos='town';state.moves=0;state.playerHp=75;log('Герой отступил в столицу, сохранив остатки армии.');battle=null;actionNode=null;render();followHero()};
+$('attackBtn').onclick=playerAttack;$('spellBtn').onclick=castSpell;$('defendBtn').onclick=defend;$('retreatBtn').onclick=()=>{if(!battle)return;$('battleModal').classList.remove('open');state.playerPos=state.playerCapitalId||'town';state.moves=0;state.playerHp=75;log('Герой отступил в столицу, сохранив остатки армии.');battle=null;actionNode=null;render();followHero()};
 $('mapNameInput').value=currentMapName;
 renderHeroCards();
+

@@ -13,7 +13,7 @@ function hexPath(start,goal){
  const queue=[[start]],seen=new Set([start]);
  for(const path of queue){
   for(const j of neighbours(path.at(-1))){
-   if(seen.has(j))continue;
+   if(seen.has(j)||wallAt(j))continue;
    if(j===goal)return path.concat(j);
    if(!occupant(j))queue.push(path.concat(j));
    seen.add(j);
@@ -51,7 +51,7 @@ function beginSkirmish(){
   if(town)deploy(PEOPLES[nation(target)].names[1],defenders+1,true,17,back,foeCount);
   else unit('Охотники','hunter',true,17,back,foeCount,true);
  }
- Object.assign(battle,{units,turn:0,busy:false});
+ Object.assign(battle,{units,turn:0,busy:false});initSiege();
  $('battleTitle').textContent='Битва · '+getNode(battle.node).name;
  $('battleLog').textContent='Выбери подсвеченную клетку или противника. Лучники стреляют через всё поле.';
  paintField();
@@ -64,6 +64,7 @@ function paintField(){
  const field=$('field'),u=actor();
  field.replaceChildren();
  const own=!u.enemy&&!battle.busy;
+ const siege=battle.siege;$('catapult').hidden=!siege;$('catapult').disabled=!own||!siege||siege.last===battle.round||(!siege.walls.length&&!siege.tower);
  $('initiative').textContent='Раунд '+battle.round+'   ·   '+(u.enemy?'Ход врага':'Твой ход')+'   ·   '+u.name+'  ×'+countOf(u);
  $('bookOpen').textContent='Книга · '+mana(state.roster[state.activeIndex]);
  $('bookOpen').disabled=!own||battle.magicRound===battle.round;
@@ -75,6 +76,7 @@ function paintField(){
   const y=Math.floor(i/boardWidth);
   cell.className='hex';cell.style.left=(i%boardWidth+y%2*.5)*100/9.5+'%';cell.style.top=(y*18.4+1)+'%';
   cell.setAttribute('aria-label','Клетка '+(i+1));
+  if(wallAt(i)){cell.classList.add('siege-wall');cell.textContent=i===24?'Ворота':'▥';cell.title='Крепостная стена'}else if(siege&&i%9===5){cell.classList.add('moat')}
   if(v){
    cell.classList.add(v.enemy?'foe':'ally');
    if(v===u)cell.classList.add('acting');
@@ -96,10 +98,11 @@ async function marchUnit(u,path){
   const el=piece(u),dest=$('field').children[at];
   const dx=dest.offsetLeft-el.offsetLeft,dy=dest.offsetTop-el.offsetTop;
   if(!shortMotion())await el.animate([{transform:'none'},{transform:'translate('+dx+'px,'+dy+'px)'}],{duration:180}).finished;
-  u.at=at;paintField();
+  u.at=at;if(battle.siege&&at%9===5&&!u.enemy)u.hp=Math.max(.1,u.hp-4);paintField();
  }
 }
 async function strike(u,v,spell){
+ combatSound(spell);
  const el=piece(u),victim=piece(v);
  const dx=victim.offsetLeft-el.offsetLeft,dy=victim.offsetTop-el.offsetTop;
  if(!shortMotion()){
@@ -133,7 +136,7 @@ async function strike(u,v,spell){
  await delayFight(470);
 }
 async function orderHex(i,command=''){
- if(!battle||battle.busy)return;
+ if(!battle||battle.busy||wallAt(i))return;
  const u=actor(),target=occupant(i),spell=command==='spell';
  if(spell&&(battle.spellUsed||u.kind!==state.hero))return;
  const cast=!u.enemy&&battle.chant!=null&&!command;
@@ -161,7 +164,7 @@ async function orderHex(i,command=''){
   const won=!!battle.playerHp;
   finishBattle(won);showToast(won?'Победа!':'Отряд отступил в столицу');return;
  }
- do{battle.turn=(battle.turn+1)%battle.units.length;if(!battle.turn)battle.round++}while(actor().hp<=0);
+ do{battle.turn=(battle.turn+1)%battle.units.length;if(!battle.turn){battle.round++;towerShot()}}while(actor().hp<=0);
  if(actor().poison){actor().hp=Math.max(.1,actor().hp-4);actor().poison--}
  if(actor().tier===3)actor().hp=Math.min(actor().max,actor().hp+4);
  actor().guard=false;battle.busy=false;paintField();
@@ -175,3 +178,4 @@ async function orderHex(i,command=''){
 function playerAttack(){if(battle&&!actor().enemy){const t=targetsFor(actor())[0];if(t)orderHex(t.v.at);else defend()}}
 function castSpell(){if(battle&&!actor().enemy)orderHex((targetsFor(actor())[0]?.v||living().find(u=>u.enemy)).at,'spell')}
 function defend(){if(battle&&!actor().enemy)orderHex(actor().at,'guard')}
+

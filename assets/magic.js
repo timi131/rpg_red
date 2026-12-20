@@ -29,6 +29,7 @@ function openBook(){
  $('book').showModal();
 }
 async function enchant(id,target){
+ combatSound(true);
  const r=state.roster[state.activeIndex],bonus=modifiers(r).magic;
  const [kind,title,cost]=schools[id];
  r.mana=mana(r)-cost;battle.magicRound=battle.round;battle.chant=null;
@@ -48,3 +49,4 @@ async function enchant(id,target){
 }
 $('bookClose').onclick=()=>$('book').close();
 $('bookOpen').onclick=openBook;$('bookInfo').onclick=openBook;
+

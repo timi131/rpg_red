@@ -3,7 +3,7 @@ function editorCellClick(index){
  const brush=$('objectBrush').value;
  if(brush!=='none'){
   const col=index%GRID_COLS,row=Math.floor(index/GRID_COLS),x=(col+.5)/GRID_COLS*100,y=(row+.5)/GRID_ROWS*100;
-  const occupied=NODES.some(n=>Math.abs(n.x-x)<2.8&&Math.abs(n.y-y)<4.5);
+  const occupied=NODES.some(n=>square(n)===index);
   if(occupied||state.roster.some(r=>square(getNode(r.pos))===index)){setEditorStatus('В этой клетке уже есть объект. Выбери свободную клетку.');return}
   const obj=OBJECTS[brush],id='custom_'+Date.now()+'_'+Math.floor(Math.random()*10000);
   const node={id,name:obj.name,icon:obj.icon,x,y,type:brush,links:[],guard:obj.guard||0,rate:obj.rate||0,desc:obj.desc};
@@ -55,7 +55,7 @@ function clamp(v,min,max){return Math.max(min,Math.min(max,v))}
 function generateTerrain(cols,rows,type){
  const cells=[];
  const islands=[];
- const count=type==='islands'?Math.max(4,Math.round(cols*rows/22)):type==='archipelago'?Math.max(8,Math.round(cols*rows/15)):0;
+ const count=type==='islands'?Math.min(150,Math.max(4,Math.round(cols*rows/22))):type==='archipelago'?Math.min(200,Math.max(8,Math.round(cols*rows/15))):0;
  for(let i=0;i<count;i++)islands.push({x:rand(1,cols-2),y:rand(1,rows-2),rx:rand(type==='islands'?1.5:0.8,type==='islands'?3.2:2.0),ry:rand(type==='islands'?1.2:0.7,type==='islands'?2.5:1.7)});
  for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
   let land=true;
@@ -87,9 +87,10 @@ function connectGeneratedNodes(nodes){
  });
 }
 function generateWorld(){
+ if(online)return;
  if(state&&!confirm('Создать новый мир? Текущая партия будет перезапущена, а её прогресс сброшен.'))return;
  const size=$('worldSize').value,type=$('worldType').value,kingdoms=clamp(Number($('kingdomCount').value)||3,2,6),players=clamp(Number($('playerCount').value)||2,1,Math.min(4,kingdoms));
- const dims={small:[10,7],medium:[14,9],large:[18,12],huge:[24,16]}[size]||[14,9];
+ const dims={small:[10,7],medium:[14,9],large:[18,12],huge:[144,144]}[size]||[14,9];
  setMapDimensions(dims[0],dims[1]);worldSettings={size,type,kingdoms,players};
  mapTerrain=generateTerrain(GRID_COLS,GRID_ROWS,type);
  const towns=[],nodes=[];
@@ -131,8 +132,9 @@ function generateWorld(){
   const index=row*GRID_COLS+col;
   if(mapTerrain[index]==='water')mapTerrain[index]='plain';
  });
- connectGeneratedNodes(nodes);
- NODES=nodes;assignPeoples();settleMap(true);
+ if(size==='huge')for(let i=0;i<120;i++)addNear({x:rand(4,96),y:rand(4,96)},['gold','wood','crystal','chest','ruins','village'][i%6],0,0);
+ addAdventureSites(nodes);connectGeneratedNodes(nodes);
+ NODES=nodes;assignPeoples();settleMap(true);if(size==='huge')createCavern();
  currentMapName=({continent:'Земли Георганда',islands:'Острова Георганда',archipelago:'Архипелаг Георганда'})[type]+' — '+({small:'малый мир',medium:'средний мир',large:'большой мир',huge:'огромный мир'})[size];
  $('mapNameInput').value=currentMapName;
  if(state){
@@ -157,8 +159,8 @@ function exportMap(){
  setEditorStatus('Файл карты экспортирован. Его можно отправить другому игроку.');
 }
 function validateMapData(data){
- if(!data||!Array.isArray(data.nodes)||data.nodes.length<2||data.nodes.length>200)throw new Error('В карте должно быть от 2 до 200 точек.');
- const cols=Math.max(10,Math.min(32,Math.round(data.grid?.columns||14))),rows=Math.max(7,Math.min(20,Math.round(data.grid?.rows||9)));
+ if(!data||!Array.isArray(data.nodes)||data.nodes.length<2||data.nodes.length>500)throw new Error('В карте должно быть от 2 до 500 точек.');
+ const cols=Math.max(10,Math.min(144,Math.round(data.grid?.columns||14))),rows=Math.max(7,Math.min(144,Math.round(data.grid?.rows||9)));
  if(data.nodes.length>cols*rows)throw Error('Клеток меньше, чем объектов.');
  data.grid={columns:cols,rows};
  const ids=new Set();
@@ -221,11 +223,13 @@ function render(){
  });
  const p=getNode(state.playerPos)||getNode('town')||NODES[0];$('heroToken').style.left=p.x+'%';$('heroToken').style.top=p.y+'%';$('heroToken').innerHTML=figure(h.id);$('enemyToken').innerHTML=figure('raider');
  const e=getNode(state.enemyPos)||getNode('enemycamp')||NODES[NODES.length-1];$('enemyToken').style.left=e.x+'%';$('enemyToken').style.top=e.y+'%';
- $('enemyToken').hidden=!state.explored[square(e)]||isPlayerOwner(state.nodes[e.id]?.owner);
+ drawEnemyHeroes();
  $('heroToken').classList.toggle('traveller',!landmark(here()));
  layoutAtlas();
  $('endDay').disabled=state.won||state.lost;
  if(!editorMode&&Number.isInteger(active.goal))inspectCell(active.goal);
  else if(actionNode&&getNode(actionNode)&&actionNode===state.playerPos)showNodeAction(actionNode);
  else defaultAction();
+ statusOnline();if(online)onlineLock();
 }
+

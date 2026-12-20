@@ -4,8 +4,9 @@ function paintAtlas(){
  const key=[WORLD_W,WORLD_H,mapTerrain.join(','),currentMapName].join('/');
  if(canvas.dataset.key===key)return;
  canvas.dataset.key=key;
- const w=canvas.width=WORLD_W,h=canvas.height=WORLD_H;
- const ctx=canvas.getContext('2d');
+ const w=WORLD_W,h=WORLD_H,scale=Math.max(1,Math.ceil(Math.max(w,h)/2400));canvas.width=Math.ceil(w/scale);canvas.height=Math.ceil(h/scale);canvas.style.width=w+'px';canvas.style.height=h+'px';
+ const ctx=canvas.getContext('2d');ctx.scale(1/scale,1/scale);
+ if(scale>2){const colors={plain:'#91aa60',road:'#c6a575',forest:'#315c44',mountain:'#82775e',water:'#438ca0',swamp:'#677e4c',snow:'#dae0dc',cave:'#655b68'};mapTerrain.forEach((t,i)=>{const x=col(i)*100,y=row(i)*100;ctx.fillStyle=colors[t]||colors.plain;ctx.fillRect(x,y,100,100);ctx.fillStyle='#192e281a';ctx.fillRect(x+6,y+6,88,88)});return}
  let seed=781;
  const random=()=> (seed=seed*16807%2147483647)/2147483647;
  function shape(color,...points){
@@ -32,13 +33,13 @@ function paintAtlas(){
   shape('#f4e8c9',x-s*.45,y-s*.55,x,y-s,x+s*.37,y-s*.63,x+s*.09,y-s*.74,x,y-s*.55,x-s*.13,y-s*.71);
  }
  ctx.fillStyle='#92aa5b';ctx.fillRect(0,0,w,h);
- for(let i=0;i<w*h/4700;i++){
+ for(let i=0;i<Math.min(2000,w*h/4700);i++){
   const x=random()*w,y=random()*h,r=60+random()*160;
   const wash=ctx.createRadialGradient(x,y,0,x,y,r);
   wash.addColorStop(0,random()>.47?'#395f4666':'#f4d99366');wash.addColorStop(1,'#83994f00');
   ctx.fillStyle=wash;ctx.fillRect(x-r,y-r,2*r,2*r);
  }
- for(let i=0;i<w*h/28;i++){
+ for(let i=0;i<Math.min(100000,w*h/28);i++){
   ctx.fillStyle=random()>.5?'#fce8b338':'#253b3021';
   ctx.fillRect(random()*w,random()*h,random()*5,1.6);
  }
@@ -130,3 +131,4 @@ document.addEventListener('click',e=>{
 });
 
 $('exitEditor').onclick=toggleEditor;
+

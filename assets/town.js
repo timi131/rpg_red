@@ -132,7 +132,8 @@ function archers(r){
  return Math.max(0,Math.min(r.troops-1,r.ranged??Math.floor(r.troops/3)));
 }
 $('closeCity').onclick=closeCity;
-$('cityDay').onclick=()=>{if(!atTown())return;endDay();$('townNotice').textContent=(state.day-1)%7?'Начался новый день.':'Новая неделя. Запас бойцов пополнен.';showTown()};
-$('hireHeroBtn').onclick=()=>{hireHero();showTown()};
+$('cityDay').onclick=()=>{if(!atTown())return;if(state.seats){closeCity();endDay();return}endDay();$('townNotice').textContent=(state.day-1)%7?'Начался новый день.':'Новая неделя. Запас бойцов пополнен.';if(!battle&&atTown())showTown()};
+$('hireHeroBtn').onclick=()=>{hireHero();if(!battle&&atTown())showTown()};
 $('townSave').onclick=saveGame;
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('cityModal').classList.contains('open'))closeCity()});
+

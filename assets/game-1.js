@@ -98,7 +98,7 @@ function renderKingdomPanel(){
   card.style.setProperty('--kingdom-color',k.color);
   const title=document.createElement('h3');title.textContent=(k.id===state.playerKingdomId?'👑 ':'')+k.name;
   const meta=document.createElement('div');meta.className='kingdom-meta';
-  meta.textContent=`${capital?.name||'Столица утрачена'} · ${PEOPLES[nation(capital)].name} · ${k.ai?'ИИ':'Твоя фракция'}${k.alive?'':' · пало'}`;
+  meta.textContent=`${capital?.name||'Столица утрачена'} · ${PEOPLES[nation(capital)].name} · ${k.ai?'ИИ':k.id===state.playerKingdomId?'Твоя фракция':'Другой игрок'}${k.alive?'':' · пало'}`;
   const stats=document.createElement('div');stats.className='kingdom-stats';
   stats.innerHTML=`<span>🪙 ${k.gold}</span><span>🪵 ${k.wood}</span><span>💎 ${k.crystal}</span>`;
   const army=document.createElement('div');army.className='kingdom-army';army.textContent=`⚔️ Армия: ${k.army} бойцов`;
@@ -106,12 +106,13 @@ function renderKingdomPanel(){
  });
 }
 function newGame(){
+ if(typeof online!=='undefined'&&online)return;
  loadSavedMapTemplate();assignPeoples();settleMap();
  const startNode=getNode('town')||NODES[0],enemyNode=getNode('enemycamp')||NODES[NODES.length-1];
  state={hero:selectedHero.id,day:1,gold:150,wood:3,crystal:2,troops:8,playerPos:startNode.id,enemyPos:enemyNode.id,enemyStrength:9,moves:2,enemyMoves:1,wall:false,won:false,lost:false,spellUsed:false,enemyTarget:null,activeIndex:0,
   roster:[{id:selectedHero.id,pos:startNode.id,troops:8,hp:100,artifacts:[]}],
   nodes:Object.fromEntries(NODES.map(n=>[n.id,{owner:null,guard:n.guard||0,garrison:0,found:false}])),playerHp:100,terrain:[...mapTerrain]};
- setupKingdoms();startJourney(true);
+ setupKingdoms();state.difficulty=Number($('difficulty').value)||1;startJourney(true);
  $('heroSelect').classList.remove('active');$('gameScreen').classList.add('active');$('resources').hidden=false;$('gameTools').hidden=false;
  $('log').innerHTML='';log(`${heroById(state.hero).name} начинает путь через ${currentMapName}.`);
  render();setMapDimensions(GRID_COLS,GRID_ROWS);requestAnimationFrame(centerHero);
@@ -119,7 +120,7 @@ function newGame(){
 function getNode(id){return NODES.find(n=>n.id===id)||fieldNode(id)}
 let editorMode=false,editorPanMode=false,selectedEditorNode=null,connectMode=false,pendingLinkNode=null;
 let mapZoom=0.72,mapPanX=0,mapPanY=0,panPointer=null;
-const TERRAIN={plain:{icon:'',label:'Равнина'},forest:{icon:'🌲',label:'Лес'},mountain:{icon:'⛰️',label:'Горы'},water:{icon:'🌊',label:'Вода'},road:{icon:'🛤️',label:'Дорога'},swamp:{icon:'☘️',label:'Болото'},snow:{icon:'❄️',label:'Снег'}};
+const TERRAIN={cave:{icon:'',label:'Подземные земли'},plain:{icon:'',label:'Равнина'},forest:{icon:'🌲',label:'Лес'},mountain:{icon:'⛰️',label:'Горы'},water:{icon:'🌊',label:'Вода'},road:{icon:'🛤️',label:'Дорога'},swamp:{icon:'☘️',label:'Болото'},snow:{icon:'❄️',label:'Снег'}};
 const OBJECTS={
  gold:{name:'Золотая шахта',icon:'⛏️',guard:5,rate:40,desc:'После захвата приносит 40 золота каждое утро.'},
  wood:{name:'Лесопилка',icon:'🪓',guard:4,rate:2,desc:'После захвата приносит 2 древесины каждое утро.'},
@@ -137,12 +138,12 @@ function loadSavedMapTemplate(){
   const raw=localStorage.getItem('georgrandCustomMap');
   if(raw){const data=JSON.parse(raw);if(Array.isArray(data.nodes)&&data.nodes.length>=2){NODES=JSON.parse(JSON.stringify(data.nodes));const cols=data.grid?.columns||14,rows=data.grid?.rows||9;setMapDimensions(cols,rows);mapTerrain=Array.isArray(data.terrain)&&data.terrain.length===GRID_COLS*GRID_ROWS?data.terrain.slice():Array(GRID_COLS*GRID_ROWS).fill('plain');worldSettings={...worldSettings,...(data.settings||{})};currentMapName=(data.name||'Моя карта').slice(0,40);$('mapNameInput').value=currentMapName;return}}
  }catch(e){}
- NODES=JSON.parse(JSON.stringify(BASE_NODES));whiteRidge();addFreeTowns();worldSettings={size:'medium',type:'continent',kingdoms:3,players:2};currentMapName='Белый Кряж';
+ NODES=JSON.parse(JSON.stringify(BASE_NODES));whiteRidge();addFreeTowns();addAdventureSites(NODES);worldSettings={size:'medium',type:'continent',kingdoms:3,players:2};currentMapName='Белый Кряж';
  $('mapNameInput').value=currentMapName;
 }
 function setMapDimensions(cols,rows){
- GRID_COLS=Math.max(10,Math.min(32,Math.round(cols)));
- GRID_ROWS=Math.max(7,Math.min(20,Math.round(rows)));
+ GRID_COLS=Math.max(10,Math.min(144,Math.round(cols)));
+ GRID_ROWS=Math.max(7,Math.min(144,Math.round(rows)));
  WORLD_W=GRID_COLS*100;WORLD_H=GRID_ROWS*100;
  $('mapCanvas').style.aspectRatio=WORLD_W+'/'+WORLD_H;
  $('mapWorld').style.width=WORLD_W+'px';$('mapWorld').style.height=WORLD_H+'px';
@@ -152,6 +153,7 @@ function setMapDimensions(cols,rows){
 function renderTerrain(){
  paintAtlas();
  const layer=$('terrainLayer');layer.inert=!editorMode;layer.innerHTML='';
+ if(mapTerrain.length>1000)return;
  for(let i=0;i<GRID_COLS*GRID_ROWS;i++){
   const cell=document.createElement('button');cell.type='button';cell.className='terrain-cell '+(mapTerrain[i]||'plain');
   const t=TERRAIN[mapTerrain[i]]||TERRAIN.plain;cell.innerHTML=`<span aria-hidden="true">${t.icon}</span>`;
@@ -179,6 +181,7 @@ function zoomAt(factor,cx,cy){
 }
 function setEditorStatus(message){$('editorStatus').textContent=message}
 function toggleEditor(){
+ if(state.seats){showToast('Редактор доступен в одиночной игре.');return}
  editorMode=!editorMode;$('editorPanel').hidden=!editorMode;
  if(editorMode){$('worldSize').value=worldSettings.size||'medium';$('worldType').value=worldSettings.type||'continent';$('kingdomCount').value=String(worldSettings.kingdoms||3);$('playerCount').value=String(worldSettings.players||2)}
  if(editorMode){for(const r of state.roster)delete r.goal;actionNode=null}
@@ -190,3 +193,4 @@ function toggleEditor(){
  setEditorStatus(editorMode?'Режим рисования: выбери кисть и нажимай на клетки карты.':'Редактор закрыт.');
  render();
 }
+
