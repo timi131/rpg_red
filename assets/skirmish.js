@@ -81,7 +81,7 @@ function paintField(){
    cell.classList.add(v.enemy?'foe':'ally');
    if(v===u)cell.classList.add('acting');
    cell.id='piece'+battle.units.indexOf(v);
-   cell.innerHTML=(v.code==null?figure(v.kind):creature(v.code))+(v.kind===state.hero?'<i class="captain">♛</i>':'')+'<span class="stack">'+(v.guard?'◆ ':'')+countOf(v)+'</span><span class="vital" style="width:'+v.hp/v.max*72+'%"></span>';
+   cell.innerHTML=(v.code==null?illustratedGuard(v.kind):creature(v.code))+(v.kind===state.hero?'<i class="captain">♛</i>':'')+'<span class="stack">'+(v.guard?'◆ ':'')+countOf(v)+'</span><span class="vital" style="width:'+v.hp/v.max*72+'%"></span>';
    cell.title=v.name+' · '+Math.ceil(v.hp)+' здоровья · '+(v.ranged?'Стрелки':'Ближний бой');
    cell.setAttribute('aria-label',cell.title);
   }else if(own&&((u.tier===4&&Math.abs(y-Math.floor(u.at/9))+Math.abs(i%9-u.at%9)<=4)||hexPath(u.at,i).length===2))cell.classList.add('step');

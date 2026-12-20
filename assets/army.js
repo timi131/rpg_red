@@ -19,12 +19,39 @@ function species(code){
  fee:legacy?p.fee[index]:tier*15+race,ability:['','Щит','Стрельба','Регенерация','Полёт','Яд','Натиск','Ярость'][tier]};
 }
 function enlistCode(race,tier){return tier===7?race*3+2:tier<=2?race*3+tier-1:18+race*4+tier-3}
+// Each culture has seven original illustrated sprites in a 4×2 texture atlas.
+const creatureAtlases=['humans','noctari','elves','dwarves','ignars','marids'];
 function creature(code){
- const s=species(code),art=basicFigure(s.race*3+([1,3,6].includes(s.tier)?0:s.ranged?1:2));
- const mark=['','','','✚','✦','☠','⚔','◆'][s.tier];
- return art.replace('</svg>',(s.veteran?'<path fill="#ffdd59" stroke="#653e22" stroke-width="2" d="M24 14L17 0 39 9 49 0 59 9 82 0 74 14Z"/>':'')+
- (mark?'<circle cx="17" cy="75" r="16" fill="#143430" stroke="#e2b765"/><text x="17" y="82" text-anchor="middle" fill="#ffe895" font-size="20">'+mark+'</text>':'')+'</svg>');
+ const s=species(code),slot=s.tier-1,col=slot%4,row=Math.floor(slot/4);
+ const cls='person unit-sprite'+(s.veteran?' veteran':'')+(s.tier===4?' winged':'')+(s.tier===7?' elite-unit':'');
+ const insignia=s.veteran?'<g class="veteran-insignia" stroke-linejoin="round"><path d="M75 5L88 8 96 5 94 18 86 23 77 18Z" fill="#222b32" stroke="#f6ce77" stroke-width="1.5"/><path d="M79 12L86 8 93 12M79 17L86 13 93 17" fill="none" stroke="#fce2a4" stroke-width="2"/></g>':'';
+ return '<svg class="'+cls+'" viewBox="0 0 100 100" aria-hidden="true" focusable="false">'+
+ '<ellipse class="unit-shadow" cx="50" cy="93" rx="33" ry="5.3" fill="#081914" opacity=".55"/>'+
+ (s.veteran?'<ellipse cx="50" cy="93" rx="36" ry="6.8" fill="none" stroke="#f1cc6b" opacity=".85" stroke-width="1.7"/>':'')+
+ '<g class="unit-pose"><svg x="0" y="0" width="100" height="100" viewBox="'+(col*256)+' '+(row*256)+' 256 256" overflow="hidden"><image href="assets/units-'+creatureAtlases[s.race]+'.webp?v=3.1" width="1024" height="512" preserveAspectRatio="xMinYMin meet" class="unit-art"/></svg></g>'+
+ insignia+'</svg>';
 }
+function illustratedGuard(kind){
+ // Neutral defenders get their own visual identity while preserving combat stats.
+ return creature(kind==='hunter'?1:enlistCode(3,3));
+}
+function drawBestiary(){
+ const race=Number($('bestiaryRace').value)||0,vet=$('bestiaryVeteran').checked,box=$('bestiaryGrid');
+ box.replaceChildren();$('bestiaryTheme').textContent=PEOPLES[race].theme;
+ for(let tier=1;tier<=7;tier++){
+  const code=enlistCode(race,tier)+(vet?42:0),s=species(code),card=document.createElement('article');
+  card.className='beast-card';card.style.setProperty('--race-accent',PEOPLES[race].color);
+  card.innerHTML='<div class="beast-art">'+creature(code)+'</div><div class="beast-copy"><small>Уровень '+tier+'</small><h3>'+s.name+'</h3><span>'+s.ability+' · '+(s.ranged?'Стрелок':'Ближний бой')+'</span><div class="beast-stats"><span>Урон ×'+s.power.toFixed(2)+'</span><span>Броня '+s.armor+'%</span></div></div>';
+  box.append(card);
+ }
+}
+function openBestiary(){
+ const select=$('bestiaryRace');if(!select.options.length)PEOPLES.forEach((p,i)=>{const o=document.createElement('option');o.value=i;o.textContent=p.name;select.append(o)});
+ select.value=String(state?homeRace():racePick());drawBestiary();$('bestiaryDialog').showModal();
+}
+$('bestiaryStart').onclick=openBestiary;$('bestiaryArmy').onclick=openBestiary;
+$('bestiaryRace').onchange=drawBestiary;$('bestiaryVeteran').onchange=drawBestiary;
+$('bestiaryClose').onclick=()=>$('bestiaryDialog').close();
 function formations(r){
  const all=groups(r),out=[];
  for(const g of all){
@@ -72,3 +99,4 @@ function musterPanel(){
 }
 $('armyOpen').onclick=armyPanel;$('armyClose').onclick=()=>$('armyDialog').close();
 $('musterOpen').onclick=musterPanel;$('musterClose').onclick=()=>$('muster').close();
+
