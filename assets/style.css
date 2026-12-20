@@ -234,3 +234,27 @@ main{max-width:1880px;padding:12px}
 #mapWorld.mini #nodes .map-node:hover .place{display:block}
 #mapWorld.mini #nodes .map-node:hover{z-index:7}
 #mapWorld.mini #nodes .map-node:focus-visible{z-index:7}
+
+#fog{position:absolute;inset:0;pointer-events:none;z-index:2}
+#miniMap{width:100%;max-width:280px;cursor:crosshair;order:-3;justify-self:center;border:1px solid #9c8254;border-radius:5px}
+#mapCanvas:not(.editor){cursor:crosshair}
+#mapCanvas.panning{cursor:grabbing}
+.terrain-cell.road{background:none}
+.terrain-cell.road span{display:none}
+.terrain-cell.water{background:repeating-linear-gradient(170deg,#367887 0,#5194a0 13px,#5fa3aa 15px,#367887 20px)}
+#heroToken.traveller{transform:translate(-50%,-50%) scale(var(--pin));width:42px;height:42px;font-size:26px;box-shadow:0 0 0 3px #ffdb80}
+#mapWorld .map-node .place{pointer-events:none}
+#mapLegend{color:#f4d489}
+#mapLegend span{color:#d5d9d8;display:inline}
+@media(max-width:1000px){#miniMap{grid-column:2;grid-row:1;max-width:180px}#actionBox{grid-row:1/3}}
+@media(max-width:540px){#mapCanvas{height:clamp(270px,40svh,440px)}#side{display:grid;grid-template-columns:1fr 100px}#actionBox{grid-row:1}#heroSummary,.roster,.events{grid-column:1/-1}#mapLegend{display:block}#miniMap{align-self:center}}
+
+#mapWorld .terrain-cell{border-radius:0}
+#mapWorld .terrain-cell.plain{background:transparent}
+#mapWorld .terrain-cell.swamp{background:#51653799}
+#mapWorld .terrain-cell.snow{background:#d6e4dfb5}
+#mapWorld .terrain-cell.water span{display:none}
+#mapWorld:not(.mini) #nodes .place{max-width:109px}
+#mapCanvas:not(.editor) .terrain-cell{pointer-events:none}
+#mapCanvas.editor .terrain-cell{border:1px dashed #3c312c88}
+#mapWorld #heroToken{transition:none}

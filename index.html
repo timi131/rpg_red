@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Георгранд — По ту сторону короны · 1.1</title>
-<link rel="stylesheet" href="assets/style.css?v=1.1">
+<title>Георгранд — По ту сторону короны · 2.0</title>
+<link rel="stylesheet" href="assets/style.css?v=2.0">
 </head>
 <body>
 <header>
- <div><div class="brand">ГЕОРГРАНД</div><div class="subtitle">По ту сторону короны · версия 1.1</div></div>
+ <div><div class="brand">ГЕОРГРАНД</div><div class="subtitle">По ту сторону короны · версия 2.0</div></div>
  <div id="resources" hidden>
   <span class="resource">🪙 <b id="gold">150</b></span>
   <span class="resource">🪵 <b id="wood">3</b></span>
@@ -64,24 +64,24 @@
      </select></label>
     </div>
     <div class="editor-row">
-     <button id="connectMode">Связать точки</button><button id="editorPanToggle">Перемещать карту</button><button id="deleteMapNode" class="danger">Удалить выбранную точку</button>
+     <button id="connectMode">Связи ИИ</button><button id="editorPanToggle">Перемещать карту</button><button id="deleteMapNode" class="danger">Удалить выбранную точку</button>
      <button id="saveMap" class="primary">Сохранить карту</button><button id="exportMap">Экспорт JSON</button>
      <label>Импорт карты <input id="importMap" type="file" accept=".json,application/json"></label>
      <button id="clearMap" class="quiet">Новая чистая карта</button>
     </div>
-    <div id="editorStatus" aria-live="polite">Выбери кисть и нажимай на клетки карты. Объекты соединяются с ближайшей точкой; связи можно дорисовать вручную.</div>
+    <div id="editorStatus" aria-live="polite">Выбери кисть и нажимай на клетки карты. Связи ИИ используются для оценки расстояния между объектами.</div>
     <div class="editor-note">Перетаскивай карту мышью или пальцем, масштабируй кнопками или колёсиком. Карты сохраняются в этом браузере; экспорт JSON позволяет передать карту другому игроку.</div>
    </div>
    <div id="mapCanvas">
     <div id="mapWorld">
      <canvas id="atlas" aria-hidden="true"></canvas><div id="terrainLayer"></div>
-     <svg id="mapLines" viewBox="0 0 100 100" preserveAspectRatio="none"><path class="river" d="M0 52 Q20 44 35 57 T62 48 T100 60"/></svg>
+     <canvas id="fog" aria-hidden="true"></canvas>
      <div id="nodes"></div><div id="heroToken">🧭</div><div id="enemyToken" title="Вражеский герой">🧙</div>
     </div>
    </div>
-   <div id="mapLegend">✦ Золотая дорога — доступный переход <span>⚔ Охрана</span></div>
+   <div id="mapLegend">● Сегодня　<span>○ Позже</span>　Дорога 1 · Луг 2 · Снег 3 · Болото 4 · Диагональ +1</div>
   </div>
-  <aside id="side" class="card">
+  <aside id="side" class="card"><canvas id="miniMap" width="280" height="180" aria-label="Мини-карта, нажми для обзора"></canvas>
    <div id="heroSummary"><div class="portrait" id="heroFace">🧭</div><div><h2 id="heroName" style="margin:0">Герой</h2><small id="heroSkill"></small></div></div>
    <details class="roster"><summary>Отряд героев</summary><div id="rosterList" class="roster-list"></div><div class="roster-tools"><select id="transferTarget" aria-label="Кому передать бойцов"></select><button id="transferBtn">Передать 2 бойцов</button></div><small id="rosterHint">Передача возможна, если герои находятся в одной точке.</small></details>
    <div id="actionBox"><h3 id="actionTitle">Карта Белого Кряжа</h3><p id="actionText">Выбери соседнюю точку на карте, чтобы переместить героя. Ресурсные объекты охраняются нейтральными отрядами.</p><div id="actionButtons"></div></div>
@@ -117,10 +117,10 @@
  </div>
  <button id="closeCity">Вернуться на карту</button>
 </div></div>
-<dialog id="guide"><h2>Как играть</h2><p>Нажми на свою столицу, чтобы открыть город. Золотые дороги ведут к доступным целям. Нажатие на соседний объект сразу расходует один переход.</p><p>Захватывай шахты и лесопилки, нанимай бойцов в городе. Когда переходы закончатся, заверши день.</p><p>Перетаскивай карту пальцем или мышью. Колесо и кнопки − / + меняют масштаб. «К герою» приближает отряд. Сохранения хранятся в этом браузере.</p><button id="closeGuide">Понятно</button></dialog>
+<dialog id="guide"><h2>Путешествие</h2><p>Выбери открытую клетку для расчёта пути. Повтори нажатие или выбери «Идти». Золотые метки показывают путь на сегодня, серые — оставшийся маршрут. Заверши день и подтверди продолжение.</p><p>Дорога стоит 1 очко, равнина 2, снег 3, болото 4. Диагональ стоит на 1 больше. Вода, лес и горы закрыты. Охраняемый объект можно выбрать целью, но путь сквозь него закрыт.</p><p>Нажми на столицу, чтобы открыть город. Разведка открывает область в радиусе 8 клеток. Перетаскивай карту или нажми на мини-карту. Сохранения хранятся в этом браузере.</p><button id="closeGuide">Понятно</button></dialog>
 <div id="toast"></div>
-<script src="assets/game-1.js?v=1.1"></script>
-<script src="assets/game-2.js?v=1.1"></script>
-<script src="assets/game-3.js?v=1.1"></script>
-<script src="assets/game-4.js?v=1.1"></script>
-<script src="assets/atlas.js?v=1.1"></script></body></html>
+<script src="assets/game-1.js?v=2.0"></script>
+<script src="assets/game-2.js?v=2.0"></script>
+<script src="assets/game-3.js?v=2.0"></script>
+<script src="assets/game-4.js?v=2.0"></script>
+<script src="assets/atlas.js?v=2.0"></script><script src="assets/journey.js?v=2.0"></script></body></html>

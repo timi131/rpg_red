@@ -42,48 +42,23 @@ function paintAtlas(){
   ctx.fillStyle=random()>.5?'#fce8b338':'#253b3021';
   ctx.fillRect(random()*w,random()*h,random()*5,1.6);
  }
- const original=currentMapName==='Белый Кряж'&&w===1400&&h===900;
- if(original){
-  for(const [x,y] of [[120,135],[510,820],[940,385],[1320,805],[820,65],[35,755],[1250,310]]){
-   for(let j=0;j<55;j++)tree(x+(random()-.5)*210,y+j*2,15+random()*28);
-  }
-  for(const [x,y] of [[360,70],[970,560],[1120,110]]){
-   for(let j=0;j<8;j++)peak(x+(random()-.5)*210,y+j*10,32+random()*51);
-  }
-  for(let i=0;i<4;i++){
-   ctx.save();ctx.translate(210+i*40,315-i*8);ctx.rotate(-.23);
-   ctx.fillStyle='#caa254';ctx.fillRect(0,0,36,68);
-   ctx.fillStyle='#eed388';for(let j=0;j<36;j+=6)ctx.fillRect(j,0,2,68);ctx.restore();
-  }
- }
  mapTerrain.forEach((kind,i)=>{
   const x=i%GRID_COLS*100,y=Math.floor(i/GRID_COLS)*100;
-  if(kind==='mountain')peak(x+50,y+85,50);
+  if(kind==='mountain'){peak(x+32,y+64,32);peak(x+55,y+84,45)}
+  if(kind==='road'){
+   ctx.strokeStyle='#eed29a';ctx.lineWidth=17;ctx.lineCap='round';
+   ctx.beginPath();ctx.moveTo(x+48,y+50);ctx.lineTo(x+52,y+50);
+   for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+    const j=cellAt(col(i)+dx,row(i)+dy);
+    if(mapTerrain[j]==='road'){ctx.moveTo(x+50,y+50);ctx.lineTo(x+50+dx*50,y+50+dy*50)}
+   }
+   ctx.stroke();
+  }
+  if(kind==='plain'&&i%13===1){
+   for(let k=0;k<9;k++){ctx.fillStyle=k%2?'#c59242':'#ebc36f';ctx.fillRect(x+14+k*8,y+23,8,54)}
+  }
   if(kind==='forest')for(let j=0;j<12;j++)tree(x+10+random()*80,y+30+j*6,28);
  });
-}
-function drawRoutes(){
- const svg=$('mapLines');svg.replaceChildren();
- svg.setAttribute('viewBox','0 0 '+WORLD_W+' '+WORLD_H);
- function path(cls,d){
-  const p=document.createElementNS(svg.namespaceURI,'path');
-  p.setAttribute('class',cls);p.setAttribute('d',d);svg.append(p);
- }
- if(currentMapName==='Белый Кряж'&&WORLD_W===1400&&WORLD_H===900){
-  const river='M-20 460 C300 320 420 655 690 493 S1050 290 1420 520';
-  path('bank',river);path('river',river);path('stream',river);
- }
- const seen=new Set();
- for(const a of NODES)for(const id of a.links||[]){
-  const b=getNode(id),key=[a.id,id].sort().join('|');
-  if(!b||seen.has(key))continue;
-  seen.add(key);
-  const x=a.x*WORLD_W/100,y=a.y*WORLD_H/100,u=b.x*WORLD_W/100,v=b.y*WORLD_H/100;
-  const d='M'+x+' '+y+' Q'+((x+u)/2+(v-y)*.105)+' '+((y+v)/2-(u-x)*.105)+' '+u+' '+v;
-  const near=!editorMode&&state.moves>0&&((a.id===state.playerPos&&canMoveTo(id))||(id===state.playerPos&&canMoveTo(a.id)));
-  path('track'+(near?' near':''),d);
-  path('trail'+(near?' near':''),d);
- }
 }
 function layoutAtlas(){
  const box=$('mapCanvas');
@@ -96,7 +71,7 @@ function layoutAtlas(){
 }
 function centerHero(){
  const p=getNode(state.playerPos);if(!p)return;
- mapZoom=Math.max(.87,Math.min($('mapCanvas').clientWidth/WORLD_W,$('mapCanvas').clientHeight/WORLD_H));
+ mapZoom=Math.max($('mapCanvas').clientWidth<560?.52:.75,Math.min($('mapCanvas').clientWidth/WORLD_W,$('mapCanvas').clientHeight/WORLD_H));
  mapPanX=$('mapCanvas').clientWidth/2-p.x*WORLD_W/100*mapZoom;
  mapPanY=$('mapCanvas').clientHeight/2-p.y*WORLD_H/100*mapZoom;
  applyMapTransform();

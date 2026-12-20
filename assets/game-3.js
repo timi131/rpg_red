@@ -1,29 +1,26 @@
 function defaultAction(){
- const k=playerKingdom();
- $('actionTitle').textContent=k?k.name:'Земли Георганда';$('actionText').textContent=state.moves?'Выбери точку на золотой дороге для перехода или нажми на героя, чтобы осмотреть место.':'Переходы закончились. Заверши день, чтобы идти дальше.';$('actionButtons').innerHTML='';
-}
-function selectNode(id){
- const n=getNode(id);if(id===state.playerPos){actionNode=id;showNodeAction(id);return}
- if(canMoveTo(id)){state.playerPos=id;state.moves--;actionNode=id;log(`${heroById(state.hero).name} перемещается к объекту «${n.name}».`);render();return}
- actionNode=id;showNodeAction(id);
+ $('actionTitle').textContent=getNode(state.playerPos).name;
+ $('actionText').textContent=state.moves?'Выбери разведанную клетку. Нажми ещё раз для перехода.':'Заверши день, чтобы восстановить движение.';
+ $('actionButtons').replaceChildren();
+ if(landmark(here()))routeButton('Осмотреть место',()=>inspectCell(here()));
 }
 function showNodeAction(id){
- const n=getNode(id),d=state.nodes[id],at=state.playerPos===id,adj=getNode(state.playerPos).links.includes(id);
+ const n=getNode(id),d=state.nodes[id],at=state.playerPos===id;
  $('actionTitle').textContent=n.name;
  $('actionText').textContent=n.desc+(isPlayerOwner(d.owner)?` Сейчас под твоим контролем. Гарнизон: ${d.garrison}.`:d.owner?` Территория королевства «${kingdomLabel(d.owner)}». Гарнизон: ${d.garrison}.` :d.guard>0?` Охрана: ${d.guard} отрядов.`:'');
  const box=$('actionButtons');box.innerHTML='';
  const add=(txt,fn,cls='')=>{const b=document.createElement('button');b.textContent=txt;if(cls)b.className=cls;b.onclick=fn;box.append(b)};
- if(!at&&adj&&state.moves>0)add('Перейти сюда',()=>selectNode(id),'primary');
  if(at&&n.type==='town'&&isPlayerOwner(d.owner))add('Открыть город',openCity,'primary');
  if(at&&n.type==='town'&&!isPlayerOwner(d.owner))add('Атаковать столицу',()=>startBattle(id),'primary');
  if(at&&n.type==='chest'&&!d.found)add('Открыть сундук',()=>collectChest(id),'primary');
- if(at&&n.type==='artifact'&&!d.found)add('Забрать артефакт',()=>collectArtifact(id),'primary');
- if(at&&['gold','wood','crystal','ruins','camp','village','tower'].includes(n.type)){
+ if(at&&n.type==='artifact'&&d.guard)add('Вступить в бой',()=>startBattle(id),'primary');
+ if(at&&n.type==='artifact'&&!d.guard&&!d.found)add('Забрать артефакт',()=>collectArtifact(id),'primary');
+ if(at&&['gold','wood','crystal','ruins','village','tower'].includes(n.type)){
   if(!isPlayerOwner(d.owner))add(d.owner?'Отвоевать объект':'Очистить и захватить',()=>startBattle(id),'primary');
   if(isPlayerOwner(d.owner))add('Усилить гарнизон (2 бойца)',()=>reinforce(id));
  }
- if(at&&n.type==='camp')add('Атаковать лагерь',()=>startBattle(id),'danger');
- if(!at&&!adj)add('Слишком далеко',()=>showToast('Сначала доберись до соседней точки.'));
+ if(at&&['forest','mountain'].includes(n.type)&&d.guard)add('Вступить в бой',()=>startBattle(id),'primary');
+ if(at&&n.type==='camp'&&!isPlayerOwner(d.owner))add('Атаковать лагерь',()=>startBattle(id),'danger');
 }
 function collectChest(id){
  const d=state.nodes[id];if(d.found)return;d.found=true;state.gold+=80;state.crystal+=1;state.wood+=2;log('В сундуке найдены 80 золотых, 2 древесины и кристалл.');actionNode=null;render();showToast('Находка собрана!');
@@ -61,8 +58,8 @@ function switchHero(index){
  const target=state.roster[index];if(!target)return;
  state.roster[state.activeIndex].pos=state.playerPos;state.roster[state.activeIndex].troops=state.troops;state.roster[state.activeIndex].hp=state.playerHp;
  syncPlayerKingdom();
- state.activeIndex=index;state.hero=target.id;state.playerPos=target.pos;state.troops=target.troops;state.playerHp=target.hp;
- actionNode=null;log(`Теперь под управлением герой ${heroById(state.hero).name}.`);render();
+ state.moves=target.points??daily(target.id);state.activeIndex=index;state.hero=target.id;state.playerPos=target.pos;state.troops=target.troops;state.playerHp=target.hp;
+ actionNode=null;log(`Теперь под управлением герой ${heroById(state.hero).name}.`);render();centerHero();
 }
 function transferTroops(){
  const idx=Number($('transferTarget').value),target=state.roster[idx];

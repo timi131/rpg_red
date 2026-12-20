@@ -1,0 +1,200 @@
+// Adventure map: one logical square is 100 world pixels.
+const costs={plain:2,road:1,swamp:4,snow:3};
+const daily=id=>id==='shoroh'?16:14;
+const col=i=>i%GRID_COLS,row=i=>Math.floor(i/GRID_COLS);
+const cellAt=(x,y)=>x<0||x>=GRID_COLS||y<0||y>=GRID_ROWS?-1:y*GRID_COLS+x;
+const square=n=>cellAt(clamp(Math.floor(n.x*GRID_COLS/100),0,GRID_COLS-1),clamp(Math.floor(n.y*GRID_ROWS/100),0,GRID_ROWS-1));
+const center=i=>({x:(col(i)+.5)*100/GRID_COLS,y:(row(i)+.5)*100/GRID_ROWS});
+const here=()=>square(getNode(state.playerPos));
+const landmark=i=>NODES.find(n=>square(n)===i);
+const traversable=i=>i>=0&&Number.isFinite(costs[mapTerrain[i]]);
+let plan=null;
+function fieldNode(id){
+ if(!/^@\d+$/.test(id))return;
+ const i=Number(id.slice(1));
+ return {...center(i),id,name:TERRAIN[mapTerrain[i]]?.label+' · '+(col(i)+1)+', '+(row(i)+1),type:'field'};
+}
+function whiteRidge(){
+ setMapDimensions(28,18);
+ mapTerrain=Array.from({length:504},(_,i)=>{
+  const x=col(i),y=row(i);
+  if(x===21&&y>=3&&y<=6||x===5&&y>=12&&y<=15)return "road";
+  if(y===9+Math.round(1.6*Math.sin(x/3))&&![3,8,13,19,24].includes(x))return 'water';
+  if((y===12&&x>=3&&x<=13)||(x===3&&y>=6&&y<=12)||(x===8&&y>=7&&y<=12)||(y===4&&x>=9&&x<=23))return 'road';
+  if((x+y*3)%17===0||((x-6)**2+(y-15)**2<5)||((x-20)**2+(y-6)**2<7))return 'forest';
+  if(y===1&&x<10||x===17&&y>8&&y<15||y===16&&x>19)return 'mountain';
+  if(y<=2)return 'snow';
+  if((x-11)**2+(y-8)**2<6)return 'swamp';
+  return 'plain';
+ });
+}
+function settleMap(connect=false){
+ const used=new Set();
+ for(const n of NODES){
+  let i=square(n);
+  if(used.has(i)){
+   const origin=i;
+   const dist=k=>(col(k)-col(origin))**2+(row(k)-row(origin))**2;
+   i=mapTerrain.map((_,j)=>j).filter(j=>!used.has(j)).sort((a,b)=>dist(a)-dist(b))[0];
+  }
+  if(i===undefined)throw Error('Для всех объектов не хватает клеток.');
+  used.add(i);Object.assign(n,center(i));
+  if(!traversable(i))mapTerrain[i]='plain';
+ }
+ // Only generated worlds: bridge isolated islands to their nearest connected neighbour.
+ if(connect){
+  const linked=[square(NODES[0])];
+  for(const n of NODES.slice(1)){
+   const i=square(n);
+   const dist=j=>Math.abs(col(j)-col(i))+Math.abs(row(j)-row(i));
+   let j=linked.slice().sort((a,b)=>dist(a)-dist(b))[0];
+   if(!findPath(j,i,false)){
+    while(j!==i){
+     j+=col(j)!==col(i)?Math.sign(col(i)-col(j)):GRID_COLS*Math.sign(row(i)-row(j));
+     if(!traversable(j))mapTerrain[j]='road';
+    }
+   }
+   linked.push(i);
+  }
+ }
+}
+function startJourney(fresh){
+ plan=null;actionNode=null;
+ if(fresh||state.explored?.length!==mapTerrain.length){
+  state.explored=mapTerrain.map(()=>false);
+  for(const r of state.roster){r.points=daily(r.id);delete r.goal}
+  state.moves=daily(state.hero);
+ }
+}
+function uncover(i){
+ for(let y=-8;y<=8;y++)for(let x=-8;x<=8;x++){
+  const j=cellAt(col(i)+x,row(i)+y);
+  if(j>=0&&x*x+y*y<=64)state.explored[j]=true;
+ }
+}
+// Dijkstra with diagonal corner checks and terrain-dependent entry costs.
+function findPath(from,to,known=true){
+ if(!traversable(to))return null;
+ const queue=new Set([from]),dist=mapTerrain.map(()=>Infinity),prev=[];
+ dist[from]=0;
+ while(queue.size){
+  let i;
+  for(const j of queue)if(i===undefined||dist[j]<dist[i])i=j;
+  queue.delete(i);
+  if(i===to){
+   const steps=[];
+   for(let j=i;j!==from;j=prev[j])steps.push({i:j,total:dist[j]});
+   return steps.reverse();
+  }
+  if(known&&i!==from){
+   const n=landmark(i),d=n&&state.nodes[n.id];
+   if(d&&(d.guard>0||d.owner&&!isPlayerOwner(d.owner)))continue;
+  }
+  for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+   const x=col(i),y=row(i),j=cellAt(x+dx,y+dy);
+   if(!traversable(j)||known&&!state.explored[j])continue;
+   if(dx&&dy&&(!traversable(cellAt(x+dx,y))||!traversable(cellAt(x,y+dy))))continue;
+   const value=dist[i]+costs[mapTerrain[j]]+(dx&&dy?1:0);
+   if(value<dist[j]){prev[j]=i;dist[j]=value;queue.add(j)}
+  }
+ }
+ return null;
+}
+function routeButton(title,fn,primary=false){
+ const b=document.createElement('button');b.textContent=title;b.onclick=fn;
+ if(primary)b.className='primary';
+ $('actionButtons').append(b);
+}
+function inspectCell(i){
+ if(editorMode||i<0||state.won||state.lost)return;
+ if(plan?.goal===i&&plan.steps[0]?.total<=state.moves){travel();return}
+ plan=null;actionNode=null;
+ const r=state.roster[state.activeIndex];
+ delete r.goal;
+ if(i===here()){actionNode=landmark(i)?.id||null;render();return}
+ const visible=state.explored[i],n=visible&&landmark(i);
+ const steps=visible&&findPath(here(),i);
+ $('actionButtons').replaceChildren();
+ $('actionTitle').textContent=visible?(n?.name||fieldNode('@'+i).name):'Неизведанные земли';
+ if(!steps){
+  $('actionText').textContent=!visible?'Подойди ближе, чтобы разведать эти земли.':!traversable(i)?'Здесь нельзя пройти. Выбери другую клетку.':'Путь закрыт. Разведай обход или победи охрану.';
+ }else{
+  plan={goal:i,steps};r.goal=i;
+  const total=steps.at(-1).total;
+  $('actionText').textContent=(n&&state.nodes[n.id].guard?'Охрана · '+state.nodes[n.id].guard+'   ':'')+'Путь · '+total+' очк.   Осталось · '+state.moves+'. '+(total>state.moves?'Серые метки — на следующие дни.':'');
+  if(steps[0].total<=state.moves)routeButton(total<=state.moves?'Идти':'Идти до привала',travel,true);
+  else $('actionText').textContent+=' Заверши день для продолжения.';
+ }
+ routeButton('Отмена',()=>{delete r.goal;render()});
+ drawRoutes();
+}
+function travel(){
+ if(!plan)return;
+ const {steps,goal}=plan;
+ const today=steps.filter(s=>s.total<=state.moves);
+ if(!today.length)return;
+ const last=today.at(-1),n=landmark(last.i);
+ for(const step of today)uncover(step.i);
+ state.playerPos=n?.id||'@'+last.i;
+ state.moves-=last.total;
+ const r=state.roster[state.activeIndex];
+ r.pos=state.playerPos;r.points=state.moves;
+ if(last.i===goal)delete r.goal;
+ actionNode=n?.id||null;
+ log('Переход · '+getNode(state.playerPos).name+' (−'+last.total+' очк.)');
+ render();followHero();
+}
+function followHero(){
+ const p=getNode(state.playerPos);
+ mapPanX=$('mapCanvas').clientWidth/2-p.x*WORLD_W/100*mapZoom;
+ mapPanY=$('mapCanvas').clientHeight/2-p.y*WORLD_H/100*mapZoom;
+ applyMapTransform();
+}
+function tapMap(e){
+ const box=$('mapWorld').getBoundingClientRect();
+ inspectCell(cellAt(Math.floor((e.clientX-box.left)/mapZoom/100),Math.floor((e.clientY-box.top)/mapZoom/100)));
+}
+function drawRoutes(){
+ const canvas=$('fog');
+ if(canvas.width!==WORLD_W||canvas.height!==WORLD_H){canvas.width=WORLD_W;canvas.height=WORLD_H}
+ const ctx=canvas.getContext('2d');
+ ctx.clearRect(0,0,WORLD_W,WORLD_H);
+ if(editorMode)return;
+ mapTerrain.forEach((kind,i)=>{
+  const x=col(i)*100,y=row(i)*100;
+  if(!state.explored[i]){
+   ctx.fillStyle='#0d2225';ctx.fillRect(x,y,100,100);
+   ctx.fillStyle='#183235';ctx.fillRect(x+48,y+48,4,4);
+  }else{
+   ctx.strokeStyle='#24331842';ctx.lineWidth=1.6;ctx.strokeRect(x,y,100,100);
+  }
+ });
+ if(plan)for(const {i,total} of plan.steps){
+  const x=col(i)*100+50,y=row(i)*100+50;
+  ctx.strokeStyle='#28241b';ctx.lineWidth=5;
+  ctx.fillStyle=total<=state.moves?'#ffda54':'#ccd2ce';
+  ctx.beginPath();ctx.arc(x,y,i===plan.goal?36:12,0,Math.PI*2);ctx.fill();ctx.stroke();
+ }
+ miniMap();
+}
+function miniMap(){
+ if(!state?.explored||editorMode)return;
+ const m=$('miniMap'),ctx=m.getContext('2d'),w=m.width/GRID_COLS,h=m.height/GRID_ROWS;
+ const colors={water:'#528fa5',forest:'#255642',mountain:'#806f60',road:'#e7ca82',swamp:'#617448',plain:'#9fa96d',snow:'#dde0d7'};
+ mapTerrain.forEach((t,i)=>{
+  ctx.fillStyle=state.explored[i]?colors[t]:'#081b20';
+  ctx.fillRect(col(i)*w,row(i)*h,w+1,h+1);
+ });
+ for(const n of NODES)if(state.explored[square(n)]){
+  ctx.fillStyle='#41281b';ctx.fillRect(n.x*m.width/100-3,n.y*m.height/100-3,6,6);
+ }
+ ctx.lineWidth=2;ctx.strokeStyle='#fff5d8';
+ ctx.strokeRect(-mapPanX*w/(100*mapZoom),-mapPanY*h/(100*mapZoom),$('mapCanvas').clientWidth*w/(100*mapZoom),$('mapCanvas').clientHeight*h/(100*mapZoom));
+ ctx.fillStyle='#ffbd28';ctx.fillRect(col(here())*w-2,row(here())*h-2,w+4,h+4);
+}
+$('miniMap').onclick=e=>{
+ const r=e.currentTarget.getBoundingClientRect();
+ mapPanX=$('mapCanvas').clientWidth/2-(e.clientX-r.left)/r.width*WORLD_W*mapZoom;
+ mapPanY=$('mapCanvas').clientHeight/2-(e.clientY-r.top)/r.height*WORLD_H*mapZoom;
+ applyMapTransform();
+};
