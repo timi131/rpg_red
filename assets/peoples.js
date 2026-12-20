@@ -57,7 +57,8 @@ function cultureSites(race){
  return sites;
 }
 function treeView(){
- const c=townData(atTown()),sites=cultureSites(c.race),box=$('treeList');
+ const n=managedTown();if(!n)return;
+ const c=townData(n),sites=cultureSites(c.race),box=$('treeList');
  box.replaceChildren();
  $('treeName').textContent=PEOPLES[c.race].name+' · развитие города';
  const chain=(key,level=1)=>{
@@ -105,3 +106,4 @@ PEOPLES.forEach((p,i)=>{
 $('peopleChoice').onchange=previewPeople;previewPeople();
 $('treeOpen').onclick=treeView;
 $('treeClose').onclick=()=>$('tree').close();
+

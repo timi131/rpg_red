@@ -54,7 +54,7 @@ function statusOnline(){
 function onlineLock(){
  if(!online)return;
  const wait=networkBusy||state.seat!==online.seat;
- $('gameScreen').inert=wait;
+ $('gameScreen').inert=wait||$('cityModal').classList.contains('open');
  $('endDay').disabled=wait||state.lost;
  $('editorToggle').disabled=true;$('loadBtn').disabled=true;
  statusOnline();

@@ -201,6 +201,7 @@ function render(){
  $('landName').textContent=editorMode?'Редактор карты':currentMapName;
  $('mapStatus').textContent=editorMode?NODES.length+' объектов':'Движение · '+state.moves+' / '+daily(state.hero);
  $('mapCanvas').classList.toggle('editor',editorMode);
+ if(!Number.isInteger(active.goal))plan=null;
  renderTerrain();drawRoutes();
  $('nodes').innerHTML='';
  NODES.forEach(n=>{
@@ -219,7 +220,7 @@ function render(){
   label.className='place';label.textContent=n.name;
   b.append(icon,label);
   if(editorMode&&selectedEditorNode===n.id)b.style.outline='3px solid #ffe7ad';
-  b.onclick=()=>editorMode?editorNodeClick(n.id):inspectCell(square(n));$('nodes').append(b);
+  b.onclick=()=>editorMode?editorNodeClick(n.id):ownedTown(n.id)?openCity(n.id):inspectCell(square(n));$('nodes').append(b);
  });
  const p=getNode(state.playerPos)||getNode('town')||NODES[0];$('heroToken').style.left=p.x+'%';$('heroToken').style.top=p.y+'%';$('heroToken').innerHTML=figure(h.id);$('enemyToken').innerHTML=figure('raider');
  const e=getNode(state.enemyPos)||getNode('enemycamp')||NODES[NODES.length-1];$('enemyToken').style.left=e.x+'%';$('enemyToken').style.top=e.y+'%';
@@ -227,7 +228,8 @@ function render(){
  $('heroToken').classList.toggle('traveller',!landmark(here()));
  layoutAtlas();
  $('endDay').disabled=state.won||state.lost;
- if(!editorMode&&Number.isInteger(active.goal))inspectCell(active.goal);
+ $('capitalOpen').disabled=state.won||state.lost||!NODES.some(n=>ownedTown(n.id));
+ if(!editorMode&&Number.isInteger(active.goal))inspectCell(active.goal,false);
  else if(actionNode&&getNode(actionNode)&&actionNode===state.playerPos)showNodeAction(actionNode);
  else defaultAction();
  statusOnline();if(online)onlineLock();

@@ -64,7 +64,7 @@ function creature(code){
  // Single, self-contained sprite eliminates a separate image request and SVG viewport clipping.
  // If an illustration script was unavailable, use the public atlas and the same vector fallback.
  const art=embedded?'<image href="'+embedded+'" x="0" y="0" width="100" height="100" class="unit-art" preserveAspectRatio="xMidYMid meet"/>':
-  '<svg x="0" y="0" width="100" height="100" viewBox="'+(col*256)+' '+(row*256)+' 256 256" overflow="hidden"><image href="assets/units-'+name+'.webp?v=3.1.2" width="1024" height="512" class="unit-art"/></svg>';
+  '<svg x="0" y="0" width="100" height="100" viewBox="'+(col*256)+' '+(row*256)+' 256 256" overflow="hidden"><image href="assets/units-'+name+'.webp?v=3.1.3" width="1024" height="512" class="unit-art"/></svg>';
  return '<svg class="'+cls+'" viewBox="0 0 100 100" aria-hidden="true" focusable="false">'+
  '<ellipse class="unit-shadow" cx="50" cy="93" rx="33" ry="5.3" fill="#081914" opacity=".55"/>'+
  (s.veteran?'<ellipse cx="50" cy="93" rx="36" ry="6.8" fill="none" stroke="#f1cc6b" opacity=".85" stroke-width="1.7"/>':'')+
@@ -116,24 +116,24 @@ function armyPanel(){
  $('armyDialog').showModal();
 }
 function musterPanel(){
- const n=atTown();if(!n)return;
- const c=townData(n),r=state.roster[state.activeIndex],box=$('musterList');
+ const n=managedTown();if(!n)return;
+ const c=townData(n),r=state.roster[state.activeIndex],present=heroInTown(n),roster=present?maintainRanks(r):state.nodes[n.id].reserve,box=$('musterList');
  box.replaceChildren();
  const keys=['barracks','archery','market','wall','guild','forge','elite'];
  for(let tier=1;tier<=7;tier++){
   const id=keys[tier-1],code=enlistCode(c.race,tier),s=species(code),site=cultureSites(c.race)[id];
   const row=document.createElement('div'),ready=c.level[id],qty=c.stock[id]||0;
-  const count=maintainRanks(r).filter(k=>k===code).length;
+  const count=roster.filter(k=>k===code).length;
   row.innerHTML='<span class="unitIcon">'+creature(code)+'</span><span>'+tier+' · '+s.name+' · '+s.ability+'<br>'+site.name+' · '+(ready?'доступно '+qty+' (+'+growth(c,id)+' в неделю)':'не построено')+'</span>';
   if(!ready)townButton(row,'К зданию',()=>{$('muster').close();chooseSite(id)});
   else{
-   townButton(row,'Нанять · '+s.fee,()=>{townTransaction([s.fee],()=>{c.stock[id]--;r.ranks.push(code);state.troops++},s.name+' · +1');musterPanel()},qty<1||state.gold<s.fee);
+   townButton(row,'Нанять · '+s.fee,()=>{townTransaction([s.fee],()=>{c.stock[id]--;townRecruits(n,code,1)},s.name+' · +1');musterPanel()},qty<1||state.gold<s.fee);
    const fee=Math.ceil(s.fee*.6);
-   townButton(row,'★ Улучшить · '+fee,()=>{townTransaction([fee],()=>{r.ranks[r.ranks.indexOf(code)]=code+42},'Улучшен боец · '+s.name);musterPanel()},!count||!c.level.forge||state.gold<fee);
+   townButton(row,'★ Улучшить · '+fee,()=>{townTransaction([fee],()=>{roster[roster.indexOf(code)]=code+42},'Улучшен боец · '+s.name);musterPanel()},!count||!c.level.forge||state.gold<fee);
   }
   box.append(row);
  }
- $('musterFunds').textContent='Золото · '+state.gold+'. Для улучшения нужен обычный боец и кузница. Ветеран получает +24% урона и 6% брони.';
+ $('musterFunds').textContent='Золото · '+state.gold+'. '+(present?'Наём в отряд героя.':'Наём в гарнизон города.')+' Для улучшения нужен обычный боец и кузница. Ветеран получает +24% урона и 6% брони.';
  $('muster').showModal();
 }
 $('armyOpen').onclick=armyPanel;$('armyClose').onclick=()=>$('armyDialog').close();

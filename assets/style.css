@@ -174,7 +174,7 @@ main{max-width:1880px;padding:12px}
 .roster{padding:5px 9px}
 #log{height:auto;max-height:165px;border:0;background:none;padding:0 5px}
 .logline{padding:7px 0}
-.editing :is(#side,#kingdomTab,#gameTools,#resources,#mapLegend,#locate,#heroToken,#enemyToken){display:none}
+.editing :is(#side,#capitalOpen,#kingdomTab,#gameTools,#resources,#mapLegend,#locate,#heroToken,#enemyToken){display:none}
 .editing .game-layout{display:block}
 .editing #mapPanel{display:grid;grid-template-columns:320px minmax(0,1fr);gap:10px;align-items:start}
 .editing #mapTop{grid-column:1/-1}

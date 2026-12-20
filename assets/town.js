@@ -10,7 +10,7 @@ const SITES={
  forge:{name:'Кузница',x:708,y:418,prices:[[140,2,1]],needs:['market',1],text:'Позволяет выковать оружие для героя. Сила его армии увеличивается на 4 навсегда.'},
  wall:{name:'Бастион',x:484,y:450,prices:[[80,3,0]],needs:['barracks',1],text:'Даёт 5 защитников сразу и ещё 2 каждую неделю. Защитников можно взять в поход.'}
 };
-let chosenSite='hall';
+let chosenSite='hall',managedCityId=null;
 function townData(n){
  const d=state.nodes[n.id];
  if(!d.city){
@@ -28,6 +28,20 @@ function atTown(){
  const n=getNode(state.playerPos);
  return n?.type==='town'&&isPlayerOwner(state.nodes[n.id]?.owner)?n:null;
 }
+function ownedTown(id){
+ const n=getNode(id);
+ return n?.type==='town'&&isPlayerOwner(state.nodes[n.id]?.owner)?n:null;
+}
+function managedTown(){return managedCityId?ownedTown(managedCityId):null}
+function heroInTown(n){return !!n&&state.playerPos===n.id}
+function townRecruits(n,code,qty){
+ const d=state.nodes[n.id];
+ if(heroInTown(n)){
+  const r=state.roster[state.activeIndex];maintainRanks(r).push(...Array(qty).fill(code));state.troops+=qty;
+ }else{
+  d.reserve.push(...Array(qty).fill(code));d.garrison+=qty;
+ }
+}
 function tax(c){return [0,50,100,200][c.level.hall]}
 function growth(c,id){if(!dwellings.includes(id))return c.level[id]?({market:5,wall:4,guild:3,forge:2}[id]||0):0;return c.level[id]?PEOPLES[c.race].growth[dwellings.indexOf(id)]+(id==='barracks'&&c.level.barracks===2?4:0):0}
 function weeklyMuster(){
@@ -39,18 +53,29 @@ function weeklyMuster(){
   log(n.name+' · Неделя '+Math.ceil(state.day/7)+'. Пришли новые бойцы.');
  }
 }
-function openCity(){
- if(!atTown()||battle||editorMode||marching)return;
+function openCity(id){
+ if(!state||battle||editorMode||marching||state.lost||state.won||online&&(networkBusy||state.seat!==online.seat))return;
+ const n=typeof id==='string'?ownedTown(id):atTown();
+ if(!n)return;
+ managedCityId=n.id;
  $('gameScreen').inert=true;$('gameTools').inert=true;chosenSite='hall';$('cityModal').classList.add('open');$('townNotice').textContent='';
  showTown();
 }
-function closeCity(){$('gameScreen').inert=false;$('gameTools').inert=false;$('cityModal').classList.remove('open')}
+function closeCity(){
+ managedCityId=null;
+ $('gameScreen').inert=false;$('gameTools').inert=false;$('cityModal').classList.remove('open');
+ if(online)onlineLock();
+}
+function routeToManagedCity(){
+ const n=managedTown();if(!n)return;
+ closeCity();inspectCell(square(n),false);
+}
 function priceLabel(p){
  return p.map((a,i)=>a?a+' '+['зол.','дер.','кр.'][i]:'').filter(Boolean).join(' · ');
 }
 function afford([g=0,w=0,k=0]){return state.gold>=g&&state.wood>=w&&state.crystal>=k}
 function townTransaction(price,change,message){
- if(!atTown()||!afford(price))return;
+ if(!managedTown()||state.lost||state.won||!afford(price))return;
  const [g=0,w=0,k=0]=price;
  state.gold-=g;state.wood-=w;state.crystal-=k;
  change();syncPlayerKingdom();log(message);render();showTown();$('townNotice').textContent=message;
@@ -61,14 +86,15 @@ function townButton(parent,text,fn,disabled=false,primary=false){
 }
 function chooseSite(id){chosenSite=id;$('townNotice').textContent='';showTown()}
 function showTown(){
- const n=atTown();if(!n){closeCity();return}
- const c=townData(n),d=state.nodes[n.id],r=state.roster[state.activeIndex];
+ const n=managedTown();if(!n||state.lost||state.won){closeCity();return}
+ const c=townData(n),d=state.nodes[n.id],r=state.roster[state.activeIndex],present=heroInTown(n);
  const sites=cultureSites(c.race),ppl=PEOPLES[c.race];
  const id=chosenSite,b=sites[id],lvl=c.level[id]||0,p=b.prices[lvl-(id==='hall'||id==='barracks'?1:0)];
  $('cityTitle').textContent=n.name+' · '+ppl.name;
  $('cityDesc').textContent='Неделя '+Math.ceil(state.day/7)+' · День '+((state.day-1)%7+1)+' из 7 · Доход +'+tax(c)+' зол. в день';
  $('townFunds').textContent='Золото '+state.gold+'   •   Дерево '+state.wood+'   •   Кристаллы '+state.crystal;
- $('townArmy').textContent=heroById(state.hero).name+' · '+composition(r)+' · Гарнизон '+d.garrison;
+ $('townArmy').textContent=(present?heroById(state.hero).name+' · '+composition(r):'Герой вне города · наём в гарнизон')+' · Гарнизон '+d.garrison;
+ $('cityRoute').hidden=present;
  const list=$('townList');list.replaceChildren();
  const view=$('townView');view.innerHTML=skyline(c);
  for(const [key,s] of Object.entries(sites)){
@@ -109,7 +135,7 @@ function showTown(){
   stock.textContent=ppl.names[tier]+' · доступно '+c.stock[id]+'   (+'+growth(c,id)+' в неделю)';panel.append(stock);
   const max=Math.min(c.stock[id],Math.floor(state.gold/each));
   for(const qty of new Set([1,max]))if(qty)townButton(panel,'Нанять ×'+qty+' · '+qty*each+' зол.',()=>townTransaction([each*qty],()=>{
-   c.stock[id]-=qty;maintainRanks(r).push(...Array(qty).fill(c.race*3+tier));state.troops+=qty;
+   c.stock[id]-=qty;townRecruits(n,c.race*3+tier,qty);
   },'Нанято бойцов · '+qty),qty>max);
  }
  if(id==='market'){
@@ -120,20 +146,23 @@ function showTown(){
  }
  if(id==='guild'||id==='forge'){
   const key=id==='guild'?'runes':'tempered';
-  if(r[key])panel.textContent='Герой уже получил улучшение.';
+  if(!present)panel.textContent='Для обучения герой должен прибыть в этот город.';
+  else if(r[key])panel.textContent='Герой уже получил улучшение.';
   else buy(id==='guild'?'Изучить руны':'Выковать оружие',id==='guild'?[0,0,1]:[90,1],()=>r[key]=true);
  }
  if(id==='hall'||id==='wall'){
-  townButton(panel,'В гарнизон · 1 пехотинец',()=>townTransaction([],()=>{d.reserve.push(r.ranks.splice(r.ranks.findIndex(k=>species(k).tier===1),1)[0]);state.troops--;d.garrison++},'Гарнизон усилен'),r.ranks.filter(k=>species(k).tier===1).length<=1);
-  townButton(panel,'В поход · 1 пехотинец',()=>townTransaction([],()=>{r.ranks.push(d.reserve.pop());state.troops++;d.garrison--},'Боец принят в отряд'),d.garrison<1);
+  townButton(panel,'В гарнизон · 1 пехотинец',()=>townTransaction([],()=>{d.reserve.push(r.ranks.splice(r.ranks.findIndex(k=>species(k).tier===1),1)[0]);state.troops--;d.garrison++},'Гарнизон усилен'),!present||r.ranks.filter(k=>species(k).tier===1).length<=1);
+  townButton(panel,'В поход · 1 пехотинец',()=>townTransaction([],()=>{r.ranks.push(d.reserve.pop());state.troops++;d.garrison--},'Боец принят в отряд'),!present||d.garrison<1);
  }
 }
 function archers(r){
  return Math.max(0,Math.min(r.troops-1,r.ranged??Math.floor(r.troops/3)));
 }
 $('closeCity').onclick=closeCity;
-$('cityDay').onclick=()=>{if(!atTown())return;if(state.seats){closeCity();endDay();return}endDay();$('townNotice').textContent=(state.day-1)%7?'Начался новый день.':'Новая неделя. Запас бойцов пополнен.';if(!battle&&atTown())showTown()};
-$('hireHeroBtn').onclick=()=>{hireHero();if(!battle&&atTown())showTown()};
+$('cityRoute').onclick=routeToManagedCity;
+$('capitalOpen').onclick=()=>{const n=ownedTown(state.playerCapitalId)||NODES.find(n=>ownedTown(n.id));if(n)openCity(n.id)};
+$('cityDay').onclick=()=>{if(!managedTown())return;if(state.seats){closeCity();endDay();return}endDay();if(!battle&&managedTown()&&!state.lost&&!state.won){showTown();$('townNotice').textContent=(state.day-1)%7?'Начался новый день.':'Новая неделя. Запас бойцов пополнен.'}else closeCity()};
+$('hireHeroBtn').onclick=()=>{hireHero();if(!battle&&managedTown())showTown()};
 $('townSave').onclick=saveGame;
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('cityModal').classList.contains('open'))closeCity()});
 

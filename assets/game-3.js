@@ -12,7 +12,7 @@ function showNodeAction(id){
  const box=$('actionButtons');box.innerHTML='';
  const add=(txt,fn,cls='')=>{const b=document.createElement('button');b.textContent=txt;if(cls)b.className=cls;b.onclick=fn;box.append(b)};
  if(at)adventureActions(n,d,add);
- if(at&&n.type==='town'&&isPlayerOwner(d.owner))add('Открыть город',openCity,'primary');
+ if(n.type==='town'&&isPlayerOwner(d.owner))add('Открыть город',()=>openCity(n.id),'primary');
  if(at&&n.type==='town'&&!isPlayerOwner(d.owner))add(n.free?'Атаковать город':'Атаковать столицу',()=>startBattle(id),'primary');
  if(at&&n.type==='chest'&&!d.found)add('Открыть сундук',()=>collectChest(id),'primary');
  if(at&&n.type==='artifact'&&d.guard)add('Вступить в бой',()=>startBattle(id),'primary');
@@ -72,11 +72,11 @@ function updateHireOptions(){
  $('hireHeroBtn').disabled=state.roster.length>=3||select.options.length===0;
 }
 function hireHero(){
- const id=$('hireHeroSelect').value;
+ const id=$('hireHeroSelect').value,n=managedTown();if(!n)return;
  if(state.roster.length>=3){showToast('В отряде может быть не больше трёх героев.');return}
  if(!id){showToast('В таверне больше нет свободных героев.');return}
  if(state.gold<250){showToast('Нужно 250 золота для найма героя.');return}
- state.gold-=250;const k=nation(atTown())*3;state.roster.push({id,ranks:[k,k,k,k+1],pos:state.playerPos,troops:4,hp:100,artifacts:[]});syncPlayerKingdom();
+ state.gold-=250;const k=nation(n)*3;state.roster.push({id,ranks:[k,k,k,k+1],pos:n.id,troops:4,hp:100,artifacts:[]});syncPlayerKingdom();
  log(`В таверне нанят герой ${heroById(id).name}. Он ожидает в столице с четырьмя бойцами.`);
  updateHireOptions();render();showToast('Новый герой присоединился к походу.');
 }

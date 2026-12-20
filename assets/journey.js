@@ -111,9 +111,9 @@ function routeButton(title,fn,primary=false){
  if(primary)b.className='primary';
  $('actionButtons').append(b);
 }
-function inspectCell(i){
+function inspectCell(i,allowTravel=true){
  if(editorMode||i<0||state.won||state.lost)return;
- if(plan?.goal===i&&plan.steps[0]?.total<=state.moves){travel();return}
+ if(allowTravel&&plan?.goal===i&&plan.steps[0]?.total<=state.moves){travel();return}
  plan=null;actionNode=null;
  const r=state.roster[state.activeIndex];
  delete r.goal;
@@ -131,7 +131,8 @@ function inspectCell(i){
   if(steps[0].total<=state.moves)routeButton(total<=state.moves?'Идти':'Идти до привала',travel,true);
   else $('actionText').textContent+=' Заверши день для продолжения.';
  }
- routeButton('Отмена',()=>{delete r.goal;render()});
+ if(n?.type==='town'&&isPlayerOwner(state.nodes[n.id]?.owner))routeButton('Открыть город',()=>openCity(n.id));
+ routeButton('Отмена',()=>{plan=null;delete r.goal;render()});
  drawRoutes();
 }
 let marching=false;
