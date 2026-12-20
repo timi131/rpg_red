@@ -151,8 +151,7 @@ function showTown(){
   else buy(id==='guild'?'Изучить руны':'Выковать оружие',id==='guild'?[0,0,1]:[90,1],()=>r[key]=true);
  }
  if(id==='hall'||id==='wall'){
-  townButton(panel,'В гарнизон · 1 пехотинец',()=>townTransaction([],()=>{d.reserve.push(r.ranks.splice(r.ranks.findIndex(k=>species(k).tier===1),1)[0]);state.troops--;d.garrison++},'Гарнизон усилен'),!present||r.ranks.filter(k=>species(k).tier===1).length<=1);
-  townButton(panel,'В поход · 1 пехотинец',()=>townTransaction([],()=>{r.ranks.push(d.reserve.pop());state.troops++;d.garrison--},'Боец принят в отряд'),!present||d.garrison<1);
+  townButton(panel,'Управление гарнизоном',()=>openExchange('city',n.id),false,true);
  }
 }
 function archers(r){
@@ -164,5 +163,5 @@ $('capitalOpen').onclick=()=>{const n=ownedTown(state.playerCapitalId)||NODES.fi
 $('cityDay').onclick=()=>{if(!managedTown())return;if(state.seats){closeCity();endDay();return}endDay();if(!battle&&managedTown()&&!state.lost&&!state.won){showTown();$('townNotice').textContent=(state.day-1)%7?'Начался новый день.':'Новая неделя. Запас бойцов пополнен.'}else closeCity()};
 $('hireHeroBtn').onclick=()=>{hireHero();if(!battle&&managedTown())showTown()};
 $('townSave').onclick=saveGame;
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('cityModal').classList.contains('open'))closeCity()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('cityModal').classList.contains('open')&&!$('exchangeDialog').open&&!$('muster').open&&!$('tree').open)closeCity()});
 

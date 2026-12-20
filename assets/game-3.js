@@ -43,8 +43,8 @@ function renderRoster(){
   b.onclick=()=>switchHero(i);list.append(b);
  });
  const select=$('transferTarget');select.innerHTML='';
- state.roster.forEach((r,i)=>{if(i!==state.activeIndex){const o=document.createElement('option');o.value=i;o.textContent=heroById(r.id).name;select.append(o)}});
- const canTransfer=state.roster.length>1&&state.roster.some((r,i)=>i!==state.activeIndex&&r.pos===state.playerPos)&&state.troops>=3;
+ state.roster.forEach((r,i)=>{if(i!==state.activeIndex){const o=document.createElement('option');o.value=i;o.textContent=heroById(r.id).name+(r.pos!==state.playerPos?' · далеко':'');o.disabled=r.pos!==state.playerPos;select.append(o)}});
+ const canTransfer=state.roster.length>1&&state.roster.some((r,i)=>i!==state.activeIndex&&r.pos===state.playerPos);
  $('transferBtn').disabled=!canTransfer;$('transferTarget').disabled=!canTransfer;
  $('rosterHint').textContent=state.roster.length<2?'Найми второго героя в таверне.':'Передача доступна, когда оба героя находятся в одной точке.';
 }
@@ -58,12 +58,8 @@ function switchHero(index){
 }
 function transferTroops(){
  const idx=Number($('transferTarget').value),target=state.roster[idx];
- if(!target||target.pos!==state.playerPos){showToast('Герои должны находиться в одной точке.');return}
- if(state.troops<3){showToast('Нужно оставить себе хотя бы одного бойца.');return}
- const giver=state.roster[state.activeIndex];
- maintainRanks(target).push(...maintainRanks(giver).splice(-2));
- state.troops-=2;target.troops+=2;state.roster[state.activeIndex].troops=state.troops;syncPlayerKingdom();
- log(`Передано два бойца герою ${heroById(target.id).name}.`);render();
+ if(!target||target===state.roster[state.activeIndex]||target.pos!==state.playerPos){showToast('Герои должны находиться в одной точке.');return}
+ openExchange('hero',target.id);
 }
 function updateHireOptions(){
  const select=$('hireHeroSelect');select.innerHTML='';
