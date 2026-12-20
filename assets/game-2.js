@@ -185,9 +185,10 @@ function render(){
  const h=heroById(state.hero);$('heroFace').textContent=h.face;$('heroName').textContent=h.name;$('heroSkill').textContent=h.skill;
  $('gold').textContent=state.gold;$('wood').textContent=state.wood;$('crystal').textContent=state.crystal;$('troops').textContent=state.troops;$('day').textContent=state.day;
  renderRoster();renderKingdomPanel();
- $('mapStatus').textContent=editorMode?`Редактор · ${NODES.length} объектов · ${currentMapName}`:`День ${state.day} · ${state.kingdoms?.length||1} королевств на карте`;
+ $('landName').textContent=editorMode?'Редактор карты':currentMapName;
+ $('mapStatus').textContent=editorMode?NODES.length+' объектов':'Переходов осталось · '+state.moves;
  $('mapCanvas').classList.toggle('editor',editorMode);
- renderTerrain();renderMapLinks();
+ renderTerrain();drawRoutes();
  $('nodes').innerHTML='';
  NODES.forEach(n=>{
   const d=state.nodes[n.id]||(state.nodes[n.id]={owner:null,guard:n.guard||0,garrison:0,found:false}),b=document.createElement('button');b.className='map-node';b.style.left=n.x+'%';b.style.top=n.y+'%';
@@ -196,13 +197,19 @@ function render(){
   if(isPlayerOwner(d.owner))b.classList.add('owned');else if(d.owner)b.classList.add('enemyOwned');
   if(d.owner)b.style.setProperty('--kingdom-color',kingdomColor(d.owner));
   if(d.guard>0)b.classList.add('guarded');
-  let label=n.name;
-  b.innerHTML=`<span class="icon">${n.icon}</span>${label}${d.owner?`<span class="owner">${kingdomLabel(d.owner)}</span>`:''}`;
+  if(!editorMode&&canMoveTo(n.id))b.classList.add('reachable');
+  b.title=n.name+(d.owner?' · '+kingdomLabel(d.owner):'');
+  b.setAttribute('aria-label',b.title);
+  const icon=document.createElement('span'),label=document.createElement('span');
+  icon.className='icon';icon.textContent=n.icon;
+  label.className='place';label.textContent=n.name;
+  b.append(icon,label);
   if(editorMode&&selectedEditorNode===n.id)b.style.outline='3px solid #ffe7ad';
   b.onclick=()=>editorMode?editorNodeClick(n.id):selectNode(n.id);$('nodes').append(b);
  });
- const p=getNode(state.playerPos)||getNode('town')||NODES[0];$('heroToken').style.left=p.x+'%';$('heroToken').style.top=(p.y-9)+'%';$('heroToken').textContent=h.face;
- const e=getNode(state.enemyPos)||getNode('enemycamp')||NODES[NODES.length-1];$('enemyToken').style.left=e.x+'%';$('enemyToken').style.top=(e.y-9)+'%';
+ const p=getNode(state.playerPos)||getNode('town')||NODES[0];$('heroToken').style.left=p.x+'%';$('heroToken').style.top=p.y+'%';$('heroToken').textContent=h.face;
+ const e=getNode(state.enemyPos)||getNode('enemycamp')||NODES[NODES.length-1];$('enemyToken').style.left=e.x+'%';$('enemyToken').style.top=e.y+'%';
+ layoutAtlas();
  $('endDay').disabled=state.won||state.lost;
  if(actionNode)showNodeAction(actionNode);else defaultAction();
 }

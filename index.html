@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Георгранд — По ту сторону короны · 1.0</title>
-<link rel="stylesheet" href="assets/style.css">
+<title>Георгранд — По ту сторону короны · 1.1</title>
+<link rel="stylesheet" href="assets/style.css?v=1.1">
 </head>
 <body>
 <header>
- <div><div class="brand">ГЕОРГРАНД</div><div class="subtitle">По ту сторону короны · версия 1.0</div></div>
+ <div><div class="brand">ГЕОРГРАНД</div><div class="subtitle">По ту сторону короны · версия 1.1</div></div>
  <div id="resources" hidden>
   <span class="resource">🪙 <b id="gold">150</b></span>
   <span class="resource">🪵 <b id="wood">3</b></span>
@@ -17,7 +17,11 @@
   <span class="resource">День <b id="day">1</b></span>
  </div>
  <div class="toolbar" id="gameTools" hidden>
-  <button id="saveBtn">Сохранить</button><button id="loadBtn">Загрузить</button><button class="primary" id="endDay">Завершить день</button>
+  <button class="primary" id="endDay">Завершить день</button>
+  <details id="menu"><summary>Меню</summary><nav>
+   <button id="saveBtn">Сохранить</button><button id="loadBtn">Загрузить</button>
+   <button id="mapHelp">Правила</button><button id="editorToggle">Редактор карты</button>
+  </nav></details>
  </div>
 </header>
 <main>
@@ -25,19 +29,18 @@
  <h1>Выбери героя</h1>
  <p>Пять судеб. Одна расколотая корона. Начни путь через Белый Кряж.</p>
  <div class="heroes" id="heroCards"></div>
- <button class="primary" id="startGame">Начать поход</button>
+ <button class="primary" id="startGame">Начать поход</button> <button id="resume">Загрузить игру</button>
 </section>
 <section id="gameScreen" class="screen">
  <div class="game-layout">
   <div id="mapPanel" class="card">
    <div id="mapTop">
-    <div><h2 style="margin:0">Белый Кряж</h2><small id="mapStatus">Твои владения ещё не закреплены.</small></div>
-    <div class="map-controls">
-     <button id="zoomOut" aria-label="Уменьшить масштаб">−</button><span id="mapZoomLabel">100%</span><button id="zoomIn" aria-label="Увеличить масштаб">+</button><button id="zoomFit">Вся карта</button><button id="mapHelp">Правила</button>
-     <button id="editorToggle" class="primary">Редактор карты</button>
+    <div><h2 id="landName">Белый Кряж</h2><small id="mapStatus">Твои владения ещё не закреплены.</small></div>
+    <button id="kingdomTab">Королевства</button><button id="exitEditor" hidden>К игре</button><div class="map-controls">
+     <button id="zoomOut" aria-label="Уменьшить масштаб">−</button><span id="mapZoomLabel">100%</span><button id="zoomIn" aria-label="Увеличить масштаб">+</button><button id="zoomFit">Вся карта</button><button id="locate">К герою</button>
     </div>
    </div>
-   <section id="kingdomPanel" class="kingdom-panel" aria-label="Королевства Георганда"></section>
+   <dialog id="kingdomDialog"><h2>Королевства</h2><section id="kingdomPanel" class="kingdom-panel" aria-label="Королевства Георгранда"></section><button id="closeKingdoms">К карте</button></dialog>
    <div id="editorPanel" hidden>
     <section class="generator-panel">
      <b>🌍 Генератор мира</b>
@@ -71,18 +74,18 @@
    </div>
    <div id="mapCanvas">
     <div id="mapWorld">
-     <div id="terrainLayer"></div>
+     <canvas id="atlas" aria-hidden="true"></canvas><div id="terrainLayer"></div>
      <svg id="mapLines" viewBox="0 0 100 100" preserveAspectRatio="none"><path class="river" d="M0 52 Q20 44 35 57 T62 48 T100 60"/></svg>
      <div id="nodes"></div><div id="heroToken">🧭</div><div id="enemyToken" title="Вражеский герой">🧙</div>
     </div>
    </div>
-   <div id="mapLegend"><span>🟡 Твой герой</span><span>🛡️ Вражеский командир</span><span>⚔️ Нейтральная охрана</span><span>🟢 Твой объект</span><span>🔴 Враг захватил объект</span></div>
+   <div id="mapLegend">✦ Золотая дорога — доступный переход <span>⚔ Охрана</span></div>
   </div>
   <aside id="side" class="card">
    <div id="heroSummary"><div class="portrait" id="heroFace">🧭</div><div><h2 id="heroName" style="margin:0">Герой</h2><small id="heroSkill"></small></div></div>
-   <div class="roster"><b>Отряд героев</b><div id="rosterList" class="roster-list"></div><div class="roster-tools"><select id="transferTarget" aria-label="Кому передать бойцов"></select><button id="transferBtn">Передать 2 бойцов</button></div><small id="rosterHint">Передача возможна, если герои находятся в одной точке.</small></div>
+   <details class="roster"><summary>Отряд героев</summary><div id="rosterList" class="roster-list"></div><div class="roster-tools"><select id="transferTarget" aria-label="Кому передать бойцов"></select><button id="transferBtn">Передать 2 бойцов</button></div><small id="rosterHint">Передача возможна, если герои находятся в одной точке.</small></details>
    <div id="actionBox"><h3 id="actionTitle">Карта Белого Кряжа</h3><p id="actionText">Выбери соседнюю точку на карте, чтобы переместить героя. Ресурсные объекты охраняются нейтральными отрядами.</p><div id="actionButtons"></div></div>
-   <div><h3>События</h3><div id="log"></div></div>
+   <details class="events" open><summary>События</summary><div id="log"></div></details>
   </aside>
  </div>
 </section>
@@ -114,9 +117,10 @@
  </div>
  <button id="closeCity">Вернуться на карту</button>
 </div></div>
+<dialog id="guide"><h2>Как играть</h2><p>Нажми на свою столицу, чтобы открыть город. Золотые дороги ведут к доступным целям. Нажатие на соседний объект сразу расходует один переход.</p><p>Захватывай шахты и лесопилки, нанимай бойцов в городе. Когда переходы закончатся, заверши день.</p><p>Перетаскивай карту пальцем или мышью. Колесо и кнопки − / + меняют масштаб. «К герою» приближает отряд. Сохранения хранятся в этом браузере.</p><button id="closeGuide">Понятно</button></dialog>
 <div id="toast"></div>
-<script src="assets/game-1.js"></script>
-<script src="assets/game-2.js"></script>
-<script src="assets/game-3.js"></script>
-<script src="assets/game-4.js"></script>
-</body></html>
+<script src="assets/game-1.js?v=1.1"></script>
+<script src="assets/game-2.js?v=1.1"></script>
+<script src="assets/game-3.js?v=1.1"></script>
+<script src="assets/game-4.js?v=1.1"></script>
+<script src="assets/atlas.js?v=1.1"></script></body></html>

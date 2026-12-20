@@ -139,12 +139,14 @@ function setMapDimensions(cols,rows){
  GRID_COLS=Math.max(10,Math.min(24,Math.round(cols)));
  GRID_ROWS=Math.max(7,Math.min(16,Math.round(rows)));
  WORLD_W=GRID_COLS*100;WORLD_H=GRID_ROWS*100;
+ $('mapCanvas').style.aspectRatio=WORLD_W+'/'+WORLD_H;
  $('mapWorld').style.width=WORLD_W+'px';$('mapWorld').style.height=WORLD_H+'px';
  $('terrainLayer').style.gridTemplateColumns=`repeat(${GRID_COLS},100px)`;
  $('terrainLayer').style.gridTemplateRows=`repeat(${GRID_ROWS},100px)`;
 }
 function renderTerrain(){
- const layer=$('terrainLayer');layer.innerHTML='';
+ paintAtlas();
+ const layer=$('terrainLayer');layer.inert=!editorMode;layer.innerHTML='';
  for(let i=0;i<GRID_COLS*GRID_ROWS;i++){
   const cell=document.createElement('button');cell.type='button';cell.className='terrain-cell '+(mapTerrain[i]||'plain');
   const t=TERRAIN[mapTerrain[i]]||TERRAIN.plain;cell.innerHTML=`<span aria-hidden="true">${t.icon}</span>`;
@@ -152,31 +154,22 @@ function renderTerrain(){
   cell.onclick=()=>editorCellClick(i);layer.append(cell);
  }
 }
-function renderMapLinks(){
- const svg=$('mapLines');svg.innerHTML='';
- const ns='http://www.w3.org/2000/svg';
- const river=document.createElementNS(ns,'path');river.setAttribute('class','river');river.setAttribute('d','M0 52 Q20 44 35 57 T62 48 T100 60');svg.append(river);
- const seen=new Set();
- NODES.forEach(n=>(n.links||[]).forEach(id=>{
-  const other=getNode(id);if(!other)return;const key=[n.id,id].sort().join('|');if(seen.has(key))return;seen.add(key);
-  const line=document.createElementNS(ns,'line');line.setAttribute('x1',n.x);line.setAttribute('y1',n.y);line.setAttribute('x2',other.x);line.setAttribute('y2',other.y);line.setAttribute('class','path');svg.append(line);
- }));
-}
 function applyMapTransform(){
+ layoutAtlas();
  $('mapWorld').style.transform=`translate(${mapPanX}px,${mapPanY}px) scale(${mapZoom})`;
  $('mapZoomLabel').textContent=Math.round(mapZoom*100)+'%';
 }
 function fitMap(){
  const box=$('mapCanvas');if(!box)return;
- mapZoom=Math.min(box.clientWidth/WORLD_W,box.clientHeight/WORLD_H)*.96;
- mapZoom=Math.max(.25,Math.min(1.6,mapZoom));
+ mapZoom=Math.min(box.clientWidth/WORLD_W,box.clientHeight/WORLD_H);
+ mapZoom=Math.min(1.6,mapZoom);
  mapPanX=(box.clientWidth-WORLD_W*mapZoom)/2;mapPanY=(box.clientHeight-WORLD_H*mapZoom)/2;
  applyMapTransform();
 }
 function zoomAt(factor,cx,cy){
  const box=$('mapCanvas').getBoundingClientRect(),x=cx-box.left,y=cy-box.top;
  const wx=(x-mapPanX)/mapZoom,wy=(y-mapPanY)/mapZoom;
- const next=Math.max(.25,Math.min(2.2,mapZoom*factor));
+ const next=Math.max(Math.min($('mapCanvas').clientWidth/WORLD_W,$('mapCanvas').clientHeight/WORLD_H),Math.min(2.2,mapZoom*factor));
  mapZoom=next;mapPanX=x-wx*mapZoom;mapPanY=y-wy*mapZoom;applyMapTransform();
 }
 function setEditorStatus(message){$('editorStatus').textContent=message}
@@ -184,7 +177,9 @@ function toggleEditor(){
  editorMode=!editorMode;$('editorPanel').hidden=!editorMode;
  if(editorMode){$('worldSize').value=worldSettings.size||'medium';$('worldType').value=worldSettings.type||'continent';$('kingdomCount').value=String(worldSettings.kingdoms||3);$('playerCount').value=String(worldSettings.players||2)}
  $('editorToggle').textContent=editorMode?'Закрыть редактор':'Редактор карты';
- $('editorToggle').classList.toggle('primary',!editorMode);
+ document.body.classList.toggle('editing',editorMode);
+ $('exitEditor').hidden=!editorMode;
+ requestAnimationFrame(fitMap);
  if(!editorMode){connectMode=false;editorPanMode=false;pendingLinkNode=null;$('connectMode').classList.remove('primary');$('editorPanToggle').classList.remove('primary');$('editorPanToggle').textContent='Перемещать карту'}
  setEditorStatus(editorMode?'Режим рисования: выбери кисть и нажимай на клетки карты.':'Редактор закрыт.');
  render();

@@ -1,6 +1,6 @@
 function defaultAction(){
  const k=playerKingdom();
- $('actionTitle').textContent=k?k.name:'Земли Георганда';$('actionText').textContent='Выбери соседнюю точку, чтобы переместить героя. Королевства соперничают за шахты и лесопилки, получают собственные доходы и пополняют армии каждый день.';$('actionButtons').innerHTML='';
+ $('actionTitle').textContent=k?k.name:'Земли Георганда';$('actionText').textContent=state.moves?'Выбери точку на золотой дороге для перехода или нажми на героя, чтобы осмотреть место.':'Переходы закончились. Заверши день, чтобы идти дальше.';$('actionButtons').innerHTML='';
 }
 function selectNode(id){
  const n=getNode(id);if(id===state.playerPos){actionNode=id;showNodeAction(id);return}
@@ -41,6 +41,7 @@ function collectArtifact(id){
 }
 function renderRoster(){
  if(!state.roster)return;
+ document.querySelector('.roster-tools').hidden=state.roster.length<2;
  const list=$('rosterList');list.innerHTML='';
  state.roster.forEach((r,i)=>{
   const h=heroById(r.id),b=document.createElement('button');
