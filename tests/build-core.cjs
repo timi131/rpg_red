@@ -1,0 +1,4 @@
+const fs=require('node:fs');
+const paths=['assets/game-1.js', 'assets/game-2.js', 'assets/game-3.js', 'assets/figures.js', 'assets/skirmish.js', 'assets/game-4.js', 'assets/atlas.js', 'assets/journey.js', 'assets/town-art.js', 'assets/town.js', 'assets/heritage.js', 'assets/progress.js', 'assets/army.js', 'assets/peoples.js', 'assets/magic.js', 'assets/campaign.js', 'assets/siege.js', 'assets/adventure.js', 'assets/multiplayer.js', 'assets/sound.js', 'assets/exchange.js', 'assets/scenarios.js', 'assets/map-art.js'];
+const bundle=paths.map(p=>'// '+p+'\n'+fs.readFileSync(p,'utf8')).join('\n')+'\n';
+if(process.argv.includes('--check')){require('node:assert/strict').equal(fs.readFileSync('assets/core.js','utf8'),bundle);console.log('PASS core bundle matches sources')}else fs.writeFileSync('assets/core.js',bundle);
