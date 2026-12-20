@@ -446,3 +446,7 @@ body:has(#cityModal.open){overflow:hidden}
 #formations>div,#musterList>div{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:9px;border-top:1px solid #99774c;font:14px system-ui}
 .unitIcon{width:50px}.unitIcon+span{margin-right:auto}
 @media(max-width:720px){#armyOpen{grid-column:1/-1}.unitIcon+span{width:calc(100% - 64px)}}
+
+#bookClose{float:right}
+#spells{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px}
+#spells>div{display:flex;flex-direction:column;justify-content:space-between;background:#091713;padding:12px;font:14px system-ui;gap:10px;border-radius:7px}

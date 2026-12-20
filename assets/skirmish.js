@@ -65,6 +65,8 @@ function paintField(){
  field.replaceChildren();
  const own=!u.enemy&&!battle.busy;
  $('initiative').textContent='Раунд '+battle.round+'   ·   '+(u.enemy?'Ход врага':'Твой ход')+'   ·   '+u.name+'  ×'+countOf(u);
+ $('bookOpen').textContent='Книга · '+mana(state.roster[state.activeIndex]);
+ $('bookOpen').disabled=!own||battle.magicRound===battle.round;
  $('attackBtn').disabled=$('defendBtn').disabled=$('retreatBtn').disabled=!own;
  $('spellBtn').disabled=!own||battle.spellUsed||u.kind!==state.hero;
  $('attackBtn').textContent=u.ranged?'Выстрел':!targetsFor(u).length?'Оборона':targetsFor(u)[0]?.path.length>4?'Сблизиться':'Атаковать';
@@ -120,6 +122,8 @@ async function strike(u,v,spell){
   if(Math.random()<.05)amount*=2;
   else if(Math.random()<.15)amount*=1.2;
  }
+ if(v.stone)amount*=.5;
+ if(u.gust)amount*=1.4;
  if(v.guard)amount*=.5;
  if(u.enemy&&h.id==='torvald')amount*=.68;
  amount=Math.max(1,Math.round(amount));v.hp=Math.max(0,v.hp-amount);
@@ -132,12 +136,16 @@ async function orderHex(i,command=''){
  if(!battle||battle.busy)return;
  const u=actor(),target=occupant(i),spell=command==='spell';
  if(spell&&(battle.spellUsed||u.kind!==state.hero))return;
- if(command!=='guard'&&target?.enemy===u.enemy)return;
+ const cast=!u.enemy&&battle.chant!=null&&!command;
+ if(cast&&(!target||!!schools[battle.chant][4]===target.enemy))return;
+ if(!cast&&command!=='guard'&&target?.enemy===u.enemy)return;
+ if(!cast)battle.chant=null;
  const path=command==='guard'?[]:hexPath(u.at,i);
  const flight=u.tier===4&&!target&&Math.abs(Math.floor(i/9)-Math.floor(u.at/9))+Math.abs(i%9-u.at%9)<=4;
- if(!flight&&command!=='guard'&&(!path.length&&!(target&&(u.ranged||spell))||!target&&path.length>3))return;
+ if(!cast&&!flight&&command!=='guard'&&(!path.length&&!(target&&(u.ranged||spell))||!target&&path.length>3))return;
  battle.busy=true;paintField();
- if(command==='guard'){
+ if(cast)await enchant(battle.chant,target);
+ else if(command==='guard'){
   u.guard=true;$('battleLog').textContent=u.name+' держит оборону. Урон снижен вдвое до следующего хода.';
  }else{
   if(spell)battle.spellUsed=true;
