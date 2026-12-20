@@ -65,3 +65,33 @@ function skyline(city){
  art+=repeat(34,i=>group(i%2?rnd()*88:1000-rnd()*85,310+rnd()*210,.7+rnd(),tree()));
  return (art+'</svg>').replaceAll('#447794',p.sky).replaceAll('#386449',p.land).replaceAll('#f2d3a2',p.stone).replaceAll('#f4cb8a',p.stone).replaceAll('#c2b865',race?p.land:'#c2b865').replaceAll('#ffd896',race===1?'#855e9f':race===4?'#ec7542':'#ffd896').replaceAll('#ad4a30',p.roof);
 }
+
+
+// Illustrated city stage; art is decorative and never changes the town model.
+const townArtRace=['humans','noctari','elves','dwarves','ignars','marids'];
+const townArtSites=['hall','inn','barracks','archery','market','guild','forge','wall','elite'];
+const townSceneOrder=['archery','hall','guild','barracks','inn','market','forge','wall','elite'];
+const townSiteSymbols={hall:'♜',inn:'⚑',barracks:'⚔',archery:'➶',market:'⚖',guild:'✦',forge:'⚒',wall:'▰',elite:'♛'};
+function townArtPath(race){return 'assets/city-'+townArtRace[race]+'.webp?v=3.4'}
+function townStage(city,sites,selected){
+ const race=city.race,p=PEOPLES[race],view=$('townView');
+ view.replaceChildren();view.style.setProperty('--city-accent',p.color);view.style.setProperty('--city-ground',p.land);
+ const background=document.createElement('img');background.className='city-panorama start-illustration';background.alt='';
+ background.src='assets/start-'+townArtRace[race]+'.webp?v=3.3';view.append(background);
+ const shade=document.createElement('div');shade.className='city-shade';view.append(shade);
+ const skylineInfo=document.createElement('div');skylineInfo.className='city-stage-info';
+ const total=townArtSites.filter(id=>city.level[id]>0).length;
+ skylineInfo.innerHTML='<span>'+p.theme+'</span><strong>Построено '+total+' из '+townArtSites.length+'</strong>';view.append(skylineInfo);
+ const grid=document.createElement('div');grid.className='city-sites';view.append(grid);
+ for(const key of townSceneOrder){
+  const site=sites[key],level=city.level[key]||0,btn=document.createElement('button');
+  btn.type='button';btn.className='city-site'+(level?' built':' unbuilt')+(key===selected?' selected':'')+(key==='hall'?' city-seat':'');
+  btn.dataset.site=key;
+  btn.setAttribute('aria-label',site.name+(level?' · уровень '+level:' · не построено'));
+  btn.setAttribute('aria-pressed',String(key===selected));
+  const slot=townArtSites.indexOf(key);
+  btn.style.setProperty('--sprite-x',-(slot%3)*100+'%');btn.style.setProperty('--sprite-y',-Math.floor(slot/3)*100+'%');
+  btn.innerHTML='<span class="city-building"><span class="city-building-symbol" aria-hidden="true">'+townSiteSymbols[key]+'</span><span class="city-building-sprite"><img class="start-illustration city-building-art" alt="" src="'+townArtPath(race)+'"></span></span><span class="city-site-label"><b>'+site.name+'</b><small>'+(level?'Уровень '+level:'＋ Построить')+'</small></span>';
+  btn.onclick=()=>chooseSite(key);grid.append(btn);
+ }
+}

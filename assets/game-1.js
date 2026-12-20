@@ -43,7 +43,7 @@ function renderHeroCards(){
  }
  HEROES.forEach(h=>{
   const b=document.createElement('button');b.type='button';b.className='hero-card';
-  b.innerHTML='<span class="hero-visual">'+figure(h.id)+'<img alt="" src="assets/start-'+h.id+'.webp?v=3.3" class="start-illustration"></span><span class="hero-card-copy"><b>'+h.name+'</b><small>'+h.title+'</small></span>';
+  b.innerHTML='<span class="hero-visual">'+figure(h.id)+'<img alt="" src="assets/start-'+h.id+'.webp?v=3.4" class="start-illustration"></span><span class="hero-card-copy"><b>'+h.name+'</b><small>'+h.title+'</small></span>';
   b.title=h.skill;
   b.onclick=()=>{selectedHero=h;refresh()};
   buttons.push([b,h]);container.append(b);

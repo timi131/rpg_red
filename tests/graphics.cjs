@@ -21,3 +21,16 @@ vm.runInContext('delete globalThis.GEORGRAND_ART',context);
 const missing=vm.runInContext('creature(0)',context);
 assert.ok(missing.includes('assets/units-humans.webp'));assert.ok(missing.includes('unit-fallback'));
 console.log('PASS 42 embedded illustrations, all 84 variants and missing-pack fallback');
+const crypto=require('node:crypto'),cities=new Set();
+for(const name of ['humans','noctari','elves','dwarves','ignars','marids']){
+ const bytes=fs.readFileSync('assets/city-'+name+'.webp');
+ assert.equal(bytes.subarray(0,4).toString(),'RIFF');
+ assert.equal(bytes.subarray(8,12).toString(),'WEBP');
+ assert.equal(bytes.subarray(12,16).toString(),'VP8X');
+ assert.equal(bytes.readUIntLE(24,3)+1,768);
+ assert.equal(bytes.readUIntLE(27,3)+1,768);
+ assert.ok(bytes[20]&0x10,'transparent city sprites');
+ cities.add(crypto.createHash('sha256').update(bytes).digest('hex'));
+}
+assert.equal(cities.size,6);
+console.log('PASS six distinct transparent 3×3 building atlases');

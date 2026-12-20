@@ -95,18 +95,7 @@ function showTown(){
  $('townFunds').textContent='Золото '+state.gold+'   •   Дерево '+state.wood+'   •   Кристаллы '+state.crystal;
  $('townArmy').textContent=(present?heroById(state.hero).name+' · '+composition(r):'Герой вне города · наём в гарнизон')+' · Гарнизон '+d.garrison;
  $('cityRoute').hidden=present;
- const list=$('townList');list.replaceChildren();
- const view=$('townView');view.innerHTML=skyline(c);
- for(const [key,s] of Object.entries(sites)){
-  const num=Object.keys(SITES).indexOf(key)+1;
-  const pin=townButton(view,'',()=>chooseSite(key));
-  pin.setAttribute('aria-label',s.name);
-  pin.innerHTML='<span>'+(c.level[key]?'':'＋ ')+s.name+'</span><b>'+num+'</b>';
-  townButton(list,num+' '+s.name,()=>chooseSite(key),false,key===id);
-  pin.className='townPin'+(c.level[key]?'':' plot')+(key===id?' chosen':'');
-  pin.style.left=s.x/10+'%';pin.style.top=s.y/5+'%';
-  pin.setAttribute('aria-pressed',key===id?'true':'false');
- }
+ townStage(c,sites,id);
  $('townBuild').textContent=c.built===state.day?'Сегодня уже строили':'Доступна одна постройка';
  $('siteTitle').textContent=b.name+(lvl?' · Ур. '+lvl:'');
  $('siteDesc').textContent=b.text;

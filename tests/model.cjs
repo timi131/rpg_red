@@ -61,6 +61,20 @@ raceButtons[3].onclick();assert.equal(racePick(),3);assert.ok($('lineage').inner
 $('heroCards').children[2].onclick();assert.equal(selectedHero.id,'adelin');
 newGame();assert.equal(state.hero,'adelin');assert.equal(homeRace(),3);
 console.log('PASS illustrated start selection keeps selected hero and culture');
+for(let race=0;race<6;race++){
+ raceButtons[race].onclick();newGame();openCity(state.playerCapitalId);
+ const stage=$('townView'),grid=stage.children[3],town=managedTown();
+ assert.equal(grid.children.length,9);assert.equal(townData(town).race,race);
+ assert.ok(grid.children.every(b=>b.innerHTML.includes(townArtPath(race))));
+ const market=grid.children.find(b=>b.dataset.site==='market');
+ assert.ok(market.className.includes('unbuilt'));market.onclick();
+ const buy=$('siteActions').children.find(b=>b.textContent?.startsWith('Построить'));
+ assert.ok(buy&&!buy.disabled);buy.onclick();
+ assert.equal(townData(town).level.market,1);
+ assert.ok(stage.children[3].children.find(b=>b.dataset.site==='market').className.split(' ').includes('built'));
+ assert.equal(state.gold,90);closeCity();
+}
+console.log('PASS six illustrated cities and real construction transactions');
 newGame();setupSeats();console.log('SNAPSHOT_READY');`,ctx);
 fs.writeFileSync('/tmp/georgrand-snapshot.json',vm.runInContext('JSON.stringify(snapshot())',ctx));
 console.log('PASS model checks');

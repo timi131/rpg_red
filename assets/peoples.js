@@ -104,7 +104,7 @@ function renderRaceCards(){
  PEOPLES.forEach((p,i)=>{
   const b=document.createElement('button');b.className='race-card';b.type='button';
   b.style.setProperty('--race-accent',p.color);
-  b.innerHTML='<span class="race-visual"><span class="race-symbol">♜</span><img alt="" class="start-illustration" src="assets/start-'+raceArt[i]+'.webp?v=3.3"></span><span class="race-copy"><b>'+p.name+'</b><small>'+KINGDOM_TEMPLATES[i].capital+'</small></span>';
+  b.innerHTML='<span class="race-visual"><span class="race-symbol">♜</span><img alt="" class="start-illustration" src="assets/start-'+raceArt[i]+'.webp?v=3.4"></span><span class="race-copy"><b>'+p.name+'</b><small>'+KINGDOM_TEMPLATES[i].capital+'</small></span>';
   b.onclick=()=>{$('peopleChoice').value=String(i);previewPeople()};
   raceButtons.push(b);box.append(b);
  });
