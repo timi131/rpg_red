@@ -32,8 +32,23 @@ function showToast(t){$('toast').textContent=t;$('toast').style.display='block';
 function log(t){const el=document.createElement('div');el.className='logline';el.textContent=`День ${state.day}: ${t}`;$('log').prepend(el)}
 function heroById(id){return HEROES.find(h=>h.id===id)||HEROES[0]}
 function renderHeroCards(){
- $('heroCards').innerHTML='';
- HEROES.forEach(h=>{const b=document.createElement('button');b.className='hero-card'+(h.id===selectedHero.id?' selected':'');b.innerHTML=`<span class="hero-emoji">${figure(h.id)}</span><b>${h.name}</b><small>${h.title}</small><small>${h.skill}</small>`;b.onclick=()=>{selectedHero=h;renderHeroCards()};$('heroCards').append(b)})
+ const container=$('heroCards');container.innerHTML='';
+ const buttons=[];
+ function refresh(){
+  for(const [button,h] of buttons){
+   button.classList.toggle('selected',h.id===selectedHero.id);
+   button.setAttribute('aria-pressed',String(h.id===selectedHero.id));
+  }
+  $('heroChoiceSummary').textContent=selectedHero.skill;
+ }
+ HEROES.forEach(h=>{
+  const b=document.createElement('button');b.type='button';b.className='hero-card';
+  b.innerHTML='<span class="hero-visual">'+figure(h.id)+'<img alt="" src="assets/start-'+h.id+'.webp?v=3.3" class="start-illustration"></span><span class="hero-card-copy"><b>'+h.name+'</b><small>'+h.title+'</small></span>';
+  b.title=h.skill;
+  b.onclick=()=>{selectedHero=h;refresh()};
+  buttons.push([b,h]);container.append(b);
+ });
+ refresh();
 }
 const KINGDOM_TEMPLATES=[
  {name:'Львиная Корона',capital:'Львиный Престол',color:'#d9a441'},

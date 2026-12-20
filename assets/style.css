@@ -531,3 +531,53 @@ body:has(#cityModal.open){overflow:hidden}
 #exchangeStatus{color:#f3d288;min-height:1.2em;font-size:13px}
 .exchange-note{display:block;margin-top:8px}
 @media(max-width:720px){#exchangeDialog{padding:10px}.exchange-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}.exchange-slot{grid-template-rows:56px minmax(26px,auto) 20px}.exchange-art{height:56px}.exchange-slot.empty{min-height:104px}.exchange-actions button{font-size:12px}.exchange-header h2{font-size:20px}}
+
+/* Illustrated campaign setup – original Georgrand heroes and realms. */
+#heroSelect{max-width:1280px;margin:12px auto;padding:0;text-align:left;overflow:hidden;background:linear-gradient(160deg,#203b31,#0b201a 60%);border-color:#9b8054}
+.start-banner{position:relative;min-height:180px;padding:24px 34px;display:flex;align-items:center;background:linear-gradient(90deg,#0b1c17 2%,#0b1c17df 34%,#0b1c1770 62%,#09191122),url('start-cover.webp?v=3.3') 65% 48%/cover,#203528;border-bottom:1px solid #a68b5e}
+.start-banner-copy{position:relative;max-width:540px}
+.start-banner h1{font-size:clamp(35px,5.1vw,64px);line-height:1;margin:0;color:#ffe8b5;letter-spacing:.035em;text-shadow:0 3px 14px #000b}
+.start-banner p{margin:8px 0;color:#d9bd81;font-size:clamp(17px,2.4vw,25px)}
+.start-banner-copy>div{color:#e2d7bd;font:14px/1.5 system-ui;max-width:390px;margin-top:12px}
+.start-content{padding:18px 26px 20px}
+.start-section{margin:0 0 17px}
+.start-section-title{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 9px}
+.start-section-title h2{flex-shrink:0;margin:0;font-size:22px;letter-spacing:.02em}
+#heroChoiceSummary{margin:0;max-width:600px;color:#e3cda4;font:13px/1.4 system-ui;text-align:right}
+#heroSelect .heroes{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:11px;margin:0}
+#heroSelect .hero-card{padding:0;min-height:0;min-width:0;overflow:hidden;position:relative;display:grid;grid-template-rows:145px 59px;gap:0;align-items:stretch;text-align:left;background:#132a22;border:1px solid #7e795763;border-radius:7px;box-shadow:none}
+#heroSelect .hero-card:last-child{grid-column:auto}
+#heroSelect .hero-card.selected,#heroSelect .race-card.selected{outline:none;border-color:#ffe0a2;box-shadow:0 0 0 1px #e6bf75,0 0 16px #cfb36a33}
+.hero-visual,.race-visual{display:block;position:relative;overflow:hidden;background:radial-gradient(ellipse at 50% 40%,#54715d,#172f27);isolation:isolate}
+.hero-visual>.person{position:absolute;width:60%;height:90%;left:20%;top:5%}
+.start-illustration{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;opacity:0}
+.start-illustration.loaded{opacity:1}
+.hero-visual:after,.race-visual:after{content:'';position:absolute;inset:0;background:linear-gradient(0deg,#17271fb3,transparent 30%);pointer-events:none}
+.hero-card-copy,.race-copy{padding:7px 10px 8px;display:flex;flex-direction:column;justify-content:center;min-width:0;gap:3px}
+#heroSelect .hero-card b,.race-card b{font:600 16px/1.15 Georgia,serif;color:#ffdfa4}
+#heroSelect .hero-card small,.race-card small{font:11px/1.2 system-ui;color:#c7c2ac}
+#heroSelect .origin{padding:0;border:0;margin:0 0 18px}
+#heroSelect #bestiaryStart{margin:0;padding:6px 12px;font-size:12px}
+.race-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:9px}
+.race-card{display:grid;grid-template-rows:90px 49px;gap:0;padding:0;text-align:left;overflow:hidden;min-width:0;box-shadow:none;border:1px solid #83785c73;border-radius:7px;background:#152b23}
+.race-card b{color:var(--race-accent)}
+.race-visual{background:radial-gradient(ellipse at 50% 40%,color-mix(in srgb,var(--race-accent) 35%,#18372d),#172a23)}
+.race-symbol{position:absolute;inset:0;display:grid;place-items:center;font-size:47px;color:var(--race-accent)}
+#heroSelect #lineage{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;margin:11px 0 0;padding:9px 14px;background:#0d231c;border-left:3px solid var(--race-accent);border-radius:4px;text-align:left}
+#heroSelect #lineage .race-description{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:4px}
+#heroSelect #lineage .race-description strong{font:16px Georgia,serif;color:var(--race-accent)}
+#heroSelect #lineage .race-description span{font:12px/1.35 system-ui;color:#d7d0bc;max-width:none;display:block}
+#heroSelect #lineage .race-units{display:flex;gap:12px;align-items:center}
+#heroSelect #lineage .race-units>span{display:flex;flex-direction:row;gap:4px;max-width:160px;font-size:11px}
+#heroSelect #lineage .race-units svg{width:53px;height:53px;flex-shrink:0}
+.start-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-top:1px solid #9a805558;padding-top:13px}
+.start-footer label{display:flex;gap:8px;align-items:center;font:14px system-ui}
+.start-footer select{font:14px system-ui;color:var(--text);background:#122c23;border:1px solid #987746;border-radius:5px;padding:9px}
+.start-buttons{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#heroSelect #startGame{min-width:200px;font-size:17px}
+@media(min-width:1200px){#heroSelect .hero-card{grid-template-rows:170px 59px}.race-card{grid-template-rows:102px 49px}}
+@media(max-width:900px){.start-content{padding:15px}.start-banner{padding:22px;min-height:150px}#heroSelect .heroes{grid-template-columns:repeat(3,minmax(0,1fr))}#heroSelect .hero-card{grid-template-rows:130px 55px}.race-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.race-card{grid-template-rows:95px 48px}#heroSelect #lineage{grid-template-columns:1fr}.start-section-title{align-items:flex-start}#heroChoiceSummary{max-width:65%}}
+@media(max-width:520px){#heroSelect{margin:0}.start-banner{padding:16px;min-height:145px}.start-banner-copy>div{font-size:12px;max-width:220px}.start-content{padding:12px}.start-section-title{display:block}.start-section-title h2{font-size:19px;margin-bottom:5px}#heroChoiceSummary{max-width:none;text-align:left;font-size:12px}#heroSelect .heroes{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}#heroSelect .hero-card{grid-template-rows:116px 55px}.race-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.race-card{grid-template-rows:84px 48px}#heroSelect .origin .start-section-title{display:flex;align-items:center}#heroSelect #lineage .race-units{justify-content:space-between;gap:4px}#heroSelect #lineage .race-units>span{flex-direction:column;max-width:31%;text-align:center}#heroSelect #lineage .race-units>span>span{max-width:none}#heroSelect #startGame{width:100%}.start-buttons{width:100%}.start-buttons button:not(#startGame){flex:1;font-size:12px}.start-footer label{width:100%}}
+.start-banner{background-position:center,right 25%;background-size:100% 100%,62% auto;background-repeat:no-repeat}
+.hero-visual .start-illustration{object-position:center 20%}
+@media(max-width:520px){.start-banner{background-size:100% 100%,80% auto;background-position:center,right 25%}}

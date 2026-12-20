@@ -96,9 +96,24 @@ function groups(r){
  return [...count].map(([code,size])=>({code,size,name:species(code).name}));
 }
 function composition(r){return groups(r).map(g=>g.name+' ×'+g.size).join(' · ')}
+const raceTraits=['Защитники с крепкой бронёй и доступной пехотой.','Сильная магия и мощная элита.','Многочисленная армия и меткие стрелки.','Тяжёлая броня и стойкие защитники.','Высокий урон и дорогие элитные существа.','Морские народы с гибкой армией и мощными левиафанами.'];
+const raceArt=['humans','noctari','elves','dwarves','ignars','marids'];
+const raceButtons=[];
+function renderRaceCards(){
+ const box=$('raceCards');box.replaceChildren();raceButtons.length=0;
+ PEOPLES.forEach((p,i)=>{
+  const b=document.createElement('button');b.className='race-card';b.type='button';
+  b.style.setProperty('--race-accent',p.color);
+  b.innerHTML='<span class="race-visual"><span class="race-symbol">♜</span><img alt="" class="start-illustration" src="assets/start-'+raceArt[i]+'.webp?v=3.3"></span><span class="race-copy"><b>'+p.name+'</b><small>'+KINGDOM_TEMPLATES[i].capital+'</small></span>';
+  b.onclick=()=>{$('peopleChoice').value=String(i);previewPeople()};
+  raceButtons.push(b);box.append(b);
+ });
+}
 function previewPeople(){
- const p=PEOPLES[racePick()];
- $('lineage').innerHTML='<strong>'+p.theme+'</strong><div>'+p.names.map((name,i)=>'<span>'+creature(racePick()*3+i)+name+'</span>').join('')+'</div>';
+ const pick=racePick(),p=PEOPLES[pick];if(!raceButtons.length)renderRaceCards();
+ raceButtons.forEach((b,i)=>{b.classList.toggle('selected',i===pick);b.setAttribute('aria-pressed',String(i===pick))});
+ $('lineage').style.setProperty('--race-accent',p.color);
+ $('lineage').innerHTML='<div class="race-description"><strong>'+p.theme+'</strong><span>'+raceTraits[pick]+'</span></div><div class="race-units">'+p.names.map((name,i)=>'<span>'+creature(pick*3+i)+'<span>'+name+'</span></span>').join('')+'</div>';
 }
 PEOPLES.forEach((p,i)=>{
  const o=document.createElement('option');o.value=i;o.textContent=p.name+' · '+KINGDOM_TEMPLATES[i].capital;$('peopleChoice').append(o);const t=document.createElement('option');t.textContent=p.name;t.value=i;$('townRace').append(t);
