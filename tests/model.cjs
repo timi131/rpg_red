@@ -75,6 +75,17 @@ for(let race=0;race<6;race++){
  assert.equal(state.gold,90);closeCity();
 }
 console.log('PASS six illustrated cities and real construction transactions');
-newGame();setupSeats();console.log('SNAPSHOT_READY');`,ctx);
+for(const id of ['forest','frost','islands','marsh','depths']){
+ $('scenarioChoice').value=id;newGame();
+ const cfg=scenarios[id];assert.equal(currentMapName,cfg.name);assert.equal(GRID_COLS,cfg.cols);assert.equal(GRID_ROWS,cfg.rows);
+ assert.equal(state.kingdoms.length,cfg.kingdoms);assert.equal(new Set(NODES.map(square)).size,NODES.length);
+ assert.ok(NODES.every(n=>traversable(square(n))&&findPath(here(),square(n),false)!==null),'each landmark connected '+id);
+ assert.ok(mapTerrain.includes('water')&&mapTerrain.includes('road'));
+ assert.ok(NODES.every(n=>mapArtSpec(n)!==null),'all scenario objects have map art');
+ const first=mapTerrain.join(',');newGame();assert.equal(mapTerrain.join(','),first,'deterministic scenario');
+ saveGame();loadGame();assert.equal(currentMapName,cfg.name);assert.equal(GRID_COLS,cfg.cols);
+}
+console.log('PASS five deterministic playable scenarios, connected landmarks and save/load');
+$('scenarioChoice').value='auto';newGame();setupSeats();console.log('SNAPSHOT_READY');`,ctx);
 fs.writeFileSync('/tmp/georgrand-snapshot.json',vm.runInContext('JSON.stringify(snapshot())',ctx));
 console.log('PASS model checks');

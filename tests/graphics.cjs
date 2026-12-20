@@ -34,3 +34,13 @@ for(const name of ['humans','noctari','elves','dwarves','ignars','marids']){
 }
 assert.equal(cities.size,6);
 console.log('PASS six distinct transparent 3×3 building atlases');
+for(const name of ['resources','world']){
+ const bytes=fs.readFileSync('assets/map-'+name+'.webp');
+ assert.equal(bytes.subarray(0,4).toString(),'RIFF');
+ assert.equal(bytes.subarray(8,12).toString(),'WEBP');
+ assert.equal(bytes.subarray(12,16).toString(),'VP8X');
+ assert.equal(bytes.readUIntLE(24,3)+1,768);
+ assert.equal(bytes.readUIntLE(27,3)+1,768);
+ assert.ok(bytes[20]&0x10,'transparent map sprites');
+}
+console.log('PASS two transparent 3×3 map object atlases');

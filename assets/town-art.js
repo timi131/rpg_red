@@ -72,7 +72,7 @@ const townArtRace=['humans','noctari','elves','dwarves','ignars','marids'];
 const townArtSites=['hall','inn','barracks','archery','market','guild','forge','wall','elite'];
 const townSceneOrder=['archery','hall','guild','barracks','inn','market','forge','wall','elite'];
 const townSiteSymbols={hall:'♜',inn:'⚑',barracks:'⚔',archery:'➶',market:'⚖',guild:'✦',forge:'⚒',wall:'▰',elite:'♛'};
-function townArtPath(race){return 'assets/city-'+townArtRace[race]+'.webp?v=3.4'}
+function townArtPath(race){return 'assets/city-'+townArtRace[race]+'.webp?v=3.5'}
 function townStage(city,sites,selected){
  const race=city.race,p=PEOPLES[race],view=$('townView');
  view.replaceChildren();view.style.setProperty('--city-accent',p.color);view.style.setProperty('--city-ground',p.land);

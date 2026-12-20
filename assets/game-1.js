@@ -43,7 +43,7 @@ function renderHeroCards(){
  }
  HEROES.forEach(h=>{
   const b=document.createElement('button');b.type='button';b.className='hero-card';
-  b.innerHTML='<span class="hero-visual">'+figure(h.id)+'<img alt="" src="assets/start-'+h.id+'.webp?v=3.4" class="start-illustration"></span><span class="hero-card-copy"><b>'+h.name+'</b><small>'+h.title+'</small></span>';
+  b.innerHTML='<span class="hero-visual">'+figure(h.id)+'<img alt="" src="assets/start-'+h.id+'.webp?v=3.5" class="start-illustration"></span><span class="hero-card-copy"><b>'+h.name+'</b><small>'+h.title+'</small></span>';
   b.title=h.skill;
   b.onclick=()=>{selectedHero=h;refresh()};
   buttons.push([b,h]);container.append(b);
@@ -146,10 +146,15 @@ const OBJECTS={
  village:{name:'Посёлок',icon:'🏘️',guard:3,desc:'Небольшое поселение.'},
  tower:{name:'Сторожевая башня',icon:'🗼',guard:3,desc:'Башня наблюдения.'},
  camp:{name:'Лагерь стражи',icon:'⛺',guard:8,desc:'Опасный лагерь вражеских отрядов.'},
- town:{name:'Город',icon:'🏰',guard:0,desc:'Город с таверной и казармами.'}
+ town:{name:'Город',icon:'🏰',guard:0,desc:'Город с таверной и казармами.'},
+ port:{name:'Пристань',icon:'⛵',guard:0,desc:'Здесь можно снарядить корабль.'},
+ quest:{name:'Лагерь картографов',icon:'📜',guard:0,desc:'Исследователи предлагают награду за разведку.'},
+ portal:{name:'Магические врата',icon:'🌀',guard:0,desc:'Парный магический портал.'}
 };
 function loadSavedMapTemplate(){
- try{
+ const choice=$('scenarioChoice').value||'auto';
+ if(choice!=='auto'&&choice!=='ridge'&&loadScenario(choice))return;
+ if(choice==='auto')try{
   const raw=localStorage.getItem('georgrandCustomMap');
   if(raw){const data=JSON.parse(raw);if(Array.isArray(data.nodes)&&data.nodes.length>=2){NODES=JSON.parse(JSON.stringify(data.nodes));const cols=data.grid?.columns||14,rows=data.grid?.rows||9;setMapDimensions(cols,rows);mapTerrain=Array.isArray(data.terrain)&&data.terrain.length===GRID_COLS*GRID_ROWS?data.terrain.slice():Array(GRID_COLS*GRID_ROWS).fill('plain');worldSettings={...worldSettings,...(data.settings||{})};currentMapName=(data.name||'Моя карта').slice(0,40);$('mapNameInput').value=currentMapName;return}}
  }catch(e){}

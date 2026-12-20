@@ -215,8 +215,8 @@ function render(){
   b.title=n.name+(n.type==='town'?' · '+PEOPLES[nation(n)].name:'')+(d.owner?' · '+kingdomLabel(d.owner):'');
   b.setAttribute('aria-label',b.title);
   const icon=document.createElement('span'),label=document.createElement('span');
-  icon.className='icon';const art=n.type==='town'?siteArt(n.type).replaceAll('#256681',PEOPLES[nation(n)].roof):siteArt(n.type);
-  if(art){icon.innerHTML=art;b.classList.add('building-pin')}else icon.textContent=n.icon;
+  icon.className='icon';if(renderMapObject(n,icon))b.classList.add('building-pin','map-object');
+  if(n.type==='town')b.classList.add('map-town');if(d.found)b.classList.add('map-cleared');
   label.className='place';label.textContent=n.name;
   b.append(icon,label);
   if(editorMode&&selectedEditorNode===n.id)b.style.outline='3px solid #ffe7ad';

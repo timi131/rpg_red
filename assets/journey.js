@@ -207,8 +207,8 @@ function drawRoutes(){
  mapTerrain.forEach((kind,i)=>{
   const x=col(i)*100,y=row(i)*100;
   if(!state.explored[i]){
-   ctx.fillStyle='#0d2225';ctx.fillRect(x,y,100,100);
-   ctx.fillStyle='#183235';ctx.fillRect(x+48,y+48,4,4);
+   ctx.fillStyle='#122524';ctx.fillRect(x,y,100,100);
+   ctx.fillStyle=(i%2?'#253b3521':'#020d1322');ctx.fillRect(x,y,100,100);
   }else{
    ctx.strokeStyle='#24331824';ctx.lineWidth=1.1;ctx.strokeRect(x,y,100,100);
   }

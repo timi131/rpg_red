@@ -628,3 +628,27 @@ body:has(#cityModal.open){overflow:hidden}
 .city-site .city-building-sprite{filter:drop-shadow(0 5px 5px #071a13c9)}
 .city-site.unbuilt .city-building-sprite .city-building-art.loaded{filter:grayscale(.7) saturate(.35) brightness(.84)}
 .city-site:hover .city-building-sprite{filter:drop-shadow(0 3px 6px #f4cb7966)}
+.start-map-choice{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-top:1px solid #9a805558;padding:11px 0}
+.start-map-choice label{font:600 14px system-ui;color:#f2d89e}
+.start-map-choice select{font:14px system-ui;max-width:100%;background:#122c23;color:var(--text);border:1px solid #987746;padding:8px;border-radius:5px}
+.start-map-choice small{font:12px/1.35 system-ui;color:#c9c4ad;flex:1;min-width:170px}
+@media(max-width:520px){.start-map-choice small{flex:1 1 100%}}
+
+/* Map object miniatures use the same painted art style as city architecture. */
+#mapWorld #nodes .map-node.map-object{width:80px;height:80px;background:none;border:0;box-shadow:none}
+#mapWorld #nodes .map-node.map-town{width:96px;height:96px}
+#mapWorld #nodes .map-node.map-object .icon{position:relative;display:block;width:100%;height:100%;isolation:isolate}
+.map-art-sprite,.map-art-fallback{position:absolute;inset:0;display:block;overflow:hidden}
+.map-art-fallback{display:grid;place-items:center;font-size:30px}
+.map-art-sprite{z-index:1}
+.map-art-sprite .map-art-sheet{width:300%;height:300%;max-width:none;object-fit:fill;left:var(--map-sx);top:var(--map-sy);right:auto;bottom:auto}
+.icon:has(.map-art-sheet.loaded) .map-art-fallback{display:none}
+#mapWorld #nodes .map-object .place{top:89%;max-width:118px;font-size:11px;background:#10221ef2}
+#mapWorld #nodes .map-town .place{border-bottom:3px solid var(--kingdom-color,#c5a574)}
+#mapWorld #nodes .map-cleared .icon{opacity:.52}
+#mapWorld.mini #nodes .map-node.map-object{width:48px;height:48px}
+#mapWorld.mini #nodes .map-node.map-town{width:58px;height:58px}
+#mapWorld #nodes .map-node.player.map-town{filter:drop-shadow(0 0 4px #ffe4a0aa) drop-shadow(0 2px 3px #162018)}
+#mapWorld .terrain-cell:is(.plain,.forest,.mountain,.water,.road,.swamp,.snow,.cave){background:transparent}
+#mapWorld .terrain-cell span{display:none}
+#mapCanvas.editor .terrain-cell{border:1px dashed #30453c99}
