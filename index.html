@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Георгранд — По ту сторону короны · 1.0</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header>
+ <div><div class="brand">ГЕОРГРАНД</div><div class="subtitle">По ту сторону короны · версия 1.0</div></div>
+ <div id="resources" hidden>
+  <span class="resource">🪙 <b id="gold">150</b></span>
+  <span class="resource">🪵 <b id="wood">3</b></span>
+  <span class="resource">💎 <b id="crystal">2</b></span>
+  <span class="resource">⚔️ <b id="troops">8</b></span>
+  <span class="resource">День <b id="day">1</b></span>
+ </div>
+ <div class="toolbar" id="gameTools" hidden>
+  <button id="saveBtn">Сохранить</button><button id="loadBtn">Загрузить</button><button class="primary" id="endDay">Завершить день</button>
+ </div>
+</header>
+<main>
+<section id="heroSelect" class="screen active card">
+ <h1>Выбери героя</h1>
+ <p>Пять судеб. Одна расколотая корона. Начни путь через Белый Кряж.</p>
+ <div class="heroes" id="heroCards"></div>
+ <button class="primary" id="startGame">Начать поход</button>
+</section>
+<section id="gameScreen" class="screen">
+ <div class="game-layout">
+  <div id="mapPanel" class="card">
+   <div id="mapTop">
+    <div><h2 style="margin:0">Белый Кряж</h2><small id="mapStatus">Твои владения ещё не закреплены.</small></div>
+    <div class="map-controls">
+     <button id="zoomOut" aria-label="Уменьшить масштаб">−</button><span id="mapZoomLabel">100%</span><button id="zoomIn" aria-label="Увеличить масштаб">+</button><button id="zoomFit">Вся карта</button><button id="mapHelp">Правила</button>
+     <button id="editorToggle" class="primary">Редактор карты</button>
+    </div>
+   </div>
+   <section id="kingdomPanel" class="kingdom-panel" aria-label="Королевства Георганда"></section>
+   <div id="editorPanel" hidden>
+    <section class="generator-panel">
+     <b>🌍 Генератор мира</b>
+     <div class="editor-row">
+      <label>Размер <select id="worldSize"><option value="small">Маленькая</option><option value="medium" selected>Средняя</option><option value="large">Большая</option><option value="huge">Огромная</option></select></label>
+      <label>Тип мира <select id="worldType"><option value="continent">Один материк</option><option value="islands">Острова</option><option value="archipelago">Архипелаг</option></select></label>
+      <label>Королевств <select id="kingdomCount"><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option></select></label>
+      <label>Игроков в сценарии <select id="playerCount"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label>
+      <button id="generateWorld" class="primary">Сгенерировать мир</button>
+     </div>
+     <div class="editor-note">Каждое королевство получает собственную столицу, цвет, казну, добычу и армию. Ты управляешь первой фракцией, остальные развиваются под управлением ИИ. Настройка числа игроков пока задаёт число участников сценария, но локальный режим управляет одной фракцией.</div>
+     <div id="generatorStatus" class="editor-note" aria-live="polite">Настрой параметры и создай новый мир. После генерации его можно вручную редактировать.</div>
+    </section>
+    <div class="editor-row">
+     <label>Название карты <input id="mapNameInput" value="Белый Кряж" maxlength="40"></label>
+     <label>Кисть местности <select id="terrainBrush">
+      <option value="plain">Равнина</option><option value="forest">Лес</option><option value="mountain">Горы</option><option value="water">Вода</option><option value="road">Дорога</option><option value="swamp">Болото</option><option value="snow">Снег</option>
+     </select></label>
+     <label>Разместить объект <select id="objectBrush">
+      <option value="none">Не размещать</option><option value="gold">Золотая шахта</option><option value="wood">Лесопилка</option><option value="crystal">Кристальная шахта</option><option value="chest">Сундук</option><option value="artifact">Артефакт</option><option value="ruins">Руины</option><option value="village">Посёлок</option><option value="tower">Башня</option><option value="camp">Лагерь стражи</option><option value="town">Город</option>
+     </select></label>
+    </div>
+    <div class="editor-row">
+     <button id="connectMode">Связать точки</button><button id="editorPanToggle">Перемещать карту</button><button id="deleteMapNode" class="danger">Удалить выбранную точку</button>
+     <button id="saveMap" class="primary">Сохранить карту</button><button id="exportMap">Экспорт JSON</button>
+     <label>Импорт карты <input id="importMap" type="file" accept=".json,application/json"></label>
+     <button id="clearMap" class="quiet">Новая чистая карта</button>
+    </div>
+    <div id="editorStatus" aria-live="polite">Выбери кисть и нажимай на клетки карты. Объекты соединяются с ближайшей точкой; связи можно дорисовать вручную.</div>
+    <div class="editor-note">Перетаскивай карту мышью или пальцем, масштабируй кнопками или колёсиком. Карты сохраняются в этом браузере; экспорт JSON позволяет передать карту другому игроку.</div>
+   </div>
+   <div id="mapCanvas">
+    <div id="mapWorld">
+     <div id="terrainLayer"></div>
+     <svg id="mapLines" viewBox="0 0 100 100" preserveAspectRatio="none"><path class="river" d="M0 52 Q20 44 35 57 T62 48 T100 60"/></svg>
+     <div id="nodes"></div><div id="heroToken">🧭</div><div id="enemyToken" title="Вражеский герой">🧙</div>
+    </div>
+   </div>
+   <div id="mapLegend"><span>🟡 Твой герой</span><span>🛡️ Вражеский командир</span><span>⚔️ Нейтральная охрана</span><span>🟢 Твой объект</span><span>🔴 Враг захватил объект</span></div>
+  </div>
+  <aside id="side" class="card">
+   <div id="heroSummary"><div class="portrait" id="heroFace">🧭</div><div><h2 id="heroName" style="margin:0">Герой</h2><small id="heroSkill"></small></div></div>
+   <div class="roster"><b>Отряд героев</b><div id="rosterList" class="roster-list"></div><div class="roster-tools"><select id="transferTarget" aria-label="Кому передать бойцов"></select><button id="transferBtn">Передать 2 бойцов</button></div><small id="rosterHint">Передача возможна, если герои находятся в одной точке.</small></div>
+   <div id="actionBox"><h3 id="actionTitle">Карта Белого Кряжа</h3><p id="actionText">Выбери соседнюю точку на карте, чтобы переместить героя. Ресурсные объекты охраняются нейтральными отрядами.</p><div id="actionButtons"></div></div>
+   <div><h3>События</h3><div id="log"></div></div>
+  </aside>
+ </div>
+</section>
+</main>
+<div id="battleModal"><div class="modal-card">
+ <h2 id="battleTitle">Сражение</h2><p id="battleIntro"></p>
+ <div class="battle-bars">
+  <div><b id="playerBattleName">Твой отряд</b><div class="hpbar"><span id="playerHpBar"></span></div><small id="playerHpText"></small></div>
+  <div><b id="enemyBattleName">Стража</b><div class="hpbar"><span id="enemyHpBar"></span></div><small id="enemyHpText"></small></div>
+ </div>
+ <div class="battle-units">
+  <div class="unitbox"><h3>Твои силы</h3><div id="playerUnitText"></div></div>
+  <div class="unitbox"><h3>Противник</h3><div id="enemyUnitText"></div></div>
+ </div>
+ <div id="battleLog">Отряды ждут приказа.</div>
+ <div class="battle-actions">
+  <button class="primary" id="attackBtn">⚔️ Атаковать</button>
+  <button id="spellBtn">✨ Особая способность</button>
+  <button id="defendBtn">🛡️ Защищаться</button>
+  <button class="danger" id="retreatBtn">Отступить</button>
+ </div>
+</div></div>
+<div id="cityModal"><div class="modal-card">
+ <h2 id="cityTitle">Город</h2><p id="cityDesc">Казармы позволяют пополнить отряд перед следующим походом.</p>
+ <div class="city-buildings">
+  <div class="building"><b>🍺 Таверна</b><p>Нанять дополнительного героя за 250 золота. Максимум — три героя в отряде.</p><select id="hireHeroSelect" style="width:100%;background:#07130f;color:#f7e8c5;border:1px solid #987746;padding:8px;border-radius:7px;margin-bottom:8px"></select><button id="hireHeroBtn">Нанять героя</button></div>
+  <div class="building"><b>⚔️ Казармы</b><p>Нанять 3 бойцов за 60 золота и 1 древесину.</p><button id="recruitBtn">Нанять отряд</button></div>
+  <div class="building"><b>🛡️ Каменная стена</b><p>Укрепляет столицу. Стоимость: 80 золота и 3 древесины.</p><button id="wallBtn">Укрепить город</button></div>
+ </div>
+ <button id="closeCity">Вернуться на карту</button>
+</div></div>
+<div id="toast"></div>
+<script src="assets/game-1.js"></script>
+<script src="assets/game-2.js"></script>
+<script src="assets/game-3.js"></script>
+<script src="assets/game-4.js"></script>
+</body></html>
