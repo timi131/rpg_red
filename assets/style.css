@@ -333,3 +333,50 @@ main{max-width:1880px;padding:12px}
 #heroFace{width:60px;flex:none}
 #mapWorld #nodes .map-node.building-pin:hover{filter:brightness(1.18)}
 #battleModal.open .modal-card{overscroll-behavior:contain}
+
+#cityModal{background:radial-gradient(ellipse,#344435ef,#061210fc);padding:8px}
+.cityFrame{width:min(1210px,100%,max(870px,135svh));max-height:98svh;overflow:auto;background:#10221f;color:#f9edcf;border:1px solid #b49457;border-radius:12px;box-shadow:0 20px 80px #000b;font:14px/1.42 system-ui;overscroll-behavior:contain}
+.cityFrame h2,.cityFrame h3{font:normal 24px Georgia,serif;margin:0}
+.townTop,.townFoot{display:flex;align-items:center;justify-content:space-between;gap:9px;padding:10px 16px;background:#0a1919}
+#cityDesc,#siteDesc{color:#d6cdb3}
+#townFunds{color:#ffde93;font-weight:600}
+#townView{position:relative;width:100%;aspect-ratio:2;isolation:isolate;border-block:1px solid #bb985d;box-sizing:content-box}
+#townView svg{display:block;width:100%;height:100%;position:absolute;inset:0}
+.townPin{position:absolute;transform:translate(-50%,-25%);border-radius:5px;padding:4px 8px;font:600 clamp(12px,1.1vw,15px) system-ui;color:#fff1bf;background:#0d2422ee;white-space:nowrap;box-shadow:0 3px 8px #16201888;border-color:#efc078}
+.townPin:before{content:'';position:absolute;bottom:100%;left:0;width:100%;height:clamp(22px,5vw,70px)}
+.townPin.plot{background:#362c22e8;border-style:dashed}
+.townPin.chosen,.townPin:hover{background:#ffe1a0;color:#33220a;outline:2px solid #754718;z-index:2}
+.townPin b,#townList{display:none}
+.townBody{display:grid;grid-template-columns:1fr 1.2fr;gap:18px;padding:13px 18px;min-height:131px}
+#townBuild{letter-spacing:.07em;text-transform:uppercase;font-size:11px;color:#f3c674}
+#siteTitle{margin:3px 0}
+#siteActions,#tavern{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#siteActions strong{width:100%;color:#a4d9b5}
+#siteActions small{color:#ffcb9c}
+#townNotice{color:#abe8b6;margin-top:5px}
+#hireHeroSelect{min-width:0;max-width:100%;background:#0b1714;color:#ffe9be;padding:9px;border:1px solid #867046;border-radius:6px}
+.townFoot{border-top:1px solid #725e39}
+#townArmy{margin-right:auto}
+@media(max-width:720px){
+ .townTop,.townFoot{padding:8px;flex-wrap:wrap}
+ .townTop{position:sticky;top:0;z-index:4}
+ #townFunds{order:3;width:100%}
+ .townTop h2,.townBody h3{font-size:19px}
+ .cityFrame{font-size:12px}
+ .cityFrame button{font-size:12px;padding:6px}
+ .townBody{grid-template-columns:1fr;padding:10px;gap:10px}
+ .townPin span{display:none}
+ .townPin b{display:block}
+ .cityFrame .townPin{min-width:26px;padding:3px;border-radius:50%}
+ #townList{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;margin:7px 5px 0}
+ #townList button{padding:6px 1px;font-size:11px}
+ #townArmy{width:100%}
+ .townFoot{justify-content:end}
+}
+
+@media(min-width:721px){
+ .cityFrame{width:min(1210px,100%,max(790px,calc(196svh - 550px)))}
+ .townPin:not(.plot):before{height:clamp(50px,7vw,90px);width:115%;left:-7%}
+}
+@media(max-width:720px){.townPin:before{height:20px}}
+body:has(#cityModal.open){overflow:hidden}

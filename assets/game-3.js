@@ -2,7 +2,8 @@ function defaultAction(){
  $('actionTitle').textContent=getNode(state.playerPos).name;
  $('actionText').textContent=state.moves?'Выбери разведанную клетку. Нажми ещё раз для перехода.':'Заверши день, чтобы восстановить движение.';
  $('actionButtons').replaceChildren();
- if(landmark(here()))routeButton('Осмотреть место',()=>inspectCell(here()));
+ if(atTown())routeButton('Открыть город',openCity,true);
+ else if(landmark(here()))routeButton('Осмотреть место',()=>inspectCell(here()));
 }
 function showNodeAction(id){
  const n=getNode(id),d=state.nodes[id],at=state.playerPos===id;
@@ -65,6 +66,8 @@ function transferTroops(){
  const idx=Number($('transferTarget').value),target=state.roster[idx];
  if(!target||target.pos!==state.playerPos){showToast('Герои должны находиться в одной точке.');return}
  if(state.troops<3){showToast('Нужно оставить себе хотя бы одного бойца.');return}
+ const giver=state.roster[state.activeIndex],moved=Math.min(2,archers(giver));
+ target.ranged=archers(target)+moved;giver.ranged=archers(giver)-moved;
  state.troops-=2;target.troops+=2;state.roster[state.activeIndex].troops=state.troops;syncPlayerKingdom();
  log(`Передано два бойца герою ${heroById(target.id).name}.`);render();
 }
@@ -75,7 +78,7 @@ function updateHireOptions(){
  $('hireHeroBtn').disabled=state.roster.length>=3||select.options.length===0;
 }
 function hireHero(){
- updateHireOptions();const id=$('hireHeroSelect').value;
+ const id=$('hireHeroSelect').value;
  if(state.roster.length>=3){showToast('В отряде может быть не больше трёх героев.');return}
  if(!id){showToast('В таверне больше нет свободных героев.');return}
  if(state.gold<250){showToast('Нужно 250 золота для найма героя.');return}
@@ -83,24 +86,8 @@ function hireHero(){
  log(`В таверне нанят герой ${heroById(id).name}. Он ожидает в столице с четырьмя бойцами.`);
  updateHireOptions();render();showToast('Новый герой присоединился к походу.');
 }
-function openCity(){
- updateHireOptions();const k=playerKingdom(),capital=getNode(state.playerPos);
- $('cityTitle').textContent=(capital?.name||'Город')+' · '+(k?.name||'твоё королевство');
- $('cityDesc').textContent=`Казна: ${state.gold} золота, ${state.wood} древесины, ${state.crystal} кристаллов. Армия королевства: ${state.troops} бойцов.`;
- $('cityModal').classList.add('open')
-}
-function closeCity(){$('cityModal').classList.remove('open')}
-function recruit(){
- if(state.gold<60||state.wood<1){showToast('Не хватает ресурсов: нужно 60 золота и 1 древесина.');return}
- state.gold-=60;state.wood-=1;state.troops+=3;syncPlayerKingdom();log('В казармах наняты три бойца. Армия королевства выросла.');render();showToast('Армия пополнена.');
-}
-function buildWall(){
- if(state.wall){showToast('Стена уже укреплена.');return}
- if(state.gold<80||state.wood<3){showToast('Нужно 80 золота и 3 древесины.');return}
- state.gold-=80;state.wood-=3;state.wall=true;syncPlayerKingdom();log('Каменная стена столицы укреплена.');render();showToast('Столица стала защищённее.');
-}
 function reinforce(id){
- if(state.troops<2){showToast('Нужно минимум два свободных бойца.');return}
+ if(state.troops<3){showToast('Оставь хотя бы одного бойца в отряде.');return}
  state.troops-=2;state.nodes[id].garrison+=3;syncPlayerKingdom();log(`Гарнизон объекта «${getNode(id).name}» усилен.`);render();
 }
 function startBattle(id,opts={}){
@@ -109,7 +96,7 @@ function startBattle(id,opts={}){
  let power=opts.enemyHero?(state.enemyStrength||9):(defendingKingdom?Math.max(d.guard||0,Math.ceil((d.garrison||0)/2),Math.ceil((defendingKingdom.army||0)/5),6):(d.guard||6));
  if(n.type==='camp'&&!opts.enemyHero)power=10;
  const artifactBonus=(state.roster[state.activeIndex]?.artifacts||[]).reduce((sum,a)=>sum+(a.attack||0),0);
- battle={node:id,targetOwner:d.owner,enemyHero:!!opts.enemyHero,enemyName:opts.enemyHero?'Вражеский герой — капитан Чёрного Знамени':defendingKingdom?`Армия королевства «${defendingKingdom.name}»`:n.type==='camp'?'Стража Чёрного Знамени':`Стража: ${n.name}`,enemyMax:power*14,enemyHp:power*14,playerMax:100+state.troops*2,playerHp:state.playerHp,playerPower:h.power+Math.floor(state.troops/2)+artifactBonus,enemyPower:power,spellUsed:false,round:1,enemyType:n.type};
+ battle={node:id,targetOwner:d.owner,enemyHero:!!opts.enemyHero,enemyName:opts.enemyHero?'Вражеский герой — капитан Чёрного Знамени':defendingKingdom?`Армия королевства «${defendingKingdom.name}»`:n.type==='camp'?'Стража Чёрного Знамени':`Стража: ${n.name}`,enemyMax:power*14,enemyHp:power*14,playerMax:100+state.troops*2,playerHp:state.playerHp,playerPower:h.power+Math.floor(state.troops/2)+artifactBonus+(state.roster[state.activeIndex].tempered?4:0),enemyPower:power,spellUsed:false,round:1,enemyType:n.type};
  defending=false;
  $('battleTitle').textContent=`Сражение за ${n.name}`;$('battleIntro').textContent=`${h.name} ведёт отряд против ${battle.enemyName}. Победа позволит захватить объект.`;
  $('playerBattleName').textContent=h.name;$('enemyBattleName').textContent=battle.enemyName;

@@ -43,6 +43,7 @@ function kingdomIncome(k){
  const income={gold:0,wood:0,crystal:0};
  NODES.forEach(n=>{
   if(state.nodes[n.id]?.owner!==k.id)return;
+  if(n.type==='town'&&isPlayerOwner(k.id))income.gold+=tax(townData(n));
   if(n.type==='gold')income.gold+=n.rate||40;
   if(n.type==='wood')income.wood+=n.rate||2;
   if(n.type==='crystal')income.crystal+=n.rate||1;
@@ -97,7 +98,7 @@ function endDay(){
   if(income.gold+income.wood+income.crystal>0)log(`Королевство «${k.name}» получило доход: +${income.gold} золота, +${income.wood} древесины, +${income.crystal} кристаллов.`);
   runKingdomAI(k);
  });
- moveEnemy();randomEvent();syncPlayerKingdom();state.day++;for(const r of state.roster)r.points=daily(r.id);state.moves=daily(state.hero);state.roster[state.activeIndex].pos=state.playerPos;state.roster[state.activeIndex].troops=state.troops;state.roster[state.activeIndex].hp=state.playerHp;actionNode=null;render();
+ moveEnemy();randomEvent();syncPlayerKingdom();state.day++;weeklyMuster();for(const r of state.roster)r.points=daily(r.id);state.moves=daily(state.hero);state.roster[state.activeIndex].pos=state.playerPos;state.roster[state.activeIndex].troops=state.troops;state.roster[state.activeIndex].hp=state.playerHp;actionNode=null;render();
 }
 function saveGame(){if(state.roster?.[state.activeIndex]){state.roster[state.activeIndex].pos=state.playerPos;state.roster[state.activeIndex].troops=state.troops;state.roster[state.activeIndex].hp=state.playerHp}syncPlayerKingdom();state.terrain=[...mapTerrain];localStorage.setItem('georgrand10',JSON.stringify({state,map:mapData()}));showToast('Сохранение записано в этом браузере.')}
 function loadGame(){
@@ -130,7 +131,7 @@ $('mapCanvas').addEventListener('pointermove',e=>{
 $('mapCanvas').addEventListener('pointerup',e=>{if(panPointer&&panPointer.id===e.pointerId){if(!editorMode&&!panPointer.moved)tapMap(e);panPointer=null;$('mapCanvas').classList.remove('panning')}});
 $('mapCanvas').addEventListener('pointercancel',()=>{panPointer=null;$('mapCanvas').classList.remove('panning')});
 window.addEventListener('resize',()=>{if($('gameScreen').classList.contains('active'))editorMode?fitMap():followHero()});
-$('recruitBtn').onclick=recruit;$('wallBtn').onclick=buildWall;$('closeCity').onclick=closeCity;$('hireHeroBtn').onclick=hireHero;$('transferBtn').onclick=transferTroops;
+$('transferBtn').onclick=transferTroops;
 $('attackBtn').onclick=playerAttack;$('spellBtn').onclick=castSpell;$('defendBtn').onclick=defend;$('retreatBtn').onclick=()=>{if(!battle)return;$('battleModal').classList.remove('open');state.playerPos='town';state.moves=0;state.playerHp=75;log('Герой отступил в столицу, сохранив остатки армии.');battle=null;actionNode=null;render();followHero()};
 $('mapNameInput').value=currentMapName;
 renderHeroCards();

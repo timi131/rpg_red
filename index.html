@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Георгранд — По ту сторону короны · 2.1</title>
-<link rel="stylesheet" href="assets/style.css?v=2.1">
+<title>Георгранд — По ту сторону короны · 2.2</title>
+<link rel="stylesheet" href="assets/style.css?v=2.2">
 </head>
 <body>
 <header>
- <div><div class="brand">ГЕОРГРАНД</div><div class="subtitle">По ту сторону короны · версия 2.1</div></div>
+ <div><div class="brand">ГЕОРГРАНД</div><div class="subtitle">По ту сторону короны · версия 2.2</div></div>
  <div id="resources" hidden>
   <span class="resource">🪙 <b id="gold">150</b></span>
   <span class="resource">🪵 <b id="wood">3</b></span>
@@ -108,21 +108,26 @@
   <button class="danger" id="retreatBtn">Отступить</button>
  </div>
 </div></div>
-<div id="cityModal"><div class="modal-card">
- <h2 id="cityTitle">Город</h2><p id="cityDesc">Казармы позволяют пополнить отряд перед следующим походом.</p>
- <div class="city-buildings">
-  <div class="building"><b>🍺 Таверна</b><p>Нанять дополнительного героя за 250 золота. Максимум — три героя в отряде.</p><select id="hireHeroSelect" style="width:100%;background:#07130f;color:#f7e8c5;border:1px solid #987746;padding:8px;border-radius:7px;margin-bottom:8px"></select><button id="hireHeroBtn">Нанять героя</button></div>
-  <div class="building"><b>⚔️ Казармы</b><p>Нанять 3 бойцов за 60 золота и 1 древесину.</p><button id="recruitBtn">Нанять отряд</button></div>
-  <div class="building"><b>🛡️ Каменная стена</b><p>Укрепляет столицу. Стоимость: 80 золота и 3 древесины.</p><button id="wallBtn">Укрепить город</button></div>
+<div id="cityModal" role="dialog" aria-modal="true" aria-labelledby="cityTitle">
+ <div class="cityFrame">
+  <div class="townTop"><div><h2 id="cityTitle"></h2><div id="cityDesc"></div></div>
+   <div id="townFunds"></div><button id="closeCity">К карте ×</button></div>
+  <div id="townView"></div>
+  <div id="townList"></div>
+  <div class="townBody">
+   <section><small id="townBuild"></small><h3 id="siteTitle"></h3><div id="siteDesc"></div></section>
+   <section><div id="siteActions"></div><div id="tavern" hidden><select aria-label="Герой для найма" id="hireHeroSelect"></select><button id="hireHeroBtn" class="primary">Нанять героя</button></div>
+   <div id="townNotice" role="status"></div></section>
+  </div>
+  <div class="townFoot"><div id="townArmy"></div><button id="townSave">Сохранить</button><button id="cityDay" class="primary">Завершить день</button></div>
  </div>
- <button id="closeCity">Вернуться на карту</button>
-</div></div>
-<dialog id="guide"><h2>Путешествие</h2><p>Выбери открытую клетку для расчёта пути. Повтори нажатие или выбери «Идти». Золотые метки показывают путь на сегодня, серые — оставшийся маршрут. Заверши день и подтверди продолжение.</p><p>Дорога стоит 1 очко, равнина 2, снег 3, болото 4. Диагональ стоит на 1 больше. Вода, лес и горы закрыты. Охраняемый объект можно выбрать целью, но путь сквозь него закрыт.</p><p>В бою ходит отмеченный золотом отряд. Нажми на светлую клетку для движения до двух шагов или на врага, чтобы приблизиться и ударить. Стрелки бьют на расстоянии. Способность героя доступна один раз за бой и поражает ближайшего врага. Оборона уменьшает урон вдвое до следующего хода.</p><p>Нажми на столицу, чтобы открыть город. Разведка открывает область в радиусе 8 клеток. Перетаскивай карту или нажми на мини-карту. Сохранения хранятся в этом браузере.</p><button id="closeGuide">Понятно</button></dialog>
+</div>
+<dialog id="guide"><h2>Путешествие</h2><p>Выбери открытую клетку для расчёта пути. Повтори нажатие или выбери «Идти». Золотые метки показывают путь на сегодня, серые — оставшийся маршрут. Заверши день и подтверди продолжение.</p><p>Дорога стоит 1 очко, равнина 2, снег 3, болото 4. Диагональ стоит на 1 больше. Вода, лес и горы закрыты. Охраняемый объект можно выбрать целью, но путь сквозь него закрыт.</p><p>В бою ходит отмеченный золотом отряд. Нажми на светлую клетку для движения до двух шагов или на врага, чтобы приблизиться и ударить. Стрелки бьют на расстоянии. Способность героя доступна один раз за бой и поражает ближайшего врага. Оборона уменьшает урон вдвое до следующего хода.</p><p>В своей столице нажми «Открыть город». Каждый город может строить один раз в день. Нанимай войска в казармах и на стрельбище. Новобранцы приходят в начале недели. Разведка открывает область в радиусе 8 клеток. Перетаскивай карту или нажми на мини-карту. Сохранения хранятся в этом браузере.</p><button id="closeGuide">Понятно</button></dialog>
 <div id="toast"></div>
-<script src="assets/game-1.js?v=2.1"></script>
-<script src="assets/game-2.js?v=2.1"></script>
-<script src="assets/game-3.js?v=2.1"></script>
-<script src="assets/figures.js?v=2.1"></script>
-<script src="assets/skirmish.js?v=2.1"></script>
-<script src="assets/game-4.js?v=2.1"></script>
-<script src="assets/atlas.js?v=2.1"></script><script src="assets/journey.js?v=2.1"></script></body></html>
+<script src="assets/game-1.js?v=2.2"></script>
+<script src="assets/game-2.js?v=2.2"></script>
+<script src="assets/game-3.js?v=2.2"></script>
+<script src="assets/figures.js?v=2.2"></script>
+<script src="assets/skirmish.js?v=2.2"></script>
+<script src="assets/game-4.js?v=2.2"></script>
+<script src="assets/atlas.js?v=2.2"></script><script src="assets/journey.js?v=2.2"></script><script src="assets/town-art.js?v=2.2"></script><script src="assets/town.js?v=2.2"></script></body></html>

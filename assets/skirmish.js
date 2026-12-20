@@ -27,7 +27,7 @@ function beginSkirmish(){
  function unit(name,kind,enemy,at,hp,count,ranged=false){
   if(count&&hp>0)units.push({name,kind,enemy,at,hp,max:hp,count,ranged,guard:false});
  }
- const friends=Math.max(0,Math.floor(state.troops/3)),foes=Math.floor(battle.enemyPower/3);
+ const friends=archers(state.roster[state.activeIndex]),foes=Math.floor(battle.enemyPower/3);
  const rear=friends?Math.floor(battle.playerHp*.32):0,back=foes?Math.floor(battle.enemyHp*.32):0;
  unit(h.name,state.hero,false,19,battle.playerHp-rear,Math.max(1,state.troops-friends));
  unit('Чёрная стража','raider',true,25,battle.enemyHp-back,battle.enemyPower-foes);
@@ -91,7 +91,7 @@ async function strike(u,v,spell){
   }else await el.animate([{transform:'none'},{transform:'translate('+dx*.48+'px,'+dy*.48+'px)'},{transform:'none'}],{duration:275}).finished;
  }
  const h=heroById(state.hero);
- let amount=spell?h.spellDamage+(h.id==='shoroh'?4:0):(u.enemy?battle.enemyPower*1.9:battle.playerPower*1.45)*(u.ranged?.75:1)*(.7+.3*countOf(u)/u.count);
+ let amount=spell?h.spellDamage+(state.roster[state.activeIndex].runes?10:0)+(h.id==='shoroh'?4:0):(u.enemy?battle.enemyPower*1.9:battle.playerPower*1.45)*(u.ranged?.75:1)*(.7+.3*countOf(u)/u.count);
  if(v.guard)amount*=.5;
  if(u.enemy&&h.id==='torvald')amount*=.68;
  amount=Math.max(1,Math.round(amount));v.hp=Math.max(0,v.hp-amount);

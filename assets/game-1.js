@@ -50,7 +50,10 @@ function kingdomLabel(owner){const k=kingdomById(owner);return k?k.name:(owner==
 function kingdomColor(owner){const k=kingdomById(owner);return k?.color||(owner==='player'?'#d9a441':owner==='enemy'?'#b85a4c':'#80683f')}
 function syncPlayerKingdom(){
  const k=playerKingdom();if(!k)return;
- if(state.roster?.[state.activeIndex])state.roster[state.activeIndex].troops=state.troops;
+ if(state.roster?.[state.activeIndex]){
+  const active=state.roster[state.activeIndex];
+  active.troops=state.troops;active.ranged=archers(active);
+ }
  k.gold=state.gold;k.wood=state.wood;k.crystal=state.crystal;
  k.army=state.roster?.length?state.roster.reduce((sum,r)=>sum+(r.troops||0),0):state.troops;
 }
