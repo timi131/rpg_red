@@ -57,7 +57,9 @@ function paintMapAtlas(){
   const bridgeV=kind==='road'&&nearby(cx-1,cy,'water')&&nearby(cx+1,cy,'water');
   const wet=kind==='water'||bridgeH||bridgeV;
   ctx.fillStyle=mapColors[wet?'water':kind]||mapColors.plain;ctx.fillRect(x,y,100,100);
-  ctx.fillStyle=rand(i,0)>.5?'#e7d8a512':'#172a231b';ctx.fillRect(x,y,100,100);
+  // Broad terrain variation instead of noisy checkerboard tiles.
+  const tint=Math.sin(cx*.29+cy*.19)+Math.cos(cx*.14-cy*.25);
+  ctx.fillStyle=tint>0?'rgba(234,216,164,'+(tint*.026)+')':'rgba(24,43,33,'+(-tint*.027)+')';ctx.fillRect(x,y,100,100);
   if(wet){
    for(let j=0;j<(scale>3?3:7);j++)oval(x+9+rand(i,j+1)*82,y+7+rand(i,j+21)*86,4+rand(i,j+41)*8,.9,'#b7e9de57');
    for(const [dx,dy] of [[-1,0],[1,0],[0,-1],[0,1]]){
@@ -72,7 +74,8 @@ function paintMapAtlas(){
    const count=scale>3?5:14;
    for(let j=0;j<count;j++){
     const u=x+rand(i,j+2)*96,v=y+rand(i,j+30)*96;
-    ctx.fillStyle=rand(i,j+80)>.5?'#efe4b328':'#263a252c';ctx.fillRect(u,v,2+rand(i,j+98)*5,1.3);
+    ctx.fillStyle=rand(i,j+80)>.5?'#efe4b337':'#263a253a';ctx.fillRect(u,v,2+rand(i,j+98)*5,1.3);
+    if(kind==='plain'&&j%3===0){ctx.strokeStyle='#4b643c58';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(u,v+4);ctx.lineTo(u-2,v);ctx.moveTo(u,v+4);ctx.lineTo(u+3,v-1);ctx.stroke();}
    }
    // Gradual edge shading softens abrupt transitions between land biomes.
    for(const [dx,dy] of [[1,0],[0,1]]){
@@ -92,13 +95,13 @@ function paintMapAtlas(){
  mapTerrain.forEach((kind,i)=>{
   const x=col(i)*100,y=row(i)*100,j=rand(i,17);
   if(kind==='forest'||kind==='mountain'||kind==='swamp'||kind==='cave'){
-   const slot=mapWorldSlots[kind],size=kind==='forest'?110:kind==='mountain'?114:kind==='swamp'?93:88;
-   if(!sprite(slot,x+(100-size)/2,y+(100-size)/2,size))fallback(kind,x,y);
+   const slot=mapWorldSlots[kind],size=(kind==='forest'?116:kind==='mountain'?120:kind==='swamp'?98:94)+(j-.5)*16;
+   if(!sprite(slot,x+(100-size)/2+(rand(i,50)-.5)*12,y+(100-size)/2+(rand(i,51)-.5)*12,size))fallback(kind,x,y);
   }else if(kind==='snow'&&j>.72){if(!sprite(5,x+9,y+8,82))fallback(kind,x,y)}
   else if(kind==='plain'&&j>.86)sprite(7,x+24,y+31,52);
  });
  ctx.lineJoin='round';ctx.lineCap='round';
- for(const [width,color] of [[30,'#67583b'],[25,'#b19767'],[17,'#d7bc82'],[4,'#e2cb9744']]){ctx.lineWidth=width;ctx.strokeStyle=color;ctx.stroke(road)}
+ for(const [width,color] of [[22,'#776643'],[18,'#b19767'],[12,'#d7bc82'],[3,'#e2cb9744']]){ctx.lineWidth=width;ctx.strokeStyle=color;ctx.stroke(road)}
  for(const [x,y,horizontal] of bridges){
   ctx.save();ctx.translate(x+50,y+50);if(!horizontal)ctx.rotate(Math.PI/2);
   ctx.fillStyle='#4b3b2c';ctx.fillRect(-51,-17,102,34);

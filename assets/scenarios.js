@@ -35,14 +35,37 @@ function scenarioTerrain(id,x,y,cols,rows,centers){
  return noise>.8?'forest':noise< -1.4?'mountain':'plain';
 }
 function scenarioRoad(a,b){
- let x=col(a),y=row(a),tx=col(b),ty=row(b);
- // Alternate directions with a deterministic route; preserve endpoint objects on the road.
- while(x!==tx||y!==ty){
-  const i=cellAt(x,y);mapTerrain[i]='road';
-  if(x!==tx&&(y===ty||Math.abs(x-tx)>=Math.abs(y-ty)))x+=Math.sign(tx-x);
-  else y+=Math.sign(ty-y);
+ if(a===b){mapTerrain[a]='road';return}
+ // Keep the road network sparse: choose a one- or two-bend route with lower terrain cost.
+ const ax=col(a),ay=row(a),bx=col(b),by=row(b);
+ function line(points){
+  const cells=[a];let x=ax,y=ay;
+  for(const [tx,ty] of points){
+   while(x!==tx||y!==ty){
+    if(x!==tx)x+=Math.sign(tx-x);else y+=Math.sign(ty-y);
+    cells.push(cellAt(x,y));
+   }
+  }
+  return cells;
  }
- mapTerrain[b]='road';
+ const candidates=[line([[bx,ay],[bx,by]]),line([[ax,by],[bx,by]])];
+ for(const d of [.3,.5,.7]){
+  const mx=Math.round(ax+(bx-ax)*d),my=Math.round(ay+(by-ay)*d);
+  candidates.push(line([[mx,ay],[mx,by],[bx,by]]),line([[ax,my],[bx,my],[bx,by]]));
+ }
+ const score=cells=>cells.reduce((v,i)=>v+({road:.15,plain:1,snow:1.2,cave:1.3,forest:1.6,swamp:2,mountain:4,water:5}[mapTerrain[i]]||1),0);
+ candidates.sort((a,b)=>score(a)-score(b));
+ for(const i of candidates[0])mapTerrain[i]='road';
+}
+function connectToScenarioRoad(n){
+ const goal=square(n),x=col(goal),y=row(goal);
+ if(mapTerrain[goal]==='road')return;
+ let nearest=-1,cost=Infinity;
+ for(let i=0;i<mapTerrain.length;i++)if(mapTerrain[i]==='road'){
+  const d=Math.abs(col(i)-x)+Math.abs(row(i)-y);
+  if(d<cost){nearest=i;cost=d;}
+ }
+ if(nearest>=0)scenarioRoad(goal,nearest);
 }
 function loadScenario(id){
  const cfg=scenarios[id];if(!cfg)return false;
@@ -77,8 +100,7 @@ function loadScenario(id){
  // Main routes form a ring through the capitals; local routes lead toward resources.
  for(let i=0;i<towns.length;i++)scenarioRoad(square(towns[i]),square(towns[(i+1)%towns.length]));
  for(const n of NODES.filter(n=>!towns.includes(n))){
-  const nearest=towns.slice().sort((a,b)=>Math.hypot(a.x-n.x,a.y-n.y)-Math.hypot(b.x-n.x,b.y-n.y))[0];
-  scenarioRoad(square(nearest),square(n));
+  connectToScenarioRoad(n);
  }
  connectGeneratedNodes(NODES);settleMap(true);
  worldSettings={size:'large',type:cfg.type,kingdoms:cfg.kingdoms,players:2,scenario:id};currentMapName=cfg.name;$('mapNameInput').value=currentMapName;

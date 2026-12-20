@@ -44,3 +44,16 @@ for(const name of ['resources','world']){
  assert.ok(bytes[20]&0x10,'transparent map sprites');
 }
 console.log('PASS two transparent 3×3 map object atlases');
+const riders=new Set();
+for(const name of ['east','south','north']){
+ const bytes=fs.readFileSync('assets/riders-'+name+'.webp');
+ assert.equal(bytes.subarray(0,4).toString(),'RIFF');
+ assert.equal(bytes.subarray(8,12).toString(),'WEBP');
+ assert.equal(bytes.subarray(12,16).toString(),'VP8X');
+ assert.equal(bytes.readUIntLE(24,3)+1,768);
+ assert.equal(bytes.readUIntLE(27,3)+1,768);
+ assert.ok(bytes[20]&0x10,'transparent rider sprite atlas');
+ riders.add(crypto.createHash('sha256').update(bytes).digest('hex'));
+}
+assert.equal(riders.size,3);
+console.log('PASS three distinct directional rider atlases');

@@ -652,3 +652,27 @@ body:has(#cityModal.open){overflow:hidden}
 #mapWorld .terrain-cell:is(.plain,.forest,.mountain,.water,.road,.swamp,.snow,.cave){background:transparent}
 #mapWorld .terrain-cell span{display:none}
 #mapCanvas.editor .terrain-cell{border:1px dashed #30453c99}
+
+/* Original mounted map miniatures. The old vector figures remain as load fallback. */
+#mapWorld #heroToken,#mapWorld #heroToken.traveller{width:88px;height:88px;z-index:9;filter:drop-shadow(0 3px 2px #17211ccc)}
+#mapWorld #heroToken{transform:translate(-50%,-50%) scale(var(--pin)) translate(-24px,-12px)}
+#mapWorld #heroToken.traveller{transform:translate(-50%,-50%) scale(var(--pin))}
+.rider-token{position:relative;isolation:isolate}
+.rider-art,.rider-fallback{position:absolute;inset:0;display:block;overflow:hidden;pointer-events:none}
+.rider-art{z-index:1;transform:scaleX(var(--rider-flip,1)) rotate(var(--rider-tilt,0deg));transform-origin:50% 85%}
+.rider-art .rider-sheet{position:absolute;width:300%;height:300%;max-width:none;object-fit:fill;left:var(--rider-x);top:var(--rider-y);right:auto;bottom:auto}
+.rider-token:has(.rider-sheet.loaded) .rider-fallback{display:none}
+#heroToken:before{content:'';position:absolute;left:14%;right:14%;bottom:3%;height:14%;border:2px solid #e8c976;border-radius:50%;background:#c69f3633}
+#heroToken.walking .rider-art{animation:ride-gait .26s ease-in-out infinite alternate}
+@keyframes ride-gait{from{transform:translateY(0) scaleX(var(--rider-flip,1)) rotate(calc(var(--rider-tilt,0deg) - 2deg))}to{transform:translateY(-5px) scaleX(var(--rider-flip,1)) rotate(calc(var(--rider-tilt,0deg) + 2deg))}}
+#mapWorld #nodes .rival-hero{width:80px;height:80px;background:none;border:0;box-shadow:none;filter:drop-shadow(0 4px 3px #1119)}
+#nodes .rival-hero:before{content:'';position:absolute;bottom:2%;left:18%;right:18%;height:14%;border:2px solid var(--kingdom-color);border-radius:50%;background:#20202055}
+#mapWorld #nodes .neutral-guard{position:absolute;z-index:3;top:3%;right:-25%;width:45px;height:45px;pointer-events:none;filter:drop-shadow(0 2px 2px #152019)}
+.neutral-figure{display:block;width:100%;height:100%}
+.neutral-count{position:absolute;right:-2px;bottom:0;padding:1px 5px;background:#603122;border:1px solid #dca35d;border-radius:5px;color:#ffe9bb;font:bold 10px system-ui}
+#nodes .map-node:has(.neutral-guard):after{display:none}
+#mapWorld.mini #heroToken,#mapWorld.mini #heroToken.traveller,#mapWorld.mini #nodes .rival-hero{width:55px;height:55px}
+#mapWorld.mini #nodes .neutral-guard{width:29px;height:29px}
+@media(prefers-reduced-motion:reduce){#heroToken.walking .rider-art{animation:none}}
+/* Avoid a chessboard look while exploring; grid lines are useful only in the editor. */
+#mapCanvas:not(.editor) #mapWorld .terrain-cell{border:0;outline:0;box-shadow:none}

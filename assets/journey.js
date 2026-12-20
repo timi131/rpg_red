@@ -153,7 +153,9 @@ async function travel(){
   let spent=0;
   for(const step of today){
    const a=center(here()),b=center(step.i);
-   if(a.x!==b.x)token.classList.toggle('west',b.x<a.x);
+   r.facing=riderDirection(col(step.i)-col(here()),row(step.i)-row(here()),r.facing);
+   riderSprite(token,riderRace(),r.facing,state.hero);
+   token.classList.toggle('west',b.x<a.x);
    const duration=shortMotion()?0:(a.x!==b.x&&a.y!==b.y?360:270);
    const start=performance.now(),ox=mapPanX,oy=mapPanY;
    const tx=$('mapCanvas').clientWidth/2-b.x*WORLD_W*mapZoom/100;

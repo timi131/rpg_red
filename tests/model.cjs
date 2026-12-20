@@ -86,6 +86,11 @@ for(const id of ['forest','frost','islands','marsh','depths']){
  saveGame();loadGame();assert.equal(currentMapName,cfg.name);assert.equal(GRID_COLS,cfg.cols);
 }
 console.log('PASS five deterministic playable scenarios, connected landmarks and save/load');
+const headings=[[1,0,'e'],[1,1,'se'],[0,1,'s'],[-1,1,'sw'],[-1,0,'w'],[-1,-1,'nw'],[0,-1,'n'],[1,-1,'ne']];
+for(const [dx,dy,dir] of headings){assert.equal(riderDirection(dx,dy),dir);for(let race=0;race<6;race++){const spec=riderSpec(race,dir);assert.equal(spec.slot,race);assert.ok(['east','south','north'].includes(spec.pose));assert.equal(spec.flip,dx<0)}}
+assert.equal(riderDirection(0,0,'nw'),'nw');assert.equal(neutralSlot({type:'wood'}),7);assert.equal(neutralSlot({type:'crystal'}),8);assert.equal(neutralSlot({type:'gold'}),6);
+state.roster[state.activeIndex].facing='nw';saveGame();loadGame();assert.equal(state.roster[state.activeIndex].facing,'nw');
+console.log('PASS 8 directional headings, six faction riders, three guard types, facing persistence');
 $('scenarioChoice').value='auto';newGame();setupSeats();console.log('SNAPSHOT_READY');`,ctx);
 fs.writeFileSync('/tmp/georgrand-snapshot.json',vm.runInContext('JSON.stringify(snapshot())',ctx));
 console.log('PASS model checks');

@@ -24,7 +24,7 @@ function runCampaignAI(k){
   const path=findPath(from,square(target),false);
   if(!path)continue;
   const step=path.filter(s=>s.total<=Math.round(10*factor)).at(-1);
-  if(step)k.cell=step.i;
+  if(step){k.facing=riderDirection(col(step.i)-col(from),row(step.i)-row(from),k.facing);k.cell=step.i;}
   if(k.cell===square(target)&&!retreat){
    const q=state.nodes[target.id],old=kingdomById(q.owner);
    if(target.type==='town'&&old?.capitalId===target.id){
@@ -45,7 +45,7 @@ function drawEnemyHeroes(){
   const i=enemyCell(k);if(!state.explored[i])continue;
   const b=document.createElement('button'),p=center(i);
   b.className='map-node rival-hero';b.style.left=p.x+'%';b.style.top=p.y+'%';b.style.setProperty('--kingdom-color',k.color);
-  b.innerHTML=figure('raider');b.title=k.name+' · '+k.army+' бойцов';
+  riderSprite(b,riderRace(k),k.facing||'sw');b.title=k.name+' · '+k.army+' бойцов';
   b.onclick=()=>i===here()?encounterEnemy():inspectCell(i);
   $('nodes').append(b);
  }

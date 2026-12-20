@@ -437,11 +437,11 @@ function render(){
   icon.className='icon';if(renderMapObject(n,icon))b.classList.add('building-pin','map-object');
   if(n.type==='town')b.classList.add('map-town');if(d.found)b.classList.add('map-cleared');
   label.className='place';label.textContent=n.name;
-  b.append(icon,label);
+  b.append(icon,label);guardSprite(b,n,d);
   if(editorMode&&selectedEditorNode===n.id)b.style.outline='3px solid #ffe7ad';
   b.onclick=()=>editorMode?editorNodeClick(n.id):ownedTown(n.id)?openCity(n.id):inspectCell(square(n));$('nodes').append(b);
  });
- const p=getNode(state.playerPos)||getNode('town')||NODES[0];$('heroToken').style.left=p.x+'%';$('heroToken').style.top=p.y+'%';$('heroToken').innerHTML=figure(h.id);$('enemyToken').innerHTML=figure('raider');
+ const p=getNode(state.playerPos)||getNode('town')||NODES[0];$('heroToken').style.left=p.x+'%';$('heroToken').style.top=p.y+'%';riderSprite($('heroToken'),riderRace(),active.facing||'se',h.id);
  const e=getNode(state.enemyPos)||getNode('enemycamp')||NODES[NODES.length-1];$('enemyToken').style.left=e.x+'%';$('enemyToken').style.top=e.y+'%';
  drawEnemyHeroes();
  $('heroToken').classList.toggle('traveller',!landmark(here()));
@@ -1098,7 +1098,9 @@ async function travel(){
   let spent=0;
   for(const step of today){
    const a=center(here()),b=center(step.i);
-   if(a.x!==b.x)token.classList.toggle('west',b.x<a.x);
+   r.facing=riderDirection(col(step.i)-col(here()),row(step.i)-row(here()),r.facing);
+   riderSprite(token,riderRace(),r.facing,state.hero);
+   token.classList.toggle('west',b.x<a.x);
    const duration=shortMotion()?0:(a.x!==b.x&&a.y!==b.y?360:270);
    const start=performance.now(),ox=mapPanX,oy=mapPanY;
    const tx=$('mapCanvas').clientWidth/2-b.x*WORLD_W*mapZoom/100;
@@ -1955,7 +1957,7 @@ function runCampaignAI(k){
   const path=findPath(from,square(target),false);
   if(!path)continue;
   const step=path.filter(s=>s.total<=Math.round(10*factor)).at(-1);
-  if(step)k.cell=step.i;
+  if(step){k.facing=riderDirection(col(step.i)-col(from),row(step.i)-row(from),k.facing);k.cell=step.i;}
   if(k.cell===square(target)&&!retreat){
    const q=state.nodes[target.id],old=kingdomById(q.owner);
    if(target.type==='town'&&old?.capitalId===target.id){
@@ -1976,7 +1978,7 @@ function drawEnemyHeroes(){
   const i=enemyCell(k);if(!state.explored[i])continue;
   const b=document.createElement('button'),p=center(i);
   b.className='map-node rival-hero';b.style.left=p.x+'%';b.style.top=p.y+'%';b.style.setProperty('--kingdom-color',k.color);
-  b.innerHTML=figure('raider');b.title=k.name+' · '+k.army+' бойцов';
+  riderSprite(b,riderRace(k),k.facing||'sw');b.title=k.name+' · '+k.army+' бойцов';
   b.onclick=()=>i===here()?encounterEnemy():inspectCell(i);
   $('nodes').append(b);
  }
@@ -2387,14 +2389,37 @@ function scenarioTerrain(id,x,y,cols,rows,centers){
  return noise>.8?'forest':noise< -1.4?'mountain':'plain';
 }
 function scenarioRoad(a,b){
- let x=col(a),y=row(a),tx=col(b),ty=row(b);
- // Alternate directions with a deterministic route; preserve endpoint objects on the road.
- while(x!==tx||y!==ty){
-  const i=cellAt(x,y);mapTerrain[i]='road';
-  if(x!==tx&&(y===ty||Math.abs(x-tx)>=Math.abs(y-ty)))x+=Math.sign(tx-x);
-  else y+=Math.sign(ty-y);
+ if(a===b){mapTerrain[a]='road';return}
+ // Keep the road network sparse: choose a one- or two-bend route with lower terrain cost.
+ const ax=col(a),ay=row(a),bx=col(b),by=row(b);
+ function line(points){
+  const cells=[a];let x=ax,y=ay;
+  for(const [tx,ty] of points){
+   while(x!==tx||y!==ty){
+    if(x!==tx)x+=Math.sign(tx-x);else y+=Math.sign(ty-y);
+    cells.push(cellAt(x,y));
+   }
+  }
+  return cells;
  }
- mapTerrain[b]='road';
+ const candidates=[line([[bx,ay],[bx,by]]),line([[ax,by],[bx,by]])];
+ for(const d of [.3,.5,.7]){
+  const mx=Math.round(ax+(bx-ax)*d),my=Math.round(ay+(by-ay)*d);
+  candidates.push(line([[mx,ay],[mx,by],[bx,by]]),line([[ax,my],[bx,my],[bx,by]]));
+ }
+ const score=cells=>cells.reduce((v,i)=>v+({road:.15,plain:1,snow:1.2,cave:1.3,forest:1.6,swamp:2,mountain:4,water:5}[mapTerrain[i]]||1),0);
+ candidates.sort((a,b)=>score(a)-score(b));
+ for(const i of candidates[0])mapTerrain[i]='road';
+}
+function connectToScenarioRoad(n){
+ const goal=square(n),x=col(goal),y=row(goal);
+ if(mapTerrain[goal]==='road')return;
+ let nearest=-1,cost=Infinity;
+ for(let i=0;i<mapTerrain.length;i++)if(mapTerrain[i]==='road'){
+  const d=Math.abs(col(i)-x)+Math.abs(row(i)-y);
+  if(d<cost){nearest=i;cost=d;}
+ }
+ if(nearest>=0)scenarioRoad(goal,nearest);
 }
 function loadScenario(id){
  const cfg=scenarios[id];if(!cfg)return false;
@@ -2429,8 +2454,7 @@ function loadScenario(id){
  // Main routes form a ring through the capitals; local routes lead toward resources.
  for(let i=0;i<towns.length;i++)scenarioRoad(square(towns[i]),square(towns[(i+1)%towns.length]));
  for(const n of NODES.filter(n=>!towns.includes(n))){
-  const nearest=towns.slice().sort((a,b)=>Math.hypot(a.x-n.x,a.y-n.y)-Math.hypot(b.x-n.x,b.y-n.y))[0];
-  scenarioRoad(square(nearest),square(n));
+  connectToScenarioRoad(n);
  }
  connectGeneratedNodes(NODES);settleMap(true);
  worldSettings={size:'large',type:cfg.type,kingdoms:cfg.kingdoms,players:2,scenario:id};currentMapName=cfg.name;$('mapNameInput').value=currentMapName;
@@ -2503,7 +2527,9 @@ function paintMapAtlas(){
   const bridgeV=kind==='road'&&nearby(cx-1,cy,'water')&&nearby(cx+1,cy,'water');
   const wet=kind==='water'||bridgeH||bridgeV;
   ctx.fillStyle=mapColors[wet?'water':kind]||mapColors.plain;ctx.fillRect(x,y,100,100);
-  ctx.fillStyle=rand(i,0)>.5?'#e7d8a512':'#172a231b';ctx.fillRect(x,y,100,100);
+  // Broad terrain variation instead of noisy checkerboard tiles.
+  const tint=Math.sin(cx*.29+cy*.19)+Math.cos(cx*.14-cy*.25);
+  ctx.fillStyle=tint>0?'rgba(234,216,164,'+(tint*.026)+')':'rgba(24,43,33,'+(-tint*.027)+')';ctx.fillRect(x,y,100,100);
   if(wet){
    for(let j=0;j<(scale>3?3:7);j++)oval(x+9+rand(i,j+1)*82,y+7+rand(i,j+21)*86,4+rand(i,j+41)*8,.9,'#b7e9de57');
    for(const [dx,dy] of [[-1,0],[1,0],[0,-1],[0,1]]){
@@ -2518,7 +2544,8 @@ function paintMapAtlas(){
    const count=scale>3?5:14;
    for(let j=0;j<count;j++){
     const u=x+rand(i,j+2)*96,v=y+rand(i,j+30)*96;
-    ctx.fillStyle=rand(i,j+80)>.5?'#efe4b328':'#263a252c';ctx.fillRect(u,v,2+rand(i,j+98)*5,1.3);
+    ctx.fillStyle=rand(i,j+80)>.5?'#efe4b337':'#263a253a';ctx.fillRect(u,v,2+rand(i,j+98)*5,1.3);
+    if(kind==='plain'&&j%3===0){ctx.strokeStyle='#4b643c58';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(u,v+4);ctx.lineTo(u-2,v);ctx.moveTo(u,v+4);ctx.lineTo(u+3,v-1);ctx.stroke();}
    }
    // Gradual edge shading softens abrupt transitions between land biomes.
    for(const [dx,dy] of [[1,0],[0,1]]){
@@ -2538,13 +2565,13 @@ function paintMapAtlas(){
  mapTerrain.forEach((kind,i)=>{
   const x=col(i)*100,y=row(i)*100,j=rand(i,17);
   if(kind==='forest'||kind==='mountain'||kind==='swamp'||kind==='cave'){
-   const slot=mapWorldSlots[kind],size=kind==='forest'?110:kind==='mountain'?114:kind==='swamp'?93:88;
-   if(!sprite(slot,x+(100-size)/2,y+(100-size)/2,size))fallback(kind,x,y);
+   const slot=mapWorldSlots[kind],size=(kind==='forest'?116:kind==='mountain'?120:kind==='swamp'?98:94)+(j-.5)*16;
+   if(!sprite(slot,x+(100-size)/2+(rand(i,50)-.5)*12,y+(100-size)/2+(rand(i,51)-.5)*12,size))fallback(kind,x,y);
   }else if(kind==='snow'&&j>.72){if(!sprite(5,x+9,y+8,82))fallback(kind,x,y)}
   else if(kind==='plain'&&j>.86)sprite(7,x+24,y+31,52);
  });
  ctx.lineJoin='round';ctx.lineCap='round';
- for(const [width,color] of [[30,'#67583b'],[25,'#b19767'],[17,'#d7bc82'],[4,'#e2cb9744']]){ctx.lineWidth=width;ctx.strokeStyle=color;ctx.stroke(road)}
+ for(const [width,color] of [[22,'#776643'],[18,'#b19767'],[12,'#d7bc82'],[3,'#e2cb9744']]){ctx.lineWidth=width;ctx.strokeStyle=color;ctx.stroke(road)}
  for(const [x,y,horizontal] of bridges){
   ctx.save();ctx.translate(x+50,y+50);if(!horizontal)ctx.rotate(Math.PI/2);
   ctx.fillStyle='#4b3b2c';ctx.fillRect(-51,-17,102,34);
@@ -2552,4 +2579,56 @@ function paintMapAtlas(){
   ctx.fillStyle='#6b4c32';ctx.fillRect(-51,-18,102,3);ctx.fillRect(-51,15,102,3);ctx.restore();
  }
 }
+
+// assets/riders.js
+// Directional map miniatures, independent of combat and hero portraits.
+const riderDirections=['e','se','s','sw','w','nw','n','ne'];
+const riderPoses={e:['east',false,0],se:['south',false,0],s:['south',false,12],sw:['south',true,0],w:['east',true,0],nw:['north',true,0],n:['north',false,-12],ne:['north',false,0]};
+const riderPath=pose=>'assets/riders-'+pose+'.webp?v=3.6';
+function riderDirection(dx,dy,previous='se'){
+ if(!dx&&!dy)return previous;
+ return riderDirections[(Math.round(Math.atan2(dy,dx)/(Math.PI/4))+8)%8];
+}
+function riderRace(k=playerKingdom()){
+ const cap=getNode(k?.capitalId||state?.playerCapitalId||'town');
+ return nation(cap);
+}
+function riderSpec(race,direction='se'){
+ const [pose,flip,tilt]=riderPoses[direction]||riderPoses.se;
+ return {pose,flip,tilt,slot:clamp(Number(race)||0,0,8),url:riderPath(pose)};
+}
+function riderSprite(container,slot,direction='se',fallbackId='raider'){
+ const spec=riderSpec(slot,direction);
+ let wrap=container.querySelector?.('.rider-art'),img=wrap?.querySelector?.('img.rider-sheet');
+ // Some embedded game surfaces provide no querySelector -- create the same markup.
+ if(!wrap?.classList?.contains('rider-art')||!img?.classList?.contains('rider-sheet')){
+  container.innerHTML='';
+  const fallback=document.createElement('span');fallback.className='rider-fallback';fallback.innerHTML=figure(fallbackId);
+  wrap=document.createElement('span');wrap.className='rider-art';
+  img=document.createElement('img');img.className='start-illustration rider-sheet';img.alt='';
+  img.addEventListener('load',()=>{if(img.naturalWidth)img.classList.add('loaded')});
+  img.addEventListener('error',()=>img.classList.remove('loaded'));
+  wrap.append(img);container.append(fallback,wrap);
+ }
+ container.classList.add('rider-token');
+ container.dataset.direction=direction;
+ wrap.style.setProperty('--rider-flip',spec.flip?-1:1);
+ wrap.style.setProperty('--rider-tilt',spec.tilt+'deg');
+ img.style.setProperty('--rider-x',-(spec.slot%3)*100+'%');
+ img.style.setProperty('--rider-y',-Math.floor(spec.slot/3)*100+'%');
+ if(img.getAttribute?.('src')!==spec.url){img.classList.remove('loaded');img.src=spec.url;}
+ if(img.complete&&img.naturalWidth)img.classList.add('loaded');
+}
+function neutralSlot(n){
+ return ['forest','wood','swamp','village'].includes(n.type)?7:['crystal','artifact','ruins','mountain','cave'].includes(n.type)?8:6;
+}
+function guardSprite(node,n,d){
+ if(editorMode||!d.guard||d.owner)return;
+ const marker=document.createElement('span');marker.className='neutral-guard';marker.setAttribute('aria-hidden','true');
+ const army=document.createElement('span');army.className='neutral-figure';
+ riderSprite(army,neutralSlot(n),'se');
+ const count=document.createElement('span');count.className='neutral-count';count.textContent=d.guard;
+ marker.append(army,count);node.append(marker);
+}
+if(typeof Image!=='undefined')for(const pose of ['east','south','north']){const image=new Image();image.src=riderPath(pose);}
 

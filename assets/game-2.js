@@ -218,11 +218,11 @@ function render(){
   icon.className='icon';if(renderMapObject(n,icon))b.classList.add('building-pin','map-object');
   if(n.type==='town')b.classList.add('map-town');if(d.found)b.classList.add('map-cleared');
   label.className='place';label.textContent=n.name;
-  b.append(icon,label);
+  b.append(icon,label);guardSprite(b,n,d);
   if(editorMode&&selectedEditorNode===n.id)b.style.outline='3px solid #ffe7ad';
   b.onclick=()=>editorMode?editorNodeClick(n.id):ownedTown(n.id)?openCity(n.id):inspectCell(square(n));$('nodes').append(b);
  });
- const p=getNode(state.playerPos)||getNode('town')||NODES[0];$('heroToken').style.left=p.x+'%';$('heroToken').style.top=p.y+'%';$('heroToken').innerHTML=figure(h.id);$('enemyToken').innerHTML=figure('raider');
+ const p=getNode(state.playerPos)||getNode('town')||NODES[0];$('heroToken').style.left=p.x+'%';$('heroToken').style.top=p.y+'%';riderSprite($('heroToken'),riderRace(),active.facing||'se',h.id);
  const e=getNode(state.enemyPos)||getNode('enemycamp')||NODES[NODES.length-1];$('enemyToken').style.left=e.x+'%';$('enemyToken').style.top=e.y+'%';
  drawEnemyHeroes();
  $('heroToken').classList.toggle('traveller',!landmark(here()));
