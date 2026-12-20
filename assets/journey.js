@@ -206,20 +206,22 @@ function drawRoutes(){
  const ctx=canvas.getContext('2d');
  ctx.setTransform(1/scale,0,0,1/scale,0,0);ctx.clearRect(0,0,WORLD_W,WORLD_H);
  if(editorMode)return;
- mapTerrain.forEach((kind,i)=>{
-  const x=col(i)*100,y=row(i)*100;
-  if(!state.explored[i]){
-   ctx.fillStyle='#122524';ctx.fillRect(x,y,100,100);
-   ctx.fillStyle=(i%2?'#253b3521':'#020d1322');ctx.fillRect(x,y,100,100);
-  }else{
-   ctx.strokeStyle='#24331824';ctx.lineWidth=1.1;ctx.strokeRect(x,y,100,100);
-  }
- });
+ const hidden=new Path2D();
+ for(let i=0;i<mapTerrain.length;i++)if(!state.explored[i])hidden.rect(col(i)*100,row(i)*100,100,100);
+ ctx.save();ctx.shadowColor='#172623de';ctx.shadowBlur=15/scale;ctx.fillStyle='#172522';ctx.fill(hidden);ctx.restore();
+ // A subtle cloudy texture in the unexplored region, not a chessboard.
+ ctx.save();ctx.clip(hidden);
+ for(let y=0;y<WORLD_H;y+=460)for(let x=0;x<WORLD_W;x+=460){
+  const seed=Math.floor(x/460)+Math.floor(y/460)*91,rx=x+mapRand(seed,16)*460,ry=y+mapRand(seed,17)*460;
+  const g=ctx.createRadialGradient(rx,ry,0,rx,ry,280);g.addColorStop(0,'#50645623');g.addColorStop(1,'#50645600');
+  ctx.fillStyle=g;ctx.fillRect(rx-280,ry-280,560,560);
+ }
+ ctx.restore();
  if(plan)for(const {i,total} of plan.steps){
   const x=col(i)*100+50,y=row(i)*100+50;
-  ctx.strokeStyle='#28241b';ctx.lineWidth=5;
-  ctx.fillStyle=total<=state.moves?'#ffda54':'#ccd2ce';
-  ctx.beginPath();ctx.arc(x,y,i===plan.goal?36:12,0,Math.PI*2);ctx.fill();ctx.stroke();
+  ctx.strokeStyle='#302b20';ctx.lineWidth=3;
+  ctx.fillStyle=total<=state.moves?'#dbbd71':'#b0b3a5';
+  ctx.beginPath();ctx.arc(x,y,i===plan.goal?25:8,0,Math.PI*2);ctx.fill();ctx.stroke();
  }
  miniMap();
 }

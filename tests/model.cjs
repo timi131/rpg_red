@@ -3,7 +3,7 @@ const nodes={},mem={};
 function mock(){return {style:{setProperty(){}},classList:{add(){},remove(){},toggle(){},contains(){return false}},clientWidth:640,clientHeight:412,dataset:{},getContext(){return new Proxy({createRadialGradient(){return {addColorStop(){}}}},{get:(o,k)=>o[k]||(()=>{})})},options:[],children:[],append(x){this.children.push(x)},prepend(){},setAttribute(){},addEventListener(){},replaceChildren(){this.children=[]},getBoundingClientRect(){return {left:0,top:0}},querySelector(){return mock()},showModal(){},close(){}}}
 const document={getElementById:id=>nodes[id]??=mock(),createElement:mock,createElementNS:mock,querySelector:mock,body:mock(),addEventListener(){}};
 const paths=[...fs.readFileSync('index.html','utf8').matchAll(/src="(assets\/[^"?]+)\?/g)].map(m=>m[1]);
-const ctx=vm.createContext({document,window:Object.assign(mock(),{matchMedia:()=>({matches:true})}),localStorage:{getItem:k=>mem[k],setItem:(k,v)=>mem[k]=v},Path2D:class{moveTo(){}lineTo(){}quadraticCurveTo(){}},performance:{now:()=>0},requestAnimationFrame:f=>f(999),setTimeout:f=>f(),confirm:()=>true,console,assert});
+const ctx=vm.createContext({document,window:Object.assign(mock(),{matchMedia:()=>({matches:true})}),localStorage:{getItem:k=>mem[k],setItem:(k,v)=>mem[k]=v},Path2D:class{moveTo(){}lineTo(){}quadraticCurveTo(){}closePath(){}rect(){}},performance:{now:()=>0},requestAnimationFrame:f=>f(999),setTimeout:f=>f(),confirm:()=>true,console,assert});
 vm.runInContext(paths.map(p=>fs.readFileSync(p,'utf8')).join('\n'),ctx);
 vm.runInContext(`
 newGame();assert.equal(state.day,1);
@@ -105,6 +105,11 @@ assert.equal(nation(foreignCity),foreignRace);
 state.nodes[foreignCity.id].owner=originalOwner;
 assert.equal(kingdomFlagSpec(null),NEUTRAL_HERALDRY);
 console.log('PASS stable heraldry, conquered city uses owner flag, unchanged culture');
+const edge=landscapeEdge(2,2,true),left=terrainPolygon(1,2),right=terrainPolygon(2,2);
+assert.ok(edge.every(p=>left.some(q=>String(p)===String(q))&&right.some(q=>String(p)===String(q))));
+assert.deepEqual(landscapeEdge(0,2,true).map(p=>p[0]),[0,0,0,0,0]);
+const artTerrain=mapTerrain.join(','),artNodes=JSON.stringify(NODES);$('atlas').dataset.key='';paintMapAtlas();assert.equal(mapTerrain.join(','),artTerrain);assert.equal(JSON.stringify(NODES),artNodes);
+console.log('PASS deterministic shared terrain edges, renderer leaves gameplay map intact');
 $('scenarioChoice').value='auto';newGame();setupSeats();console.log('SNAPSHOT_READY');`,ctx);
 fs.writeFileSync('/tmp/georgrand-snapshot.json',vm.runInContext('JSON.stringify(snapshot())',ctx));
 console.log('PASS model checks');

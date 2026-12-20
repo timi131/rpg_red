@@ -1151,20 +1151,22 @@ function drawRoutes(){
  const ctx=canvas.getContext('2d');
  ctx.setTransform(1/scale,0,0,1/scale,0,0);ctx.clearRect(0,0,WORLD_W,WORLD_H);
  if(editorMode)return;
- mapTerrain.forEach((kind,i)=>{
-  const x=col(i)*100,y=row(i)*100;
-  if(!state.explored[i]){
-   ctx.fillStyle='#122524';ctx.fillRect(x,y,100,100);
-   ctx.fillStyle=(i%2?'#253b3521':'#020d1322');ctx.fillRect(x,y,100,100);
-  }else{
-   ctx.strokeStyle='#24331824';ctx.lineWidth=1.1;ctx.strokeRect(x,y,100,100);
-  }
- });
+ const hidden=new Path2D();
+ for(let i=0;i<mapTerrain.length;i++)if(!state.explored[i])hidden.rect(col(i)*100,row(i)*100,100,100);
+ ctx.save();ctx.shadowColor='#172623de';ctx.shadowBlur=15/scale;ctx.fillStyle='#172522';ctx.fill(hidden);ctx.restore();
+ // A subtle cloudy texture in the unexplored region, not a chessboard.
+ ctx.save();ctx.clip(hidden);
+ for(let y=0;y<WORLD_H;y+=460)for(let x=0;x<WORLD_W;x+=460){
+  const seed=Math.floor(x/460)+Math.floor(y/460)*91,rx=x+mapRand(seed,16)*460,ry=y+mapRand(seed,17)*460;
+  const g=ctx.createRadialGradient(rx,ry,0,rx,ry,280);g.addColorStop(0,'#50645623');g.addColorStop(1,'#50645600');
+  ctx.fillStyle=g;ctx.fillRect(rx-280,ry-280,560,560);
+ }
+ ctx.restore();
  if(plan)for(const {i,total} of plan.steps){
   const x=col(i)*100+50,y=row(i)*100+50;
-  ctx.strokeStyle='#28241b';ctx.lineWidth=5;
-  ctx.fillStyle=total<=state.moves?'#ffda54':'#ccd2ce';
-  ctx.beginPath();ctx.arc(x,y,i===plan.goal?36:12,0,Math.PI*2);ctx.fill();ctx.stroke();
+  ctx.strokeStyle='#302b20';ctx.lineWidth=3;
+  ctx.fillStyle=total<=state.moves?'#dbbd71':'#b0b3a5';
+  ctx.beginPath();ctx.arc(x,y,i===plan.goal?25:8,0,Math.PI*2);ctx.fill();ctx.stroke();
  }
  miniMap();
 }
@@ -2471,12 +2473,45 @@ previewScenario();
 // Isometric object atlases and deterministic tiled landscape. No game state is stored in art.
 const mapResourceSlots={gold:0,wood:1,crystal:2,chest:3,artifact:4,ruins:5,village:6,tower:7,camp:8};
 const mapWorldSlots={portal:0,port:1,quest:2,forest:3,mountain:4,snow:5,swamp:6,road:7,cave:8};
-const mapColors={plain:'#8b9b57',road:'#8b9b57',forest:'#42633c',mountain:'#82775f',water:'#397f88',swamp:'#647d50',snow:'#c9d6d4',cave:'#59616e'};
-let landscapeAtlas=null;
+const mapColors={plain:'#68764b',road:'#68764b',forest:'#344c35',mountain:'#70685c',water:'#305963',swamp:'#4b5943',snow:'#b5bfc0',cave:'#464b51'};
+const terrainMaterialSlots={plain:0,forest:1,mountain:2,water:3,swamp:4,snow:5,road:6,cave:7,shore:8};
+let landscapeAtlas=null,materialAtlas=null,groundAtlas=null;
+function refreshMapArt(){if(state){$('atlas').dataset.key='';paintMapAtlas()}}
 if(typeof Image!=='undefined'){
- landscapeAtlas=new Image();
- landscapeAtlas.onload=()=>{if(state){$('atlas').dataset.key='';paintMapAtlas()}};
- landscapeAtlas.src='assets/map-world.webp?v=3.5';
+ for(const [name,path] of [['legacy','assets/map-world.webp?v=3.5'],['materials','assets/terrain-materials.webp?v=3.7'],['ground','assets/terrain-wilderness.webp?v=3.7']]){
+  const art=new Image();art.onload=refreshMapArt;art.src=path;
+  if(name==='legacy')landscapeAtlas=art;else if(name==='materials')materialAtlas=art;else groundAtlas=art;
+ }
+}
+const atlasReady=art=>!!art?.complete&&art.naturalWidth>0;
+function mapRand(i,j){const n=Math.sin((i+1)*127.1+(j+1)*311.7)*43758.5453;return n-Math.floor(n)}
+// Shared jagged edges, independent of the material on either side. Logical cell positions do not move.
+function landscapeEdge(x,y,vertical){
+ const seed=(y+1)*1999+x+1,outer=vertical?(x===0||x===GRID_COLS):(y===0||y===GRID_ROWS);
+ return [0,1,2,3,4].map(t=>{
+  const d=t===0||t===4||outer?0:(mapRand(seed,t+(vertical?10:0))-.5)*23;
+  return vertical?[x*100+d,y*100+t*25]:[x*100+t*25,y*100+d];
+ });
+}
+function terrainPolygon(x,y){
+ return [...landscapeEdge(x,y,false),...landscapeEdge(x+1,y,true).slice(1),...landscapeEdge(x,y+1,false).reverse().slice(1),...landscapeEdge(x,y,true).reverse().slice(1)];
+}
+function appendTerrainPolygon(path,x,y){
+ const points=terrainPolygon(x,y);path.moveTo(...points[0]);for(const p of points.slice(1))path.lineTo(...p);path.closePath();
+}
+const materialPatterns=new Map();
+function materialPattern(ctx,kind){
+ if(!atlasReady(materialAtlas))return null;
+ const slot=terrainMaterialSlots[kind],cache=materialPatterns.get(kind);
+ if(cache)return ctx.createPattern(cache,'repeat');
+ // Mirrored repeat removes the seams of non-tileable hand-painted samples.
+ const tile=document.createElement('canvas');tile.width=640;tile.height=640;
+ const t=tile.getContext('2d'),size=320,unit=materialAtlas.naturalWidth/3;
+ for(let y=0;y<2;y++)for(let x=0;x<2;x++){
+  t.save();t.translate(x*size+(x?size:0),y*size+(y?size:0));t.scale(x?-1:1,y?-1:1);
+  t.drawImage(materialAtlas,(slot%3)*unit+2,Math.floor(slot/3)*unit+2,unit-4,unit-4,0,0,size,size);t.restore();
+ }
+ materialPatterns.set(kind,tile);return ctx.createPattern(tile,'repeat');
 }
 function mapArtSpec(n){
  if(n.type==='town')return {url:'assets/city-'+townArtRace[nation(n)]+'.webp?v=3.4',slot:0};
@@ -2498,19 +2533,21 @@ function renderMapObject(n,icon){
  return !!spec||!!art;
 }
 function paintMapAtlas(){
- const canvas=$('atlas'),ready=!!landscapeAtlas?.complete&&landscapeAtlas.naturalWidth>0;
- const key=[WORLD_W,WORLD_H,mapTerrain.join(','),currentMapName,ready].join('/');
+ const canvas=$('atlas'),ready=atlasReady(landscapeAtlas),materials=atlasReady(materialAtlas),wilderness=atlasReady(groundAtlas);
+ const key=[WORLD_W,WORLD_H,mapTerrain.join(','),currentMapName,ready,materials,wilderness].join('/');
  if(canvas.dataset.key===key)return;canvas.dataset.key=key;
  const w=WORLD_W,h=WORLD_H,scale=Math.max(1,Math.ceil(Math.max(w,h)/3200));
  canvas.width=Math.ceil(w/scale);canvas.height=Math.ceil(h/scale);
  canvas.style.width=w+'px';canvas.style.height=h+'px';
  const ctx=canvas.getContext('2d');ctx.scale(1/scale,1/scale);
- function rand(i,j){const n=Math.sin((i+1)*127.1+(j+1)*311.7)*43758.5453;return n-Math.floor(n)}
+ const rand=mapRand;
  function oval(x,y,a,b,color){ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(x,y,a,b,0,0,Math.PI*2);ctx.fill()}
- function sprite(slot,x,y,size){
-  if(!ready)return false;
-  const unit=landscapeAtlas.naturalWidth/3;
-  ctx.drawImage(landscapeAtlas,(slot%3)*unit,Math.floor(slot/3)*unit,unit,unit,x,y,size,size);return true;
+ function sprite(slot,old,x,y,size,flip=false){
+  const art=wilderness?groundAtlas:ready?landscapeAtlas:null;
+  if(!art)return false;
+  const i=wilderness?slot:old,unit=art.naturalWidth/3;
+  ctx.save();ctx.translate(x+(flip?size:0),y);if(flip)ctx.scale(-1,1);
+  ctx.drawImage(art,(i%3)*unit,Math.floor(i/3)*unit,unit,unit,0,0,size,size);ctx.restore();return true;
  }
  function fallback(kind,x,y){
   if(kind==='forest')for(let j=0;j<5;j++){const u=x+15+j*17,v=y+50+(j%2)*18;oval(u,v,16,24,'#315537');oval(u-5,v-9,11,14,'#547c45')}
@@ -2518,66 +2555,96 @@ function paintMapAtlas(){
   if(kind==='swamp')oval(x+50,y+58,35,19,'#466e67');
   if(kind==='cave')for(let j=0;j<4;j++)oval(x+16+20*j,y+55,8,15,'#758ca4');
  }
- const bridges=[],road=new Path2D();
+ const bridges=[],road=new Path2D(),shore=new Path2D(),biomes={};
  const nearby=(x,y,t)=>mapTerrain[cellAt(x,y)]===t;
- // Base cell materials with subtle deterministic variation; all biomes work at every map size.
- mapTerrain.forEach((kind,i)=>{
-  const cx=col(i),cy=row(i),x=cx*100,y=cy*100;
+ const wet=mapTerrain.map((kind,i)=>{
+  const cx=col(i),cy=row(i);
   const bridgeH=kind==='road'&&nearby(cx,cy-1,'water')&&nearby(cx,cy+1,'water');
   const bridgeV=kind==='road'&&nearby(cx-1,cy,'water')&&nearby(cx+1,cy,'water');
-  const wet=kind==='water'||bridgeH||bridgeV;
-  ctx.fillStyle=mapColors[wet?'water':kind]||mapColors.plain;ctx.fillRect(x,y,100,100);
-  // Broad terrain variation instead of noisy checkerboard tiles.
-  const tint=Math.sin(cx*.29+cy*.19)+Math.cos(cx*.14-cy*.25);
-  ctx.fillStyle=tint>0?'rgba(234,216,164,'+(tint*.026)+')':'rgba(24,43,33,'+(-tint*.027)+')';ctx.fillRect(x,y,100,100);
-  if(wet){
-   for(let j=0;j<(scale>3?3:7);j++)oval(x+9+rand(i,j+1)*82,y+7+rand(i,j+21)*86,4+rand(i,j+41)*8,.9,'#b7e9de57');
-   for(const [dx,dy] of [[-1,0],[1,0],[0,-1],[0,1]]){
-    const t=mapTerrain[cellAt(cx+dx,cy+dy)];
-    if(t&&t!=='water'&&t!=='road'){
-     ctx.fillStyle='#a1c8b167';if(dx)ctx.fillRect(x+(dx>0?93:0),y,7,100);else ctx.fillRect(x,y+(dy>0?93:0),100,7);
-     ctx.fillStyle='#d2c29279';if(dx)ctx.fillRect(x+(dx>0?97:0),y,3,100);else ctx.fillRect(x,y+(dy>0?97:0),100,3);
-    }
-   }
-   if(bridgeH||bridgeV)bridges.push([x,y,bridgeH]);
-  }else{
-   const count=scale>3?5:14;
-   for(let j=0;j<count;j++){
-    const u=x+rand(i,j+2)*96,v=y+rand(i,j+30)*96;
-    ctx.fillStyle=rand(i,j+80)>.5?'#efe4b337':'#263a253a';ctx.fillRect(u,v,2+rand(i,j+98)*5,1.3);
-    if(kind==='plain'&&j%3===0){ctx.strokeStyle='#4b643c58';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(u,v+4);ctx.lineTo(u-2,v);ctx.moveTo(u,v+4);ctx.lineTo(u+3,v-1);ctx.stroke();}
-   }
-   // Gradual edge shading softens abrupt transitions between land biomes.
-   for(const [dx,dy] of [[1,0],[0,1]]){
-    const t=mapTerrain[cellAt(cx+dx,cy+dy)];if(!t||t===kind||t==='water'||kind==='road'||t==='road')continue;
-    ctx.globalAlpha=.18;ctx.fillStyle=mapColors[t];if(dx)ctx.fillRect(x+91,y,9,100);else ctx.fillRect(x,y+91,100,9);ctx.globalAlpha=1;
+  if(bridgeH||bridgeV)bridges.push([cx*100,cy*100,bridgeH]);
+  return kind==='water'||bridgeH||bridgeV;
+ });
+ ctx.fillStyle=materialPattern(ctx,'plain')||mapColors.plain;ctx.fillRect(0,0,w,h);
+ // One continuous texture per biome, with irregular shared borders and soft land transitions.
+ for(let i=0;i<mapTerrain.length;i++){
+  const kind=wet[i]?'water':mapTerrain[i]==='road'?'plain':mapTerrain[i],x=col(i),y=row(i);
+  if(kind!=='plain'){
+   const path=biomes[kind]||(biomes[kind]=new Path2D());appendTerrainPolygon(path,x,y);
+  }
+  if(wet[i]){
+   for(const [dx,dy,ex,ey,vertical] of [[-1,0,x,y,true],[1,0,x+1,y,true],[0,-1,x,y,false],[0,1,x,y+1,false]]){
+    const j=cellAt(x+dx,y+dy);if(j<0||wet[j])continue;
+    const points=landscapeEdge(ex,ey,vertical);shore.moveTo(...points[0]);for(const p of points.slice(1))shore.lineTo(...p);
    }
   }
-  if(kind==='road'){
-   road.moveTo(x+48,y+50);road.lineTo(x+52,y+50);
-   for(const [dx,dy] of [[1,0],[0,1],[1,1],[1,-1]]){
-    if(!nearby(cx+dx,cy+dy,'road')||dx&&dy&&(nearby(cx+dx,cy,'road')||nearby(cx,cy+dy,'road')))continue;
-    road.moveTo(x+50,y+50);road.quadraticCurveTo(x+50+dx*50,y+50+dy*50,x+50+dx*100,y+50+dy*100);
-   }
+ }
+ let layer=null;
+ if(materials){layer=document.createElement('canvas');layer.width=canvas.width;layer.height=canvas.height;}
+ function paintBiome(kind,path){
+  const pattern=materialPattern(ctx,kind);
+  if(!layer||!pattern){ctx.fillStyle=mapColors[kind]||mapColors.plain;ctx.fill(path);return;}
+  const m=layer.getContext('2d');m.setTransform(1,0,0,1,0,0);m.globalCompositeOperation='source-over';m.clearRect(0,0,layer.width,layer.height);
+  m.scale(1/scale,1/scale);m.filter='blur('+Math.max(1,(kind==='water'?2:12)/scale)+'px)';m.fillStyle='#fff';m.fill(path);m.filter='none';
+  m.globalCompositeOperation='source-in';m.fillStyle=pattern;m.fillRect(0,0,w,h);m.globalCompositeOperation='source-over';
+  ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(layer,0,0);ctx.restore();
+ }
+ for(const kind of ['forest','mountain','swamp','snow','cave'])if(biomes[kind])paintBiome(kind,biomes[kind]);
+ if(biomes.water)paintBiome('water',biomes.water);
+ ctx.lineCap='round';ctx.lineJoin='round';
+ if(biomes.water){
+  for(const [width,color] of [[13,'#6d6a53'],[7,'#a69b73'],[2,'#8ba69d']]){ctx.lineWidth=width;ctx.strokeStyle=color;ctx.stroke(shore);}
+ }
+ // Low-frequency tonal changes give broad hills and valleys rather than individual tinted squares.
+ for(let y=0;y<h;y+=380)for(let x=0;x<w;x+=380){
+  const seed=Math.floor(x/380)+Math.floor(y/380)*91,rx=x+rand(seed,4)*380,ry=y+rand(seed,5)*380;
+  const g=ctx.createRadialGradient(rx,ry,0,rx,ry,240+rand(seed,6)*140);
+  g.addColorStop(0,rand(seed,7)>.5?'#e6d3a616':'#0d231f20');g.addColorStop(1,'#00000000');
+  ctx.fillStyle=g;ctx.fillRect(rx-380,ry-380,760,760);
+ }
+ const objects=new Set(NODES.map(square)),roadPoint=i=>{
+  const x=col(i)*100+50,y=row(i)*100+50;
+  if(objects.has(i)||wet[i])return [x,y];
+  return [x+(rand(i,77)-.5)*25,y+(rand(i,87)-.5)*25];
+ };
+ for(let i=0;i<mapTerrain.length;i++)if(mapTerrain[i]==='road'){
+  const [x,y]=roadPoint(i);road.moveTo(x-1,y);road.lineTo(x+1,y);
+  for(const [dx,dy] of [[1,0],[0,1],[1,1],[1,-1]]){
+   const j=cellAt(col(i)+dx,row(i)+dy);
+   if(j<0||mapTerrain[j]!=='road'||dx&&dy&&(nearby(col(i)+dx,row(i),'road')||nearby(col(i),row(i)+dy,'road')))continue;
+   const [u,v]=roadPoint(j),bend=(rand(i+j,31)-.5)*28;
+   road.moveTo(x,y);road.quadraticCurveTo((x+u)/2-dy*bend,(y+v)/2+dx*bend,u,v);
   }
- });
- // Terrain models placed at the same scale as interactive sites, without changing passability.
- mapTerrain.forEach((kind,i)=>{
-  const x=col(i)*100,y=row(i)*100,j=rand(i,17);
-  if(kind==='forest'||kind==='mountain'||kind==='swamp'||kind==='cave'){
-   const slot=mapWorldSlots[kind],size=(kind==='forest'?116:kind==='mountain'?120:kind==='swamp'?98:94)+(j-.5)*16;
-   if(!sprite(slot,x+(100-size)/2+(rand(i,50)-.5)*12,y+(100-size)/2+(rand(i,51)-.5)*12,size))fallback(kind,x,y);
-  }else if(kind==='snow'&&j>.72){if(!sprite(5,x+9,y+8,82))fallback(kind,x,y)}
-  else if(kind==='plain'&&j>.86)sprite(7,x+24,y+31,52);
- });
- ctx.lineJoin='round';ctx.lineCap='round';
- for(const [width,color] of [[22,'#776643'],[18,'#b19767'],[12,'#d7bc82'],[3,'#e2cb9744']]){ctx.lineWidth=width;ctx.strokeStyle=color;ctx.stroke(road)}
+ }
+ // Narrow winding dirt roads with a soft shoulder and material texture.
+ for(const [width,color] of [[20,'#514b3d60'],[15,'#827458'],[10,materialPattern(ctx,'road')||'#a58e63'],[2,'#c4ac7440']]){ctx.lineWidth=width;ctx.strokeStyle=color;ctx.stroke(road);}
  for(const [x,y,horizontal] of bridges){
   ctx.save();ctx.translate(x+50,y+50);if(!horizontal)ctx.rotate(Math.PI/2);
-  ctx.fillStyle='#4b3b2c';ctx.fillRect(-51,-17,102,34);
-  for(let j=-49;j<50;j+=8){ctx.fillStyle=j%3?'#ac8050':'#c69b62';ctx.fillRect(j,-15,6,30)}
-  ctx.fillStyle='#6b4c32';ctx.fillRect(-51,-18,102,3);ctx.fillRect(-51,15,102,3);ctx.restore();
+  ctx.fillStyle='#443a30';ctx.fillRect(-51,-14,102,28);
+  for(let j=-49;j<50;j+=7){ctx.fillStyle=j%3?'#897657':'#a48b63';ctx.fillRect(j,-12,5,24)}
+  ctx.fillStyle='#4b4033';ctx.fillRect(-51,-13,102,3);ctx.fillRect(-51,10,102,3);ctx.restore();
  }
+ // Place naturally overlapping wilderness clusters, varying species, size, offset and facing.
+ const plants=[];
+ for(let i=0;i<mapTerrain.length;i++){
+  const kind=mapTerrain[i],x=col(i)*100,y=row(i)*100,r=rand(i,17);
+  let slot=-1,old=-1,size=0;
+  if(kind==='forest'){slot=Math.floor(r*3);old=3;size=113+rand(i,12)*33;}
+  else if(kind==='mountain'){slot=3+Math.floor(r*2);old=4;size=125+rand(i,12)*30;}
+  else if(kind==='snow'&&r>.79){slot=5;old=5;size=100+rand(i,12)*20;}
+  else if(kind==='swamp'){slot=6;old=6;size=104+rand(i,12)*24;}
+  else if(kind==='cave'){slot=8;old=8;size=98+rand(i,12)*24;}
+  else if(kind==='plain'&&r>.87){slot=7;old=7;size=38+rand(i,12)*20;}
+  if(slot<0)continue;
+  const px=x+(100-size)/2+(rand(i,50)-.5)*26,py=y+(100-size)/2+(rand(i,51)-.5)*23;
+  plants.push({slot,old,x:px,y:py,size,flip:rand(i,61)>.5,kind,cx:x,cy:y});
+  if(kind==='forest'&&wilderness&&scale<=2&&rand(i,93)>.48){
+   const s=55+rand(i,94)*22;plants.push({slot:(slot+1)%3,old:3,x:x+rand(i,95)*43-7,y:y+rand(i,96)*38+16,size:s,flip:rand(i,97)>.5,kind,cx:x,cy:y});
+  }
+ }
+ plants.sort((a,b)=>a.y+a.size-b.y-b.size);
+ for(const p of plants)if(!sprite(p.slot,p.old,p.x,p.y,p.size,p.flip))fallback(p.kind,p.cx,p.cy);
+ // Atmospheric color grade unifies ground, roads and sprites.
+ ctx.fillStyle='#1b281b13';ctx.fillRect(0,0,w,h);
 }
 
 // assets/riders.js

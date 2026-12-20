@@ -57,3 +57,10 @@ for(const name of ['east','south','north']){
 }
 assert.equal(riders.size,3);
 console.log('PASS three distinct directional rider atlases');
+for(const [name,size,alpha] of [['materials',960,false],['wilderness',768,true]]){
+ const bytes=fs.readFileSync('assets/terrain-'+name+'.webp');assert.equal(bytes.subarray(0,4).toString(),'RIFF');assert.equal(bytes.subarray(8,12).toString(),'WEBP');
+ const tag=bytes.subarray(12,16).toString();
+ if(tag==='VP8X'){assert.equal(bytes.readUIntLE(24,3)+1,size);assert.equal(bytes.readUIntLE(27,3)+1,size);assert.equal(!!(bytes[20]&0x10),alpha);}
+ else {assert.equal(tag,'VP8 ');assert.equal(bytes.readUInt16LE(26)&0x3fff,size);assert.equal(bytes.readUInt16LE(28)&0x3fff,size);assert.equal(alpha,false);}
+}
+console.log('PASS detailed nine-cell terrain materials and wilderness atlas');

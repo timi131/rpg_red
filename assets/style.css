@@ -688,3 +688,16 @@ body:has(#cityModal.open){overflow:hidden}
 .kingdom-card h3,.cityTop #cityTitle{display:flex;align-items:center;gap:6px}
 .race-card{position:relative}
 .race-card>.kingdom-flag{position:absolute;top:7px;right:7px;z-index:3}
+
+/* Mature adventure-map presentation: subdued lighting, restrained labels, no visible grid. */
+#mapCanvas{background:#1b2926;border-color:#857656;box-shadow:inset 0 0 0 1px #171e19,0 6px 18px #09110e66}
+#mapCanvas:not(.editor) #mapWorld .terrain-cell{border:0;outline:0;box-shadow:none}
+#mapWorld #nodes .map-object .icon{filter:saturate(.82) contrast(1.05) drop-shadow(0 3px 2px #17211380)}
+#mapWorld #nodes .map-object .place{top:92%;background:#17201ae0;border:1px solid #8a7a5a66;border-radius:2px;color:#e9dfc5;font:600 11px/1.15 Georgia,'Times New Roman',serif;letter-spacing:.13px;padding:3px 6px;max-width:128px;text-shadow:0 1px 2px #070d09}
+#mapWorld #nodes .map-town .place{font-size:12px;border-bottom:2px solid var(--kingdom-color,#c5a574)}
+#mapWorld #nodes .map-object:is(:hover,:focus-visible) .place{color:#fff3c9;border-color:#c5ab73}
+#mapWorld #nodes .neutral-count{background:#352c24e8;color:#e6d3ad;border-color:#96805b;font:600 10px Georgia,serif;border-radius:2px}
+#mapWorld #heroToken,.rival-hero .rider-art{filter:saturate(.86) contrast(1.04) drop-shadow(0 3px 2px #17211ccc)}
+#mapWorld #heroToken:before{border-color:#d5b86b;background:#ad92352b}
+#mapWorld .kingdom-flag{filter:saturate(.86) drop-shadow(0 1px 2px #111b)}
+#mapCanvas.editor .terrain-cell{border:1px dashed #d2c19371}
