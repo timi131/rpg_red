@@ -500,7 +500,7 @@ body:has(#cityModal.open){overflow:hidden}
  .hex .unit-sprite{left:-7%;top:-13%;width:114%;height:110%}
 }
 
-/* SVG load/error events are captured so an unavailable illustration cannot leave an empty hex. */
+/* The vector fallback stays visible until the raster source is successfully preloaded. */
 .unit-sprite .unit-art{opacity:0}
 .unit-sprite.unit-ready .unit-art{opacity:1}
 .unit-sprite.unit-ready .unit-fallback{display:none}

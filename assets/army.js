@@ -21,12 +21,35 @@ function species(code){
 function enlistCode(race,tier){return tier===7?race*3+2:tier<=2?race*3+tier-1:18+race*4+tier-3}
 // Each culture has seven original illustrated sprites in a 4×2 texture atlas.
 const creatureAtlases=['humans','noctari','elves','dwarves','ignars','marids'];
-// A vector silhouette stays visible until the raster illustration actually loads.
-if(typeof document!=='undefined'){
- document.addEventListener('load',event=>{
-  const target=event.target;
-  if(target?.classList?.contains('unit-art'))target.closest('.unit-sprite')?.classList.add('unit-ready');
- },true);
+// Preload through an HTML Image: SVG load events are not reliable in every browser.
+if(typeof document!=='undefined'&&typeof Image!=='undefined'){
+ const artCache=new Map(),registered=new WeakSet();
+ function watchArt(node){
+  if(registered.has(node))return;
+  registered.add(node);
+  const url=node.getAttribute('href');
+  if(!url)return;
+  if(!artCache.has(url)){
+   artCache.set(url,new Promise(resolve=>{
+    const img=new Image();
+    img.onload=()=>resolve(true);
+    img.onerror=()=>resolve(false);
+    img.src=url;
+   }));
+  }
+  artCache.get(url).then(ok=>{
+   if(ok&&node.isConnected)node.closest('.unit-sprite')?.classList.add('unit-ready');
+  });
+ }
+ function scanArt(root){
+  if(root.nodeType!==1)return;
+  if(root.matches('image.unit-art'))watchArt(root);
+  root.querySelectorAll('image.unit-art').forEach(watchArt);
+ }
+ new MutationObserver(records=>{
+  for(const record of records)for(const node of record.addedNodes)scanArt(node);
+ }).observe(document.documentElement,{childList:true,subtree:true});
+ scanArt(document.documentElement);
  document.addEventListener('error',event=>{
   const target=event.target;
   if(target?.classList?.contains('unit-art'))target.closest('.unit-sprite')?.classList.remove('unit-ready');
@@ -41,7 +64,7 @@ function creature(code){
  // Single, self-contained sprite eliminates a separate image request and SVG viewport clipping.
  // If an illustration script was unavailable, use the public atlas and the same vector fallback.
  const art=embedded?'<image href="'+embedded+'" x="0" y="0" width="100" height="100" class="unit-art" preserveAspectRatio="xMidYMid meet"/>':
-  '<svg x="0" y="0" width="100" height="100" viewBox="'+(col*256)+' '+(row*256)+' 256 256" overflow="hidden"><image href="assets/units-'+name+'.webp?v=3.1.1" width="1024" height="512" class="unit-art"/></svg>';
+  '<svg x="0" y="0" width="100" height="100" viewBox="'+(col*256)+' '+(row*256)+' 256 256" overflow="hidden"><image href="assets/units-'+name+'.webp?v=3.1.2" width="1024" height="512" class="unit-art"/></svg>';
  return '<svg class="'+cls+'" viewBox="0 0 100 100" aria-hidden="true" focusable="false">'+
  '<ellipse class="unit-shadow" cx="50" cy="93" rx="33" ry="5.3" fill="#081914" opacity=".55"/>'+
  (s.veteran?'<ellipse cx="50" cy="93" rx="36" ry="6.8" fill="none" stroke="#f1cc6b" opacity=".85" stroke-width="1.7"/>':'')+
