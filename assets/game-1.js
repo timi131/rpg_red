@@ -33,7 +33,7 @@ function log(t){const el=document.createElement('div');el.className='logline';el
 function heroById(id){return HEROES.find(h=>h.id===id)||HEROES[0]}
 function renderHeroCards(){
  $('heroCards').innerHTML='';
- HEROES.forEach(h=>{const b=document.createElement('button');b.className='hero-card'+(h.id===selectedHero.id?' selected':'');b.innerHTML=`<span class="hero-emoji">${h.face}</span><b>${h.name}</b><small>${h.title}</small><small>${h.skill}</small>`;b.onclick=()=>{selectedHero=h;renderHeroCards()};$('heroCards').append(b)})
+ HEROES.forEach(h=>{const b=document.createElement('button');b.className='hero-card'+(h.id===selectedHero.id?' selected':'');b.innerHTML=`<span class="hero-emoji">${figure(h.id)}</span><b>${h.name}</b><small>${h.title}</small><small>${h.skill}</small>`;b.onclick=()=>{selectedHero=h;renderHeroCards()};$('heroCards').append(b)})
 }
 const KINGDOM_TEMPLATES=[
  {name:'Львиная Корона',capital:'Львиный Престол',color:'#d9a441'},

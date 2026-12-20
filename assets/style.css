@@ -258,3 +258,78 @@ main{max-width:1880px;padding:12px}
 #mapCanvas:not(.editor) .terrain-cell{pointer-events:none}
 #mapCanvas.editor .terrain-cell{border:1px dashed #3c312c88}
 #mapWorld #heroToken{transition:none}
+
+/* Adventure pieces */
+#mapWorld .terrain-cell.water{background:none}
+#mapWorld .terrain-cell{box-shadow:none}
+#heroToken,#enemyToken,#heroToken.traveller{
+ width:66px;height:66px;transform:translate(-50%,-50%) scale(var(--pin)) translate(-25px,-7px);
+ border:0;background:none;box-shadow:none;filter:drop-shadow(0 3px 2px #1119)
+}
+#heroToken.traveller{transform:translate(-50%,-50%) scale(var(--pin))}
+#enemyToken{transform:translate(-50%,-50%) scale(var(--pin)) translate(25px,-7px)}
+.person{width:100%;height:100%;display:block;overflow:visible;pointer-events:none}
+.west .person,.foe .person,#enemyToken .person{transform:scaleX(-1)}
+.walking .foot{transform-origin:44px 66px;animation:stride .27s linear infinite alternate}
+.walking .back{animation-direction:alternate-reverse}
+.walking .torso{animation:bob .27s ease-in-out infinite}
+@keyframes stride{from{transform:rotate(-28deg)}to{transform:rotate(25deg)}}
+@keyframes bob{50%{transform:translateY(-6px)}}
+#mapWorld #nodes .map-node.building-pin{width:69px;height:69px;background:none;box-shadow:none;border:none;filter:drop-shadow(0 3px 2px #19261688)}
+#mapWorld #nodes .building-pin .icon,#nodes .building-pin svg{display:block;width:100%;height:100%}
+#nodes .building-pin .place{top:90%;border-bottom:2px solid var(--kingdom-color,#c5a574)}
+#mapWorld.mini #nodes .map-node.building-pin{width:46px;height:46px}
+#mapWorld.mini #heroToken,#mapWorld.mini #enemyToken{width:44px;height:44px}
+#mapWorld.mini #nodes .map-node .place{pointer-events:none}
+#mapWorld .map-node.guarded:after{top:0;right:0}
+#gameScreen[inert]{opacity:1}
+/* Tactical board */
+#battleModal .modal-card{width:min(94vw,870px,110svh);padding:14px}
+#battleTitle{font-size:21px;margin:0}
+#battleIntro{display:none}
+.battle-bars{margin:8px 0;gap:12px;font:14px system-ui}
+.hpbar{height:8px;margin:4px 0}
+#playerHpBar{background:#72bf85}
+#initiative{text-align:center;color:#ffdf96;font:bold 15px system-ui;margin:8px 0}
+#field{aspect-ratio:1.98;position:relative;background:radial-gradient(ellipse,#9b9b58aa,#183f30cc),repeating-linear-gradient(130deg,#607342 0 3px,#728449 3px 6px);border-radius:9px;isolation:isolate}
+.hex{position:absolute;width:10.53%;height:23%;background:none;border:0;padding:0;box-shadow:none;overflow:visible;transition:none;touch-action:manipulation}
+.hex:before,.hex:after{content:"";position:absolute;inset:0;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:#d0cf8e80;z-index:-2}
+.hex:after{inset:1px;background:#647642;z-index:-1}
+.hex:nth-child(3n):after{background:#657b45}
+.hex.step:after{background:#91b978}
+.hex.acting:before{background:#ffe17b}
+.hex.acting:after{inset:4px;background:#917938}
+.hex.foe:not(.acting):after{background:#844937}
+.hex.ally:not(.acting):after{background:#30665f}
+.hex:hover:after{background:#ad995e}
+.hex .person{position:absolute;left:0;top:-13%;height:100%;filter:drop-shadow(0 3px 2px #13271666)}
+.hex:has(.person){z-index:2}
+.hex.acting{z-index:4}
+.stack{position:absolute;bottom:6%;right:5%;padding:0 4px;background:#12342b;color:white;border:1px solid #fff0aa;border-radius:4px;font:bold 14px system-ui}
+.foe .stack{background:#802a1c}
+.vital{position:absolute;top:78%;left:14%;height:4px;background:#92ef97;box-shadow:0 0 2px black;pointer-events:none}
+.foe .vital{background:#ff997c}
+.hit,.bolt{position:absolute;top:20%;left:40%;color:#fff5bd;font:bold 22px system-ui;text-shadow:1px 2px 3px #520000;pointer-events:none;animation:damage .47s ease-out both}
+.bolt{animation:none;top:45%;width:9px;height:9px;border-radius:100%;background:#ffdc75;box-shadow:0 0 12px 4px #f6af44}
+.magic{width:16px;height:16px;background:white;box-shadow:0 0 15px 8px #7edeff}
+@keyframes damage{to{transform:translateY(-28px)}}
+#battleLog{min-height:0;margin-top:6px;padding:7px;font:14px system-ui}
+.battle-actions{margin-top:7px;gap:6px}
+.battle-actions button{flex:auto}
+@media(max-width:600px){
+ #battleModal{padding:4px}
+ #battleModal .modal-card{width:100%;padding:7px}
+ .battle-bars{grid-template-columns:1fr 1fr;font-size:12px}
+ #field{aspect-ratio:1.65}
+ .stack{font-size:10px;padding:0 2px;bottom:0}
+ .vital{height:2px}
+ .hex .person{width:115%;left:-7%;top:-9%}
+ .battle-actions button{padding:8px 4px;font-size:12px}
+ #initiative{font-size:13px}
+}
+@media(prefers-reduced-motion:reduce){.walking .foot,.walking .torso,.hit{animation:none}}
+
+.hero-emoji{display:block;width:min(92px,90%);aspect-ratio:1;filter:drop-shadow(0 4px 3px #07161188)}
+#heroFace{width:60px;flex:none}
+#mapWorld #nodes .map-node.building-pin:hover{filter:brightness(1.18)}
+#battleModal.open .modal-card{overscroll-behavior:contain}

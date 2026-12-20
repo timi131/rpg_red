@@ -128,21 +128,56 @@ function inspectCell(i){
  routeButton('Отмена',()=>{delete r.goal;render()});
  drawRoutes();
 }
-function travel(){
- if(!plan)return;
+let marching=false;
+const shortMotion=()=>window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+async function travel(){
+ if(!plan||marching)return;
  const {steps,goal}=plan;
  const today=steps.filter(s=>s.total<=state.moves);
  if(!today.length)return;
  const last=today.at(-1),n=landmark(last.i);
- for(const step of today)uncover(step.i);
- state.playerPos=n?.id||'@'+last.i;
- state.moves-=last.total;
- const r=state.roster[state.activeIndex];
- r.pos=state.playerPos;r.points=state.moves;
- if(last.i===goal)delete r.goal;
- actionNode=n?.id||null;
- log('Переход · '+getNode(state.playerPos).name+' (−'+last.total+' очк.)');
- render();followHero();
+ const token=$('heroToken'),r=state.roster[state.activeIndex];
+ marching=true;
+ $('gameScreen').inert=true;$('gameTools').inert=true;
+ token.classList.add('traveller','walking');
+ $('actionButtons').replaceChildren();
+ $('actionTitle').textContent='В пути';
+ try{
+  let spent=0;
+  for(const step of today){
+   const a=center(here()),b=center(step.i);
+   if(a.x!==b.x)token.classList.toggle('west',b.x<a.x);
+   const duration=shortMotion()?0:(a.x!==b.x&&a.y!==b.y?360:270);
+   const start=performance.now(),ox=mapPanX,oy=mapPanY;
+   const tx=$('mapCanvas').clientWidth/2-b.x*WORLD_W*mapZoom/100;
+   const ty=$('mapCanvas').clientHeight/2-b.y*WORLD_H*mapZoom/100;
+   await new Promise(done=>{
+    function frame(t){
+     const f=duration?Math.min(1,Math.max(0,(t-start)/duration)):1;
+     token.style.left=(a.x+(b.x-a.x)*f)+'%';token.style.top=(a.y+(b.y-a.y)*f)+'%';
+     mapPanX=ox+(tx-ox)*f;mapPanY=oy+(ty-oy)*f;
+     applyMapTransform();
+     if(f===1)done();else requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+   });
+   state.playerPos=landmark(step.i)?.id||'@'+step.i;
+   state.moves-=step.total-spent;spent=step.total;
+   r.pos=state.playerPos;r.points=state.moves;
+   uncover(step.i);
+   plan.steps=steps.filter(s=>s.total>spent).map(s=>({i:s.i,total:s.total-spent}));
+   $('mapStatus').textContent='Движение · '+state.moves+' / '+daily(state.hero);
+   $('actionText').textContent=getNode(state.playerPos).name+' · осталось '+state.moves+' очк.';
+   drawRoutes();
+  }
+  if(last.i===goal)delete r.goal;
+  actionNode=n?.id||null;
+  log('Переход · '+getNode(state.playerPos).name+' (−'+last.total+' очк.)');
+ }finally{
+  token.classList.remove('walking','west');marching=false;
+  $('gameScreen').inert=false;$('gameTools').inert=false;
+  render();followHero();
+ }
 }
 function followHero(){
  const p=getNode(state.playerPos);
@@ -166,7 +201,7 @@ function drawRoutes(){
    ctx.fillStyle='#0d2225';ctx.fillRect(x,y,100,100);
    ctx.fillStyle='#183235';ctx.fillRect(x+48,y+48,4,4);
   }else{
-   ctx.strokeStyle='#24331842';ctx.lineWidth=1.6;ctx.strokeRect(x,y,100,100);
+   ctx.strokeStyle='#24331824';ctx.lineWidth=1.1;ctx.strokeRect(x,y,100,100);
   }
  });
  if(plan)for(const {i,total} of plan.steps){

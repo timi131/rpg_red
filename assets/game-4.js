@@ -1,6 +1,3 @@
-function defend(){
- if(!battle)return;defending=true;$('battleLog').textContent='Отряд занял оборону и готовится отразить удар.';enemyRetaliate();
-}
 function finishBattle(win){
  const id=battle.node,n=getNode(id),h=heroById(state.hero);$('battleModal').classList.remove('open');
  if(win){

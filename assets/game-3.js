@@ -115,30 +115,9 @@ function startBattle(id,opts={}){
  $('playerBattleName').textContent=h.name;$('enemyBattleName').textContent=battle.enemyName;
  $('playerUnitText').textContent=`Бойцы: ${state.troops} · Сила армии: ${battle.playerPower}`;$('enemyUnitText').textContent=opts.enemyHero?`Сила вражеского героя: ${power}`:`Сила охраны: ${power}`;
  $('battleLog').textContent='Выбери приказ для своего отряда.';$('spellBtn').textContent='✨ '+h.spell;$('spellBtn').disabled=false;
- updateBattleBars();$('battleModal').classList.add('open');
+ beginSkirmish();$('battleModal').classList.add('open');
 }
 function updateBattleBars(){
  $('playerHpBar').style.width=Math.max(0,battle.playerHp/battle.playerMax*100)+'%';$('enemyHpBar').style.width=Math.max(0,battle.enemyHp/battle.enemyMax*100)+'%';
  $('playerHpText').textContent=`Здоровье: ${Math.max(0,Math.ceil(battle.playerHp))}/${battle.playerMax}`;$('enemyHpText').textContent=`Здоровье: ${Math.max(0,Math.ceil(battle.enemyHp))}/${battle.enemyMax}`;
-}
-function enemyRetaliate(){
- if(!battle)return;
- const h=heroById(state.hero);let dmg=battle.enemyPower*(defending?1.1:2.1);
- if(h.id==='torvald')dmg*=.68;
- if(h.id==='eivel'&&!battle.healed){battle.playerHp=Math.min(battle.playerMax,battle.playerHp+25);battle.healed=true}
- battle.playerHp-=dmg;defending=false;battle.round++;updateBattleBars();
- if(battle.playerHp<=0){finishBattle(false);return}
- $('battleLog').textContent=`Противник отвечает ударом: −${Math.round(dmg)} здоровья. Твой ход.`;
-}
-function playerAttack(){
- if(!battle)return;
- const dmg=battle.playerPower*(1.5+Math.random()*.25);battle.enemyHp-=dmg;
- $('battleLog').textContent=`Твой отряд наносит ${Math.round(dmg)} урона.`;
- if(battle.enemyHp<=0){finishBattle(true);return}enemyRetaliate();
-}
-function castSpell(){
- if(!battle||battle.spellUsed)return;const h=heroById(state.hero);battle.spellUsed=true;
- let dmg=h.spellDamage+(h.id==='shoroh'?4:0);battle.enemyHp-=dmg;$('spellBtn').disabled=true;
- $('battleLog').textContent=`${h.name} использует «${h.spell}»: ${dmg} урона.`;
- if(battle.enemyHp<=0){finishBattle(true);return}enemyRetaliate();
 }

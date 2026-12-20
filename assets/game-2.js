@@ -192,7 +192,7 @@ function render(){
  active.pos=state.playerPos;active.points=state.moves;
  if(!editorMode)for(const r of state.roster)uncover(square(getNode(r.pos)));
  
- const h=heroById(state.hero);$('heroFace').textContent=h.face;$('heroName').textContent=h.name;$('heroSkill').textContent=h.skill;
+ const h=heroById(state.hero);$('heroFace').innerHTML=figure(h.id);$('heroName').textContent=h.name;$('heroSkill').textContent=h.skill;
  $('gold').textContent=state.gold;$('wood').textContent=state.wood;$('crystal').textContent=state.crystal;$('troops').textContent=state.troops;$('day').textContent=state.day;
  renderRoster();renderKingdomPanel();
  $('landName').textContent=editorMode?'Редактор карты':currentMapName;
@@ -211,13 +211,14 @@ function render(){
   b.title=n.name+(d.owner?' · '+kingdomLabel(d.owner):'');
   b.setAttribute('aria-label',b.title);
   const icon=document.createElement('span'),label=document.createElement('span');
-  icon.className='icon';icon.textContent=n.icon;
+  icon.className='icon';const art=siteArt(n.type);
+  if(art){icon.innerHTML=art;b.classList.add('building-pin')}else icon.textContent=n.icon;
   label.className='place';label.textContent=n.name;
   b.append(icon,label);
   if(editorMode&&selectedEditorNode===n.id)b.style.outline='3px solid #ffe7ad';
   b.onclick=()=>editorMode?editorNodeClick(n.id):inspectCell(square(n));$('nodes').append(b);
  });
- const p=getNode(state.playerPos)||getNode('town')||NODES[0];$('heroToken').style.left=p.x+'%';$('heroToken').style.top=p.y+'%';$('heroToken').textContent=h.face;
+ const p=getNode(state.playerPos)||getNode('town')||NODES[0];$('heroToken').style.left=p.x+'%';$('heroToken').style.top=p.y+'%';$('heroToken').innerHTML=figure(h.id);$('enemyToken').innerHTML=figure('raider');
  const e=getNode(state.enemyPos)||getNode('enemycamp')||NODES[NODES.length-1];$('enemyToken').style.left=e.x+'%';$('enemyToken').style.top=e.y+'%';
  $('enemyToken').hidden=!state.explored[square(e)];
  $('heroToken').classList.toggle('traveller',!landmark(here()));

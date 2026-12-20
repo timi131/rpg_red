@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Георгранд — По ту сторону короны · 2.0</title>
-<link rel="stylesheet" href="assets/style.css?v=2.0">
+<title>Георгранд — По ту сторону короны · 2.1</title>
+<link rel="stylesheet" href="assets/style.css?v=2.1">
 </head>
 <body>
 <header>
- <div><div class="brand">ГЕОРГРАНД</div><div class="subtitle">По ту сторону короны · версия 2.0</div></div>
+ <div><div class="brand">ГЕОРГРАНД</div><div class="subtitle">По ту сторону короны · версия 2.1</div></div>
  <div id="resources" hidden>
   <span class="resource">🪙 <b id="gold">150</b></span>
   <span class="resource">🪵 <b id="wood">3</b></span>
@@ -96,7 +96,7 @@
   <div><b id="playerBattleName">Твой отряд</b><div class="hpbar"><span id="playerHpBar"></span></div><small id="playerHpText"></small></div>
   <div><b id="enemyBattleName">Стража</b><div class="hpbar"><span id="enemyHpBar"></span></div><small id="enemyHpText"></small></div>
  </div>
- <div class="battle-units">
+ <div id="initiative" aria-live="polite"></div><div id="field" aria-label="Поле боя"></div><div class="battle-units" hidden>
   <div class="unitbox"><h3>Твои силы</h3><div id="playerUnitText"></div></div>
   <div class="unitbox"><h3>Противник</h3><div id="enemyUnitText"></div></div>
  </div>
@@ -117,10 +117,12 @@
  </div>
  <button id="closeCity">Вернуться на карту</button>
 </div></div>
-<dialog id="guide"><h2>Путешествие</h2><p>Выбери открытую клетку для расчёта пути. Повтори нажатие или выбери «Идти». Золотые метки показывают путь на сегодня, серые — оставшийся маршрут. Заверши день и подтверди продолжение.</p><p>Дорога стоит 1 очко, равнина 2, снег 3, болото 4. Диагональ стоит на 1 больше. Вода, лес и горы закрыты. Охраняемый объект можно выбрать целью, но путь сквозь него закрыт.</p><p>Нажми на столицу, чтобы открыть город. Разведка открывает область в радиусе 8 клеток. Перетаскивай карту или нажми на мини-карту. Сохранения хранятся в этом браузере.</p><button id="closeGuide">Понятно</button></dialog>
+<dialog id="guide"><h2>Путешествие</h2><p>Выбери открытую клетку для расчёта пути. Повтори нажатие или выбери «Идти». Золотые метки показывают путь на сегодня, серые — оставшийся маршрут. Заверши день и подтверди продолжение.</p><p>Дорога стоит 1 очко, равнина 2, снег 3, болото 4. Диагональ стоит на 1 больше. Вода, лес и горы закрыты. Охраняемый объект можно выбрать целью, но путь сквозь него закрыт.</p><p>В бою ходит отмеченный золотом отряд. Нажми на светлую клетку для движения до двух шагов или на врага, чтобы приблизиться и ударить. Стрелки бьют на расстоянии. Способность героя доступна один раз за бой и поражает ближайшего врага. Оборона уменьшает урон вдвое до следующего хода.</p><p>Нажми на столицу, чтобы открыть город. Разведка открывает область в радиусе 8 клеток. Перетаскивай карту или нажми на мини-карту. Сохранения хранятся в этом браузере.</p><button id="closeGuide">Понятно</button></dialog>
 <div id="toast"></div>
-<script src="assets/game-1.js?v=2.0"></script>
-<script src="assets/game-2.js?v=2.0"></script>
-<script src="assets/game-3.js?v=2.0"></script>
-<script src="assets/game-4.js?v=2.0"></script>
-<script src="assets/atlas.js?v=2.0"></script><script src="assets/journey.js?v=2.0"></script></body></html>
+<script src="assets/game-1.js?v=2.1"></script>
+<script src="assets/game-2.js?v=2.1"></script>
+<script src="assets/game-3.js?v=2.1"></script>
+<script src="assets/figures.js?v=2.1"></script>
+<script src="assets/skirmish.js?v=2.1"></script>
+<script src="assets/game-4.js?v=2.1"></script>
+<script src="assets/atlas.js?v=2.1"></script><script src="assets/journey.js?v=2.1"></script></body></html>
