@@ -24,18 +24,11 @@ function showNodeAction(id){
  if(at&&n.type==='camp'&&!isPlayerOwner(d.owner))add('Атаковать лагерь',()=>startBattle(id),'danger');
 }
 function collectChest(id){
- const d=state.nodes[id];if(d.found)return;d.found=true;state.gold+=80;state.crystal+=1;state.wood+=2;log('В сундуке найдены 80 золотых, 2 древесины и кристалл.');actionNode=null;render();showToast('Находка собрана!');
+ const d=state.nodes[id];if(d.found)return;d.found=true;findRelic();gainXP(40);state.gold+=80;state.crystal+=1;state.wood+=2;log('В сундуке найдены 80 золотых, 2 древесины и кристалл.');actionNode=null;render();showToast('Находка собрана!');
 }
 function collectArtifact(id){
  const d=state.nodes[id];if(d.found)return;d.found=true;
- const artifacts=[
-  {name:'Кольцо каменной воли',attack:2,desc:'+2 к силе армии'},
-  {name:'Печать следопыта',attack:1,desc:'+1 к силе армии'},
-  {name:'Осколок короны',attack:3,desc:'+3 к силе армии'}
- ];
- const owned=state.roster[state.activeIndex].artifacts||[];
- const art=artifacts[owned.length%artifacts.length];owned.push(art);
- log(`Найден артефакт «${art.name}» (${art.desc}).`);actionNode=null;render();showToast(`Получен артефакт: ${art.name}`);
+ const item=findRelic();gainXP(60);actionNode=null;render();showToast('Получено · '+item);
 }
 function renderRoster(){
  if(!state.roster)return;
@@ -45,7 +38,7 @@ function renderRoster(){
   const h=heroById(r.id),b=document.createElement('button');
   b.className='roster-item'+(i===state.activeIndex?' active':'');
   b.textContent=h.name+' · '+composition(r);
-  b.title=`Позиция: ${getNode(r.pos).name}; артефактов: ${(r.artifacts||[]).length}`;
+  b.title=`Позиция: ${getNode(r.pos).name}; артефактов: ${adventurer(r).bag.length}`;
   b.onclick=()=>switchHero(i);list.append(b);
  });
  const select=$('transferTarget');select.innerHTML='';
@@ -95,7 +88,7 @@ function startBattle(id,opts={}){
  const defendingKingdom=kingdomById(d.owner);
  let power=opts.enemyHero?(state.enemyStrength||9):(defendingKingdom?Math.max(d.guard||0,Math.ceil((d.garrison||0)/2),Math.ceil((defendingKingdom.army||0)/5),6):(d.guard||6));
  if(n.type==='camp'&&!opts.enemyHero)power=10;
- const artifactBonus=(state.roster[state.activeIndex]?.artifacts||[]).reduce((sum,a)=>sum+(a.attack||0),0);
+ const artifactBonus=modifiers(state.roster[state.activeIndex]).power;
  battle={node:id,targetOwner:d.owner,enemyHero:!!opts.enemyHero,enemyName:opts.enemyHero?'Вражеский герой — капитан Чёрного Знамени':defendingKingdom?`Армия королевства «${defendingKingdom.name}»`:n.type==='camp'?'Стража Чёрного Знамени':`Стража: ${n.name}`,enemyMax:power*14,enemyHp:power*14,playerMax:100+state.troops*2,playerHp:state.playerHp,playerPower:h.power+Math.floor(state.troops/2)+artifactBonus+(state.roster[state.activeIndex].tempered?4:0),enemyPower:power,spellUsed:false,round:1,enemyType:n.type};
  defending=false;
  $('battleTitle').textContent=`Сражение за ${n.name}`;$('battleIntro').textContent=`${h.name} ведёт отряд против ${battle.enemyName}. Победа позволит захватить объект.`;

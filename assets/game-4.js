@@ -1,6 +1,11 @@
 function finishBattle(win){
  const id=battle.node,n=getNode(id),h=heroById(state.hero);$('battleModal').classList.remove('open');
  if(win){
+  if(!state.nodes[id].awarded&&!battle.enemyHero){
+   state.nodes[id].awarded=true;
+   gainXP(60+8*battle.enemyPower);
+   if(['ruins','town','tower','mountain','forest'].includes(n.type))findRelic();
+  }
   const d=state.nodes[id],oldOwner=battle.targetOwner;state.playerHp=100;state.troops=Math.max(2,state.troops-1);
   if(battle.enemyHero){state.enemyStrength=Math.max(5,(state.enemyStrength||9)-2);state.enemyPos='enemycamp';state.gold+=75;log('Вражеский герой разбит и отступает. Найдено 75 золотых.');state.roster[state.activeIndex].troops=state.troops;state.roster[state.activeIndex].hp=state.playerHp;syncPlayerKingdom();battle=null;actionNode=null;render();return}
   d.guard=0;d.owner=state.playerKingdomId;d.garrison=Math.max(4,h.id==='adelin'?7:5);

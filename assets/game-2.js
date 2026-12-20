@@ -195,7 +195,7 @@ function render(){
  
  const h=heroById(state.hero);$('heroFace').innerHTML=figure(h.id);$('heroName').textContent=h.name;$('heroSkill').textContent=h.skill;
  $('gold').textContent=state.gold;$('wood').textContent=state.wood;$('crystal').textContent=state.crystal;$('troops').textContent=state.troops;$('day').textContent=state.day;
- renderRoster();renderKingdomPanel();
+ renderRoster();renderKingdomPanel();profileSummary();
  $('landName').textContent=editorMode?'Редактор карты':currentMapName;
  $('mapStatus').textContent=editorMode?NODES.length+' объектов':'Движение · '+state.moves+' / '+daily(state.hero);
  $('mapCanvas').classList.toggle('editor',editorMode);

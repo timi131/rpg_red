@@ -1,6 +1,9 @@
 // Adventure map: one logical square is 100 world pixels.
 const costs={plain:2,road:1,swamp:4,snow:3};
-const daily=id=>id==='shoroh'?16:14;
+const daily=id=>{
+ const r=state?.roster.find(x=>x.id===id);
+ return (id==='shoroh'?16:14)+(r?modifiers(r).stride:0);
+};
 const col=i=>i%GRID_COLS,row=i=>Math.floor(i/GRID_COLS);
 const cellAt=(x,y)=>x<0||x>=GRID_COLS||y<0||y>=GRID_ROWS?-1:y*GRID_COLS+x;
 const square=n=>cellAt(clamp(Math.floor(n.x*GRID_COLS/100),0,GRID_COLS-1),clamp(Math.floor(n.y*GRID_ROWS/100),0,GRID_ROWS-1));

@@ -108,8 +108,9 @@ async function strike(u,v,spell){
   }else await el.animate([{transform:'none'},{transform:'translate('+dx*.48+'px,'+dy*.48+'px)'},{transform:'none'}],{duration:275}).finished;
  }
  const h=heroById(state.hero);
- let amount=spell?h.spellDamage+(state.roster[state.activeIndex].runes?10:0)+(h.id==='shoroh'?4:0):(u.enemy?battle.enemyPower*1.9:battle.playerPower*1.45)*(u.ranged?.75:1)*(.7+.3*countOf(u)/u.count);
+ let amount=spell?h.spellDamage+modifiers(state.roster[state.activeIndex]).magic+(state.roster[state.activeIndex].runes?10:0)+(h.id==='shoroh'?4:0):(u.enemy?battle.enemyPower*1.9:battle.playerPower*1.45)*(u.ranged?.75:1)*(.7+.3*countOf(u)/u.count);
  if(!spell)amount*=(u.power||1)*(1-(v.armor||0)/100);
+ if(u.enemy)amount*=1-modifiers(state.roster[state.activeIndex]).ward/100;
  if(v.guard)amount*=.5;
  if(u.enemy&&h.id==='torvald')amount*=.68;
  amount=Math.max(1,Math.round(amount));v.hp=Math.max(0,v.hp-amount);

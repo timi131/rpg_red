@@ -427,3 +427,16 @@ body:has(#cityModal.open){overflow:hidden}
  #treeList .branch .branch:before{left:-19px}
  #treeList .branch{align-items:center}
 }
+#profileOpen{order:-1;grid-column:2}
+#profile{width:min(94vw,810px);max-height:90svh;font:14px/1.45 system-ui}
+.profileTop,#inventory>div{display:flex;align-items:center;gap:12px;justify-content:space-between}
+.profileTop{position:sticky;top:-18px;padding:10px 0;background:#102723;z-index:1}
+#profileFace{width:68px}#xpMeter{width:100%;accent-color:#e1ba68}
+#bonuses{background:#081b16;color:#ffdf92;padding:12px;text-align:center}
+#skillGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:15px}
+#skillGrid section{display:grid;grid-template-rows:auto 1fr auto 1fr;gap:5px;text-align:center;padding:8px;background:#0a1c17;border-radius:8px}
+#skillGrid button{padding:7px 3px}#skillGrid button:disabled{opacity:.78}
+#skillGrid .learned{background:#356749;color:white}
+#skillGrid small,#setBonus{color:#c2b996}
+#inventory>div{border-top:1px solid #876834;padding:6px}
+@media(max-width:720px){#skillGrid{grid-template-columns:1fr 1fr}#profileFace{display:none}#profileOpen{grid-column:1/-1}#profile{padding:10px}.profileTop{top:-10px}#profileTitle{font-size:18px}}

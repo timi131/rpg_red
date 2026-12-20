@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Георгранд — По ту сторону короны · 2.3</title>
-<link rel="stylesheet" href="assets/style.css?v=2.3.1">
+<title>Георгранд — По ту сторону короны · 2.4</title>
+<link rel="stylesheet" href="assets/style.css?v=2.4">
 </head>
 <body>
 <header>
- <div><div class="brand">ГЕОРГРАНД</div><div class="subtitle">По ту сторону короны · версия 2.3</div></div>
+ <div><div class="brand">ГЕОРГРАНД</div><div class="subtitle">По ту сторону короны · версия 2.4</div></div>
  <div id="resources" hidden>
   <span class="resource">🪙 <b id="gold">150</b></span>
   <span class="resource">🪵 <b id="wood">3</b></span>
@@ -83,7 +83,7 @@
    <div id="mapLegend">● Сегодня　<span>○ Позже</span>　Дорога 1 · Луг 2 · Снег 3 · Болото 4 · Диагональ +1</div>
   </div>
   <aside id="side" class="card"><canvas id="miniMap" width="280" height="180" aria-label="Мини-карта, нажми для обзора"></canvas>
-   <div id="heroSummary"><div class="portrait" id="heroFace">🧭</div><div><h2 id="heroName" style="margin:0">Герой</h2><small id="heroSkill"></small></div></div>
+   <button id="profileOpen">Герой</button><div id="heroSummary"><div class="portrait" id="heroFace">🧭</div><div><h2 id="heroName" style="margin:0">Герой</h2><small id="heroSkill"></small></div></div>
    <details class="roster"><summary>Отряд героев</summary><div id="rosterList" class="roster-list"></div><div class="roster-tools"><select id="transferTarget" aria-label="Кому передать бойцов"></select><button id="transferBtn">Передать 2 бойцов</button></div><small id="rosterHint">Передача возможна, если герои находятся в одной точке.</small></details>
    <div id="actionBox"><h3 id="actionTitle">Карта Белого Кряжа</h3><p id="actionText">Выбери соседнюю точку на карте, чтобы переместить героя. Ресурсные объекты охраняются нейтральными отрядами.</p><div id="actionButtons"></div></div>
    <details class="events" open><summary>События</summary><div id="log"></div></details>
@@ -125,11 +125,13 @@
 </div>
 <dialog id="tree"><div class="townTop"><h2 id="treeName"></h2><button id="treeClose">Назад</button></div><p>Справа указаны требования. Золотом отмечены готовые здания. Выбери любое здание, чтобы перейти к нему.</p><div id="treeList"></div></dialog>
 <dialog id="guide"><h2>Путешествие</h2><p>Выбери открытую клетку для расчёта пути. Повтори нажатие или выбери «Идти». Золотые метки показывают путь на сегодня, серые — оставшийся маршрут. Заверши день и подтверди продолжение.</p><p>Дорога стоит 1 очко, равнина 2, снег 3, болото 4. Диагональ стоит на 1 больше. Вода, лес и горы закрыты. Охраняемый объект можно выбрать целью, но путь сквозь него закрыт.</p><p>В бою ходит отмеченный золотом отряд. Нажми на светлую клетку для движения до двух шагов или на врага, чтобы приблизиться и ударить. Стрелки бьют на расстоянии. Способность героя доступна один раз за бой и поражает ближайшего врага. Оборона уменьшает урон вдвое до следующего хода.</p><p>В своей столице нажми «Открыть город». Каждый город может строить один раз в день. В каждом городе свой народ. Открой дерево развития, чтобы найти требования для найма элиты. Покорённый город сохраняет свои войска и архитектуру. Новобранцы приходят в начале недели. Разведка открывает область в радиусе 8 клеток. Перетаскивай карту или нажми на мини-карту. Сохранения хранятся в этом браузере.</p><button id="closeGuide">Понятно</button></dialog>
-<div id="toast"></div>
-<script src="assets/game-1.js?v=2.3"></script>
-<script src="assets/game-2.js?v=2.3"></script>
-<script src="assets/game-3.js?v=2.3"></script>
-<script src="assets/figures.js?v=2.3"></script>
-<script src="assets/skirmish.js?v=2.3"></script>
-<script src="assets/game-4.js?v=2.3"></script>
-<script src="assets/atlas.js?v=2.3"></script><script src="assets/journey.js?v=2.3"></script><script src="assets/town-art.js?v=2.3"></script><script src="assets/town.js?v=2.3"></script><script src="assets/heritage.js?v=2.3"></script><script src="assets/peoples.js?v=2.3"></script></body></html>
+<dialog id="profile" aria-labelledby="profileTitle"><div class="profileTop"><div id="profileFace"></div><div><h2 id="profileTitle"></h2><div id="profileXP"></div><progress id="xpMeter"></progress></div><button id="profileClose">К карте</button></div>
+<p id="bonuses"></p><h3>Навыки</h3><p>За уровень герой получает +1 к силе и очко навыков. Нажми на навык, чтобы вложить очко. Второй ранг открывает нижнюю ветвь.</p>
+<div id="skillGrid"></div><h3>Снаряжение</h3><div id="inventory"></div><p id="setBonus"></p></dialog><div id="toast"></div>
+<script src="assets/game-1.js?v=2.4"></script>
+<script src="assets/game-2.js?v=2.4"></script>
+<script src="assets/game-3.js?v=2.4"></script>
+<script src="assets/figures.js?v=2.4"></script>
+<script src="assets/skirmish.js?v=2.4"></script>
+<script src="assets/game-4.js?v=2.4"></script>
+<script src="assets/atlas.js?v=2.4"></script><script src="assets/journey.js?v=2.4"></script><script src="assets/town-art.js?v=2.4"></script><script src="assets/town.js?v=2.4"></script><script src="assets/heritage.js?v=2.4"></script><script src="assets/peoples.js?v=2.4"></script><script src="assets/progress.js?v=2.4"></script></body></html>
