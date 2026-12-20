@@ -44,8 +44,8 @@ function drawEnemyHeroes(){
  for(const k of state.kingdoms.filter(k=>k.ai&&k.alive)){
   const i=enemyCell(k);if(!state.explored[i])continue;
   const b=document.createElement('button'),p=center(i);
-  b.className='map-node rival-hero';b.style.left=p.x+'%';b.style.top=p.y+'%';b.style.setProperty('--kingdom-color',k.color);
-  riderSprite(b,riderRace(k),k.facing||'sw');b.title=k.name+' · '+k.army+' бойцов';
+  b.className='map-node rival-hero';b.style.left=p.x+'%';b.style.top=p.y+'%';b.style.setProperty('--kingdom-color',kingdomFlagSpec(k).accent);
+  riderSprite(b,riderRace(k),k.facing||'sw');placeKingdomFlag(b,k);b.title=k.name+' · '+k.army+' бойцов';
   b.onclick=()=>i===here()?encounterEnemy():inspectCell(i);
   $('nodes').append(b);
  }

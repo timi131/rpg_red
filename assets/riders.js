@@ -1,7 +1,7 @@
 // Directional map miniatures, independent of combat and hero portraits.
 const riderDirections=['e','se','s','sw','w','nw','n','ne'];
 const riderPoses={e:['east',false,0],se:['south',false,0],s:['south',false,12],sw:['south',true,0],w:['east',true,0],nw:['north',true,0],n:['north',false,-12],ne:['north',false,0]};
-const riderPath=pose=>'assets/riders-'+pose+'.webp?v=3.6';
+const riderPath=pose=>'assets/riders-'+pose+'.webp?v=3.6.1';
 function riderDirection(dx,dy,previous='se'){
  if(!dx&&!dy)return previous;
  return riderDirections[(Math.round(Math.atan2(dy,dx)/(Math.PI/4))+8)%8];

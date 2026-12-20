@@ -676,3 +676,15 @@ body:has(#cityModal.open){overflow:hidden}
 @media(prefers-reduced-motion:reduce){#heroToken.walking .rider-art{animation:none}}
 /* Avoid a chessboard look while exploring; grid lines are useful only in the editor. */
 #mapCanvas:not(.editor) #mapWorld .terrain-cell{border:0;outline:0;box-shadow:none}
+
+/* Heraldry is attached to ownership, not to the illustration or its direction. */
+.kingdom-flag{position:relative;display:inline-block;width:25px;height:26px;vertical-align:middle;flex:0 0 auto;filter:drop-shadow(0 1px 2px #111b);pointer-events:none}
+.kingdom-flag:before{content:'';position:absolute;left:1px;top:0;bottom:0;width:2px;background:#d1bb90;border-radius:1px}
+.flag-cloth{position:absolute;top:2px;left:3px;right:0;height:19px;display:grid;place-items:center;padding-right:2px;background:var(--flag-field);color:var(--flag-accent);border:1px solid var(--flag-accent);clip-path:polygon(0 0,100% 0,88% 55%,100% 100%,0 100%);font:700 14px/1 Georgia,serif;text-shadow:0 1px 1px #1119}
+#mapWorld #nodes .map-node>.kingdom-flag{position:absolute;z-index:5;left:0;top:1%;width:26px;height:28px}
+#mapWorld #heroToken>.kingdom-flag{position:absolute;z-index:5;right:-2%;top:5%;width:27px;height:30px}
+#mapWorld #nodes .rival-hero>.kingdom-flag{left:auto;right:-2%;top:5%}
+#mapWorld.mini #nodes .map-node>.kingdom-flag,#mapWorld.mini #heroToken>.kingdom-flag{transform:scale(.75);transform-origin:top left}
+.kingdom-card h3,.cityTop #cityTitle{display:flex;align-items:center;gap:6px}
+.race-card{position:relative}
+.race-card>.kingdom-flag{position:absolute;top:7px;right:7px;z-index:3}

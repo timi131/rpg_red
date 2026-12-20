@@ -91,6 +91,20 @@ for(const [dx,dy,dir] of headings){assert.equal(riderDirection(dx,dy),dir);for(l
 assert.equal(riderDirection(0,0,'nw'),'nw');assert.equal(neutralSlot({type:'wood'}),7);assert.equal(neutralSlot({type:'crystal'}),8);assert.equal(neutralSlot({type:'gold'}),6);
 state.roster[state.activeIndex].facing='nw';saveGame();loadGame();assert.equal(state.roster[state.activeIndex].facing,'nw');
 console.log('PASS 8 directional headings, six faction riders, three guard types, facing persistence');
+assert.equal(new Set(HERALDRY.map(f=>f.symbol)).size,6);
+assert.equal(new Set(HERALDRY.map(f=>f.field)).size,6);
+for(const k of state.kingdoms){
+ assert.equal(kingdomFlagSpec(k.id),HERALDRY[riderRace(k)]);
+ assert.equal(kingdomColor(k.id),kingdomFlagSpec(k.id).accent);
+}
+const foreign=state.kingdoms.find(k=>k.id!==state.playerKingdomId),foreignCity=getNode(foreign.capitalId),local=playerKingdom();
+const foreignRace=nation(foreignCity),originalOwner=state.nodes[foreignCity.id].owner;
+state.nodes[foreignCity.id].owner=local.id;
+assert.equal(kingdomFlagSpec(state.nodes[foreignCity.id].owner),kingdomFlagSpec(local));
+assert.equal(nation(foreignCity),foreignRace);
+state.nodes[foreignCity.id].owner=originalOwner;
+assert.equal(kingdomFlagSpec(null),NEUTRAL_HERALDRY);
+console.log('PASS stable heraldry, conquered city uses owner flag, unchanged culture');
 $('scenarioChoice').value='auto';newGame();setupSeats();console.log('SNAPSHOT_READY');`,ctx);
 fs.writeFileSync('/tmp/georgrand-snapshot.json',vm.runInContext('JSON.stringify(snapshot())',ctx));
 console.log('PASS model checks');

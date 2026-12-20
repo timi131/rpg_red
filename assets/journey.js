@@ -232,11 +232,11 @@ function miniMap(){
   ctx.fillRect(col(i)*w,row(i)*h,w+1,h+1);
  });
  for(const n of NODES)if(state.explored[square(n)]){
-  ctx.fillStyle='#41281b';ctx.fillRect(n.x*m.width/100-3,n.y*m.height/100-3,6,6);
+  ctx.fillStyle=state.nodes[n.id]?.owner?kingdomColor(state.nodes[n.id].owner):'#766f5d';ctx.fillRect(n.x*m.width/100-3,n.y*m.height/100-3,6,6);
  }
  ctx.lineWidth=2;ctx.strokeStyle='#fff5d8';
  ctx.strokeRect(-mapPanX*w/(100*mapZoom),-mapPanY*h/(100*mapZoom),$('mapCanvas').clientWidth*w/(100*mapZoom),$('mapCanvas').clientHeight*h/(100*mapZoom));
- ctx.fillStyle='#ffbd28';ctx.fillRect(col(here())*w-2,row(here())*h-2,w+4,h+4);
+ ctx.fillStyle=kingdomColor(state.playerKingdomId);ctx.fillRect(col(here())*w-2,row(here())*h-2,w+4,h+4);
 }
 $('miniMap').onclick=e=>{
  const r=e.currentTarget.getBoundingClientRect();

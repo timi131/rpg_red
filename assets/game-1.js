@@ -62,7 +62,7 @@ function kingdomById(id){return (state?.kingdoms||[]).find(k=>k.id===id)||null}
 function playerKingdom(){return kingdomById(state?.playerKingdomId)}
 function isPlayerOwner(owner){return !!owner&&(owner===state?.playerKingdomId||owner==='player')}
 function kingdomLabel(owner){const k=kingdomById(owner);return k?k.name:(owner==='player'?'Твоё королевство':owner==='enemy'?'Вражеское королевство':'Нейтральная земля')}
-function kingdomColor(owner){const k=kingdomById(owner);return k?.color||(owner==='player'?'#d9a441':owner==='enemy'?'#b85a4c':'#80683f')}
+function kingdomColor(owner){return kingdomFlagSpec(owner).accent}
 function syncPlayerKingdom(){
  const k=playerKingdom();if(!k)return;
  if(state.roster?.[state.activeIndex]){
@@ -110,8 +110,8 @@ function renderKingdomPanel(){
   const capital=getNode(k.capitalId);
   const card=document.createElement('div');
   card.className='kingdom-card'+(k.id===state.playerKingdomId?' player':'')+(!k.alive?' fallen':'');
-  card.style.setProperty('--kingdom-color',k.color);
-  const title=document.createElement('h3');title.textContent=(k.id===state.playerKingdomId?'👑 ':'')+k.name;
+  card.style.setProperty('--kingdom-color',kingdomFlagSpec(k).accent);
+  const title=document.createElement('h3');title.textContent=k.name;title.prepend(makeKingdomFlag(k));
   const meta=document.createElement('div');meta.className='kingdom-meta';
   meta.textContent=`${capital?.name||'Столица утрачена'} · ${PEOPLES[nation(capital)].name} · ${k.ai?'ИИ':k.id===state.playerKingdomId?'Твоя фракция':'Другой игрок'}${k.alive?'':' · пало'}`;
   const stats=document.createElement('div');stats.className='kingdom-stats';

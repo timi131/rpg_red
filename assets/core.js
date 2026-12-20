@@ -63,7 +63,7 @@ function kingdomById(id){return (state?.kingdoms||[]).find(k=>k.id===id)||null}
 function playerKingdom(){return kingdomById(state?.playerKingdomId)}
 function isPlayerOwner(owner){return !!owner&&(owner===state?.playerKingdomId||owner==='player')}
 function kingdomLabel(owner){const k=kingdomById(owner);return k?k.name:(owner==='player'?'Твоё королевство':owner==='enemy'?'Вражеское королевство':'Нейтральная земля')}
-function kingdomColor(owner){const k=kingdomById(owner);return k?.color||(owner==='player'?'#d9a441':owner==='enemy'?'#b85a4c':'#80683f')}
+function kingdomColor(owner){return kingdomFlagSpec(owner).accent}
 function syncPlayerKingdom(){
  const k=playerKingdom();if(!k)return;
  if(state.roster?.[state.activeIndex]){
@@ -111,8 +111,8 @@ function renderKingdomPanel(){
   const capital=getNode(k.capitalId);
   const card=document.createElement('div');
   card.className='kingdom-card'+(k.id===state.playerKingdomId?' player':'')+(!k.alive?' fallen':'');
-  card.style.setProperty('--kingdom-color',k.color);
-  const title=document.createElement('h3');title.textContent=(k.id===state.playerKingdomId?'👑 ':'')+k.name;
+  card.style.setProperty('--kingdom-color',kingdomFlagSpec(k).accent);
+  const title=document.createElement('h3');title.textContent=k.name;title.prepend(makeKingdomFlag(k));
   const meta=document.createElement('div');meta.className='kingdom-meta';
   meta.textContent=`${capital?.name||'Столица утрачена'} · ${PEOPLES[nation(capital)].name} · ${k.ai?'ИИ':k.id===state.playerKingdomId?'Твоя фракция':'Другой игрок'}${k.alive?'':' · пало'}`;
   const stats=document.createElement('div');stats.className='kingdom-stats';
@@ -437,11 +437,11 @@ function render(){
   icon.className='icon';if(renderMapObject(n,icon))b.classList.add('building-pin','map-object');
   if(n.type==='town')b.classList.add('map-town');if(d.found)b.classList.add('map-cleared');
   label.className='place';label.textContent=n.name;
-  b.append(icon,label);guardSprite(b,n,d);
+  b.append(icon,label);guardSprite(b,n,d);if(d.owner||n.type==='town')b.append(makeKingdomFlag(d.owner));
   if(editorMode&&selectedEditorNode===n.id)b.style.outline='3px solid #ffe7ad';
   b.onclick=()=>editorMode?editorNodeClick(n.id):ownedTown(n.id)?openCity(n.id):inspectCell(square(n));$('nodes').append(b);
  });
- const p=getNode(state.playerPos)||getNode('town')||NODES[0];$('heroToken').style.left=p.x+'%';$('heroToken').style.top=p.y+'%';riderSprite($('heroToken'),riderRace(),active.facing||'se',h.id);
+ const p=getNode(state.playerPos)||getNode('town')||NODES[0];$('heroToken').style.left=p.x+'%';$('heroToken').style.top=p.y+'%';riderSprite($('heroToken'),riderRace(),active.facing||'se',h.id);placeKingdomFlag($('heroToken'),playerKingdom());
  const e=getNode(state.enemyPos)||getNode('enemycamp')||NODES[NODES.length-1];$('enemyToken').style.left=e.x+'%';$('enemyToken').style.top=e.y+'%';
  drawEnemyHeroes();
  $('heroToken').classList.toggle('traveller',!landmark(here()));
@@ -1177,11 +1177,11 @@ function miniMap(){
   ctx.fillRect(col(i)*w,row(i)*h,w+1,h+1);
  });
  for(const n of NODES)if(state.explored[square(n)]){
-  ctx.fillStyle='#41281b';ctx.fillRect(n.x*m.width/100-3,n.y*m.height/100-3,6,6);
+  ctx.fillStyle=state.nodes[n.id]?.owner?kingdomColor(state.nodes[n.id].owner):'#766f5d';ctx.fillRect(n.x*m.width/100-3,n.y*m.height/100-3,6,6);
  }
  ctx.lineWidth=2;ctx.strokeStyle='#fff5d8';
  ctx.strokeRect(-mapPanX*w/(100*mapZoom),-mapPanY*h/(100*mapZoom),$('mapCanvas').clientWidth*w/(100*mapZoom),$('mapCanvas').clientHeight*h/(100*mapZoom));
- ctx.fillStyle='#ffbd28';ctx.fillRect(col(here())*w-2,row(here())*h-2,w+4,h+4);
+ ctx.fillStyle=kingdomColor(state.playerKingdomId);ctx.fillRect(col(here())*w-2,row(here())*h-2,w+4,h+4);
 }
 $('miniMap').onclick=e=>{
  const r=e.currentTarget.getBoundingClientRect();
@@ -1383,7 +1383,7 @@ function showTown(){
  const c=townData(n),d=state.nodes[n.id],r=state.roster[state.activeIndex],present=heroInTown(n);
  const sites=cultureSites(c.race),ppl=PEOPLES[c.race];
  const id=chosenSite,b=sites[id],lvl=c.level[id]||0,p=b.prices[lvl-(id==='hall'||id==='barracks'?1:0)];
- $('cityTitle').textContent=n.name+' · '+ppl.name;
+ $('cityTitle').textContent=n.name+' · '+ppl.name;$('cityTitle').prepend(makeKingdomFlag(d.owner));
  $('cityDesc').textContent='Неделя '+Math.ceil(state.day/7)+' · День '+((state.day-1)%7+1)+' из 7 · Доход +'+tax(c)+' зол. в день';
  $('townFunds').textContent='Золото '+state.gold+'   •   Дерево '+state.wood+'   •   Кристаллы '+state.crystal;
  $('townArmy').textContent=(present?heroById(state.hero).name+' · '+composition(r):'Герой вне города · наём в гарнизон')+' · Гарнизон '+d.garrison;
@@ -1977,8 +1977,8 @@ function drawEnemyHeroes(){
  for(const k of state.kingdoms.filter(k=>k.ai&&k.alive)){
   const i=enemyCell(k);if(!state.explored[i])continue;
   const b=document.createElement('button'),p=center(i);
-  b.className='map-node rival-hero';b.style.left=p.x+'%';b.style.top=p.y+'%';b.style.setProperty('--kingdom-color',k.color);
-  riderSprite(b,riderRace(k),k.facing||'sw');b.title=k.name+' · '+k.army+' бойцов';
+  b.className='map-node rival-hero';b.style.left=p.x+'%';b.style.top=p.y+'%';b.style.setProperty('--kingdom-color',kingdomFlagSpec(k).accent);
+  riderSprite(b,riderRace(k),k.facing||'sw');placeKingdomFlag(b,k);b.title=k.name+' · '+k.army+' бойцов';
   b.onclick=()=>i===here()?encounterEnemy():inspectCell(i);
   $('nodes').append(b);
  }
@@ -2584,7 +2584,7 @@ function paintMapAtlas(){
 // Directional map miniatures, independent of combat and hero portraits.
 const riderDirections=['e','se','s','sw','w','nw','n','ne'];
 const riderPoses={e:['east',false,0],se:['south',false,0],s:['south',false,12],sw:['south',true,0],w:['east',true,0],nw:['north',true,0],n:['north',false,-12],ne:['north',false,0]};
-const riderPath=pose=>'assets/riders-'+pose+'.webp?v=3.6';
+const riderPath=pose=>'assets/riders-'+pose+'.webp?v=3.6.1';
 function riderDirection(dx,dy,previous='se'){
  if(!dx&&!dy)return previous;
  return riderDirections[(Math.round(Math.atan2(dy,dx)/(Math.PI/4))+8)%8];
@@ -2631,4 +2631,40 @@ function guardSprite(node,n,d){
  marker.append(army,count);node.append(marker);
 }
 if(typeof Image!=='undefined')for(const pose of ['east','south','north']){const image=new Image();image.src=riderPath(pose);}
+
+// assets/heraldry.js
+// One heraldic identity per people. Ownership is independent of town architecture.
+const HERALDRY=[
+ {symbol:'♜',field:'#81581e',accent:'#f2ce75',name:'Золотая корона'},
+ {symbol:'☾',field:'#4a3075',accent:'#e1baff',name:'Лунное знамя'},
+ {symbol:'❧',field:'#285d37',accent:'#b5e693',name:'Лесной лист'},
+ {symbol:'ᛟ',field:'#394c69',accent:'#c9d8e8',name:'Каменная руна'},
+ {symbol:'✦',field:'#932e24',accent:'#ffb56c',name:'Огненная звезда'},
+ {symbol:'≈',field:'#196b75',accent:'#a6e9e9',name:'Морские волны'}
+];
+const NEUTRAL_HERALDRY={symbol:'◇',field:'#565752',accent:'#ccc4a8',name:'Независимые земли'};
+function heraldryKingdom(owner){
+ if(owner&&typeof owner==='object')return owner;
+ return kingdomById(owner)||(owner==='player'?playerKingdom():owner==='enemy'?state?.kingdoms?.find(k=>k.ai):null);
+}
+function kingdomFlagSpec(owner){
+ const k=heraldryKingdom(owner);
+ if(!k)return NEUTRAL_HERALDRY;
+ return HERALDRY[riderRace(k)]||NEUTRAL_HERALDRY;
+}
+function makeHeraldicFlag(spec,name){
+ const flag=document.createElement('span');flag.className='kingdom-flag';
+ flag.dataset.emblem=spec.symbol;flag.style.setProperty('--flag-field',spec.field);flag.style.setProperty('--flag-accent',spec.accent);
+ flag.title=(name||spec.name)+' · '+spec.name;
+ const cloth=document.createElement('span');cloth.className='flag-cloth';cloth.textContent=spec.symbol;
+ flag.append(cloth);flag.setAttribute('aria-hidden','true');return flag;
+}
+function makeKingdomFlag(owner){return makeHeraldicFlag(kingdomFlagSpec(owner),heraldryKingdom(owner)?.name)}
+function placeKingdomFlag(container,owner){
+ for(const child of [...(container.children||[])])if(child.classList?.contains('kingdom-flag'))child.remove();
+ container.append(makeKingdomFlag(owner));
+}
+
+// The same standards are shown when selecting a people, before the world is created.
+raceButtons.forEach((b,i)=>b.append(makeHeraldicFlag(HERALDRY[i],PEOPLES[i].name)));
 
