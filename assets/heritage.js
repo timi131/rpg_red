@@ -1,4 +1,4 @@
-function creature(code){
+function basicFigure(code){
  const race=Math.floor(code/3),tier=code%3,p=PEOPLES[race];
  const wings='<path d="M44 52Q8 5 3 17L13 51 5 43Q8 70 43 75M60 51L92 10 97 48 92 41 85 68 58 74Z"/>';
  const elites=[

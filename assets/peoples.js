@@ -86,13 +86,13 @@ function maintainRanks(r){
   const idx=r.ranks.findIndex((k,i)=>i>0&&k%3===0);
   r.ranks.splice(idx<0?-1:idx,1);
  }
- r.ranged=r.ranks.filter(k=>k%3===1).length;
+ r.ranged=r.ranks.filter(k=>species(k).ranged).length;
  return r.ranks;
 }
 function groups(r){
  const count=new Map();
  for(const code of maintainRanks(r))count.set(code,(count.get(code)||0)+1);
- return [...count].map(([code,size])=>({code,size,name:PEOPLES[Math.floor(code/3)].names[code%3]}));
+ return [...count].map(([code,size])=>({code,size,name:species(code).name}));
 }
 function composition(r){return groups(r).map(g=>g.name+' ×'+g.size).join(' · ')}
 function previewPeople(){

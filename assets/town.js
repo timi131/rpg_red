@@ -21,6 +21,7 @@ function townData(n){
  d.city.race=nation(n);d.city.stock.elite??=0;
  d.reserve??=[];while(d.reserve.length<d.garrison)d.reserve.push(nation(n)*3);
  if(d.reserve.length>d.garrison)d.reserve.length=d.garrison;
+ for(const id of ['market','wall','guild','forge'])d.city.stock[id]??=growth(d.city,id);
  return d.city;
 }
 function atTown(){
@@ -28,12 +29,12 @@ function atTown(){
  return n?.type==='town'&&isPlayerOwner(state.nodes[n.id]?.owner)?n:null;
 }
 function tax(c){return [0,50,100,200][c.level.hall]}
-function growth(c,id){return c.level[id]?PEOPLES[c.race].growth[dwellings.indexOf(id)]+(id==='barracks'&&c.level.barracks===2?4:0):0}
+function growth(c,id){if(!dwellings.includes(id))return c.level[id]?({market:5,wall:4,guild:3,forge:2}[id]||0):0;return c.level[id]?PEOPLES[c.race].growth[dwellings.indexOf(id)]+(id==='barracks'&&c.level.barracks===2?4:0):0}
 function weeklyMuster(){
  if((state.day-1)%7)return;
  for(const n of NODES.filter(n=>n.type==='town'&&isPlayerOwner(state.nodes[n.id].owner))){
   const c=townData(n);
-  for(const id of dwellings)c.stock[id]+=growth(c,id);
+  for(const id of [...dwellings,'market','wall','guild','forge'])c.stock[id]+=growth(c,id);
   if(c.level.wall)state.nodes[n.id].garrison+=2;
   log(n.name+' · Неделя '+Math.ceil(state.day/7)+'. Пришли новые бойцы.');
  }
@@ -90,7 +91,7 @@ function showTown(){
   const reason=need.length?'Нужно построить — '+need.map(([k,l])=>sites[k].name+' ур. '+l).join(', '):c.built===state.day?'Строительство доступно завтра':!afford(p)?'Не хватает ресурсов':'';
   townButton(panel,(lvl?'Улучшить':'Построить')+' · '+priceLabel(p),()=>townTransaction(p,()=>{
    c.level[id]=lvl+1;c.built=state.day;
-   if(id==='archery'||id==='elite')c.stock[id]=growth(c,id);
+   if(!lvl&&id!=='hall')c.stock[id]=growth(c,id);
    if(id==='barracks')c.stock.barracks+=4;
    if(id==='wall')d.garrison+=5;
   },b.name+' · уровень '+(lvl+1)),!!reason,true);
@@ -123,7 +124,7 @@ function showTown(){
   else buy(id==='guild'?'Изучить руны':'Выковать оружие',id==='guild'?[0,0,1]:[90,1],()=>r[key]=true);
  }
  if(id==='hall'||id==='wall'){
-  townButton(panel,'В гарнизон · 1 пехотинец',()=>townTransaction([],()=>{d.reserve.push(r.ranks.splice(r.ranks.findIndex(k=>k%3===0),1)[0]);state.troops--;d.garrison++},'Гарнизон усилен'),r.ranks.filter(k=>k%3===0).length<=1);
+  townButton(panel,'В гарнизон · 1 пехотинец',()=>townTransaction([],()=>{d.reserve.push(r.ranks.splice(r.ranks.findIndex(k=>species(k).tier===1),1)[0]);state.troops--;d.garrison++},'Гарнизон усилен'),r.ranks.filter(k=>species(k).tier===1).length<=1);
   townButton(panel,'В поход · 1 пехотинец',()=>townTransaction([],()=>{r.ranks.push(d.reserve.pop());state.troops++;d.garrison--},'Боец принят в отряд'),d.garrison<1);
  }
 }

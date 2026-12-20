@@ -440,3 +440,9 @@ body:has(#cityModal.open){overflow:hidden}
 #skillGrid small,#setBonus{color:#c2b996}
 #inventory>div{border-top:1px solid #876834;padding:6px}
 @media(max-width:720px){#skillGrid{grid-template-columns:1fr 1fr}#profileFace{display:none}#profileOpen{grid-column:1/-1}#profile{padding:10px}.profileTop{top:-10px}#profileTitle{font-size:18px}}
+
+#armyOpen{grid-column:2;order:-1}#armyDialog,#muster{width:min(96vw,780px);max-height:92svh}
+#armyClose,#musterClose{float:right}
+#formations>div,#musterList>div{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:9px;border-top:1px solid #99774c;font:14px system-ui}
+.unitIcon{width:50px}.unitIcon+span{margin-right:auto}
+@media(max-width:720px){#armyOpen{grid-column:1/-1}.unitIcon+span{width:calc(100% - 64px)}}

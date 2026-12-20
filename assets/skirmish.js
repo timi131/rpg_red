@@ -27,19 +27,20 @@ function beginSkirmish(){
  function unit(name,kind,enemy,at,hp,count,ranged=false){
   if(count&&hp>0)units.push({name,kind,enemy,at,hp,max:hp,count,ranged,guard:false});
  }
- const squads=groups(state.roster[state.activeIndex]);
+ const squads=formations(state.roster[state.activeIndex]).slice(0,7);
+ const deployed=squads.reduce((sum,g)=>sum+g.size,0);
  const target=getNode(battle.node),town=target.type==='town'&&!battle.enemyHero;
  const defenders=town?nation(target)*3:null;
  const foeCount=Math.floor(battle.enemyPower/3);
  const starts=[19,27,1,36,10,28,18,0,9,37,2,11,20,29,38,3,12,21];
  const back=foeCount?Math.floor(battle.enemyHp*.32):0;
  function deploy(name,code,enemy,at,hp,count,leader=false){
-  const race=PEOPLES[Math.floor(code/3)],tier=code%3;
-  units.push({name,kind:leader?state.hero:'creature',code,enemy,at,hp,max:hp,count,ranged:tier===1,
-   guard:false,power:race.power[tier],armor:race.armor[tier]});
+  const type=species(code);
+  units.push({name,kind:leader?state.hero:'creature',code,enemy,at,hp,max:hp,count,ranged:type.ranged,tier:type.tier,
+   guard:false,power:type.power,armor:type.armor});
  }
  squads.forEach(({name,size,code},i)=>{
-  const hp=battle.playerHp*size/state.troops;
+  const hp=battle.playerHp*size/deployed;
   deploy(i===0?h.name+' · '+name:name,code,false,starts[i],hp,size,i===0);
   if(i===0){
    if(town)deploy(PEOPLES[nation(target)].names[0],defenders,true,25,battle.enemyHp-back,battle.enemyPower-foeCount);
@@ -79,7 +80,7 @@ function paintField(){
    cell.innerHTML=(v.code==null?figure(v.kind):creature(v.code))+(v.kind===state.hero?'<i class="captain">♛</i>':'')+'<span class="stack">'+(v.guard?'◆ ':'')+countOf(v)+'</span><span class="vital" style="width:'+v.hp/v.max*72+'%"></span>';
    cell.title=v.name+' · '+Math.ceil(v.hp)+' здоровья · '+(v.ranged?'Стрелки':'Ближний бой');
    cell.setAttribute('aria-label',cell.title);
-  }else if(own&&hexPath(u.at,i).length===2)cell.classList.add('step');
+  }else if(own&&((u.tier===4&&Math.abs(y-Math.floor(u.at/9))+Math.abs(i%9-u.at%9)<=4)||hexPath(u.at,i).length===2))cell.classList.add('step');
   else if(own&&hexPath(u.at,i).length===3)cell.classList.add('step');
   cell.onclick=()=>{if(own)orderHex(i)};
   field.append(cell);
@@ -111,6 +112,14 @@ async function strike(u,v,spell){
  let amount=spell?h.spellDamage+modifiers(state.roster[state.activeIndex]).magic+(state.roster[state.activeIndex].runes?10:0)+(h.id==='shoroh'?4:0):(u.enemy?battle.enemyPower*1.9:battle.playerPower*1.45)*(u.ranged?.75:1)*(.7+.3*countOf(u)/u.count);
  if(!spell)amount*=(u.power||1)*(1-(v.armor||0)/100);
  if(u.enemy)amount*=1-modifiers(state.roster[state.activeIndex]).ward/100;
+ if(!spell){
+  if(u.tier===5)v.poison=2;
+  if(u.tier===6)amount*=1.18;
+  if(u.tier===7&&u.hp<u.max*.6)amount*=1.3;
+  if(v.tier===1)amount*=.92;
+  if(Math.random()<.05)amount*=2;
+  else if(Math.random()<.15)amount*=1.2;
+ }
  if(v.guard)amount*=.5;
  if(u.enemy&&h.id==='torvald')amount*=.68;
  amount=Math.max(1,Math.round(amount));v.hp=Math.max(0,v.hp-amount);
@@ -125,14 +134,15 @@ async function orderHex(i,command=''){
  if(spell&&(battle.spellUsed||u.kind!==state.hero))return;
  if(command!=='guard'&&target?.enemy===u.enemy)return;
  const path=command==='guard'?[]:hexPath(u.at,i);
- if(command!=='guard'&&(!path.length&&!(target&&(u.ranged||spell))||!target&&path.length>3))return;
+ const flight=u.tier===4&&!target&&Math.abs(Math.floor(i/9)-Math.floor(u.at/9))+Math.abs(i%9-u.at%9)<=4;
+ if(!flight&&command!=='guard'&&(!path.length&&!(target&&(u.ranged||spell))||!target&&path.length>3))return;
  battle.busy=true;paintField();
  if(command==='guard'){
   u.guard=true;$('battleLog').textContent=u.name+' держит оборону. Урон снижен вдвое до следующего хода.';
  }else{
   if(spell)battle.spellUsed=true;
   if(!target||(!spell&&!u.ranged)){
-   await marchUnit(u,path.slice(1,target?Math.min(3,path.length-1):3));
+   await marchUnit(u,flight?[i]:path.slice(1,target?Math.min(3,path.length-1):3));
    $('battleLog').textContent=u.name+' меняет позицию.';
   }
   if(target&&(spell||u.ranged||neighbours(u.at).includes(target.at)))await strike(u,target,spell);
@@ -144,6 +154,8 @@ async function orderHex(i,command=''){
   finishBattle(won);showToast(won?'Победа!':'Отряд отступил в столицу');return;
  }
  do{battle.turn=(battle.turn+1)%battle.units.length;if(!battle.turn)battle.round++}while(actor().hp<=0);
+ if(actor().poison){actor().hp=Math.max(.1,actor().hp-4);actor().poison--}
+ if(actor().tier===3)actor().hp=Math.min(actor().max,actor().hp+4);
  actor().guard=false;battle.busy=false;paintField();
  if(actor().enemy){
   battle.busy=true;
