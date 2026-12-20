@@ -415,3 +415,15 @@ body:has(#cityModal.open){overflow:hidden}
 #treeList .branch{width:max-content}
 #treeList>.branch{min-width:100%}
 #townView .townPin{font-size:clamp(11px,1.05vw,14px)}
+
+@media(max-width:720px){
+ #treeList>.branch{width:100%;min-width:0;gap:22px}
+ #treeList>.branch>button{width:42%;min-height:36px}
+ #treeList>.branch>div{flex:1;min-width:0}
+ #treeList>.branch>div>.branch{width:100%;padding:2px 0}
+ #treeList>.branch>div>.branch>div{display:none}
+ #treeList .branch button{font-size:12px;white-space:normal;overflow-wrap:anywhere;padding:6px}
+ #treeList .branch .branch button{width:100%;min-height:34px}
+ #treeList .branch .branch:before{left:-19px}
+ #treeList .branch{align-items:center}
+}
