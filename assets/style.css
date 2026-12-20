@@ -499,3 +499,9 @@ body:has(#cityModal.open){overflow:hidden}
  #lineage svg{width:62px;height:62px}
  .hex .unit-sprite{left:-7%;top:-13%;width:114%;height:110%}
 }
+
+/* SVG load/error events are captured so an unavailable illustration cannot leave an empty hex. */
+.unit-sprite .unit-art{opacity:0}
+.unit-sprite.unit-ready .unit-art{opacity:1}
+.unit-sprite.unit-ready .unit-fallback{display:none}
+.unit-sprite .unit-fallback{pointer-events:none}

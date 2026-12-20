@@ -21,15 +21,31 @@ function species(code){
 function enlistCode(race,tier){return tier===7?race*3+2:tier<=2?race*3+tier-1:18+race*4+tier-3}
 // Each culture has seven original illustrated sprites in a 4×2 texture atlas.
 const creatureAtlases=['humans','noctari','elves','dwarves','ignars','marids'];
+// A vector silhouette stays visible until the raster illustration actually loads.
+if(typeof document!=='undefined'){
+ document.addEventListener('load',event=>{
+  const target=event.target;
+  if(target?.classList?.contains('unit-art'))target.closest('.unit-sprite')?.classList.add('unit-ready');
+ },true);
+ document.addEventListener('error',event=>{
+  const target=event.target;
+  if(target?.classList?.contains('unit-art'))target.closest('.unit-sprite')?.classList.remove('unit-ready');
+ },true);
+}
 function creature(code){
  const s=species(code),slot=s.tier-1,col=slot%4,row=Math.floor(slot/4);
  const cls='person unit-sprite'+(s.veteran?' veteran':'')+(s.tier===4?' winged':'')+(s.tier===7?' elite-unit':'');
  const insignia=s.veteran?'<g class="veteran-insignia" stroke-linejoin="round"><path d="M75 5L88 8 96 5 94 18 86 23 77 18Z" fill="#222b32" stroke="#f6ce77" stroke-width="1.5"/><path d="M79 12L86 8 93 12M79 17L86 13 93 17" fill="none" stroke="#fce2a4" stroke-width="2"/></g>':'';
+ const name=creatureAtlases[s.race],embedded=globalThis.GEORGRAND_ART?.[name]?.[slot];
+ const fallback=basicFigure(s.race*3+([1,3,6].includes(s.tier)?0:s.ranged?1:2)).replace('class="person"','class="unit-fallback" width="100" height="100"');
+ // Single, self-contained sprite eliminates a separate image request and SVG viewport clipping.
+ // If an illustration script was unavailable, use the public atlas and the same vector fallback.
+ const art=embedded?'<image href="'+embedded+'" x="0" y="0" width="100" height="100" class="unit-art" preserveAspectRatio="xMidYMid meet"/>':
+  '<svg x="0" y="0" width="100" height="100" viewBox="'+(col*256)+' '+(row*256)+' 256 256" overflow="hidden"><image href="assets/units-'+name+'.webp?v=3.1.1" width="1024" height="512" class="unit-art"/></svg>';
  return '<svg class="'+cls+'" viewBox="0 0 100 100" aria-hidden="true" focusable="false">'+
  '<ellipse class="unit-shadow" cx="50" cy="93" rx="33" ry="5.3" fill="#081914" opacity=".55"/>'+
  (s.veteran?'<ellipse cx="50" cy="93" rx="36" ry="6.8" fill="none" stroke="#f1cc6b" opacity=".85" stroke-width="1.7"/>':'')+
- '<g class="unit-pose"><svg x="0" y="0" width="100" height="100" viewBox="'+(col*256)+' '+(row*256)+' 256 256" overflow="hidden"><image href="assets/units-'+creatureAtlases[s.race]+'.webp?v=3.1" width="1024" height="512" preserveAspectRatio="xMinYMin meet" class="unit-art"/></svg></g>'+
- insignia+'</svg>';
+ '<g class="unit-pose">'+fallback+art+'</g>'+insignia+'</svg>';
 }
 function illustratedGuard(kind){
  // Neutral defenders get their own visual identity while preserving combat stats.
