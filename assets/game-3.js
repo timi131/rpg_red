@@ -83,10 +83,12 @@ function reinforce(id){
 function startBattle(id,opts={}){
  const n=getNode(id),d=state.nodes[id]||{},h=heroById(state.hero);
  const defendingKingdom=kingdomById(d.owner);
- let power=opts.enemyHero?(state.enemyStrength||9):(defendingKingdom?Math.max(d.guard||0,Math.ceil((d.garrison||0)/2),Math.ceil((defendingKingdom.army||0)/5),6):(d.guard||6));
+ let power=opts.enemyHero?(state.enemyStrength||9):(defendingKingdom?Math.max(d.guard||0,Math.ceil((d.garrison||0)/2),defendingKingdom.ai?0:Math.ceil((defendingKingdom.army||0)/5),defendingKingdom.ai?3:6):(d.guard||6));
  if(n.type==='camp'&&!opts.enemyHero)power=10;
+ const rival=opts.enemyHero&&kingdomById(opts.kingdom);
+ const commander=rival&&(opts.commander==='deputy'?rival.deputy:rival);
  const artifactBonus=modifiers(state.roster[state.activeIndex]).power;
- battle={node:id,targetOwner:d.owner,enemyHero:!!opts.enemyHero,enemyKingdom:opts.kingdom,enemyName:opts.enemyHero?'Вражеский герой — капитан Чёрного Знамени':defendingKingdom?`Армия королевства «${defendingKingdom.name}»`:n.type==='camp'?'Стража Чёрного Знамени':`Стража: ${n.name}`,enemyMax:power*14,enemyHp:power*14,playerMax:100+state.troops*2,playerHp:state.playerHp,playerPower:h.power+Math.floor(state.troops/2)+artifactBonus+(state.roster[state.activeIndex].tempered?4:0),enemyPower:power,spellUsed:false,round:1,enemyType:n.type};
+ battle={node:id,targetOwner:d.owner,enemyHero:!!opts.enemyHero,enemyKingdom:opts.kingdom,enemyCommander:opts.commander,enemyRanks:commander?.ranks?.slice()||(!opts.enemyHero&&defendingKingdom?.ai?(n.type==='town'?(townData(n),d.reserve):d.reserve)?.slice():null),enemyDoctrine:rival?.doctrine||defendingKingdom?.doctrine,enemyName:opts.enemyHero?(rival?rival.name+' · '+(opts.commander==='deputy'?'Разведчик':'Военачальник'):'Вражеский герой'):defendingKingdom?`Армия королевства «${defendingKingdom.name}»`:n.type==='camp'?'Стража Чёрного Знамени':`Стража: ${n.name}`,enemyMax:power*14,enemyHp:power*14,playerMax:100+state.troops*2,playerHp:state.playerHp,playerPower:h.power+Math.floor(state.troops/2)+artifactBonus+(state.roster[state.activeIndex].tempered?4:0),enemyPower:power,spellUsed:false,round:1,enemyType:n.type};
  defending=false;
  $('battleTitle').textContent=`Сражение за ${n.name}`;$('battleIntro').textContent=`${h.name} ведёт отряд против ${battle.enemyName}. Победа позволит захватить объект.`;
  $('playerBattleName').textContent=h.name;$('enemyBattleName').textContent=battle.enemyName;

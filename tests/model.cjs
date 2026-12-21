@@ -216,3 +216,50 @@ gesture('pointerdown',4,100,100,{});gesture('pointerup',4,100,100,{});
 assert.equal(suppressMapClick,false);assert.equal(mapPointers.size,0);
 console.log('PASS touch pinch, drag on object, pointer release and subsequent tap');
 `,ctx);
+vm.runInContext(`
+const simulationResults=[];
+for(const scenario of ['forest','frost','islands','marsh','depths']){
+ $('scenarioChoice').value=scenario;newGame();
+ const ais=state.kingdoms.filter(q=>q.ai),starts=ais.map(enemyCell);
+ assert.ok(ais.every(q=>q.scouted.some(Boolean)&&q.scouted.some(v=>!v)));
+ assert.equal(new Set(ais.slice(0,4).map(q=>q.doctrine)).size,Math.min(4,ais.length));
+ // Simulate 28 days without artificial funds; player is stationary and safe
+ // in a well-defended capital, so strategic behavior can be observed.
+ const capital=getNode(state.playerCapitalId);state.nodes[capital.id].garrison=1000;
+ for(let day=1;day<=28;day++){
+  state.day=day;if(day>1)weeklyMuster();
+  for(const q of ais.filter(x=>x.alive)){
+   kingdomIncome(q);runCampaignAI(q);
+   assert.ok(q.gold>=0&&q.wood>=0&&q.crystal>=0);
+   for(const h of aiCommanders(q)){
+    assert.equal(h.army,h.ranks.length);assert.ok(traversable(enemyCell(h)));assert.ok(q.scouted[h.cell]);
+   }
+  }
+ }
+ const claims=NODES.filter(n=>state.nodes[n.id].owner&&ais.some(q=>q.id===state.nodes[n.id].owner)&&!ais.some(q=>q.capitalId===n.id)).length;
+ const explored=ais.reduce((s,q)=>s+q.scouted.filter(Boolean).length,0);
+ assert.ok(ais.some((q,i)=>q.cell!==starts[i])||claims>0,scenario+' AI mobile');
+ assert.ok(claims>0,scenario+' AI territory');
+ simulationResults.push({scenario,claims,explored,deputies:ais.filter(q=>q.deputy).length,armies:ais.map(q=>aiTotal(q)),styles:ais.map(q=>q.doctrine)});
+}
+console.log('PASS 28-day AI simulations',JSON.stringify(simulationResults));
+$('scenarioChoice').value='forest';newGame();
+const rivalAI=state.kingdoms.find(q=>q.ai);aiInit(rivalAI);
+const unknownNode=NODES.find(n=>!rivalAI.scouted[square(n)]&&n.type==='gold')||NODES.find(n=>!rivalAI.scouted[square(n)]);
+assert.ok(unknownNode);assert.equal(aiTargetScore(rivalAI,rivalAI,unknownNode,aiDoctrine(rivalAI),2),-Infinity);
+const knownMine=NODES.find(n=>n.type==='gold'&&state.nodes[n.id].owner!==rivalAI.id);rivalAI.scouted[square(knownMine)]=true;state.nodes[knownMine.id].guard=1000;
+assert.equal(aiTargetScore(rivalAI,rivalAI,knownMine,aiDoctrine(rivalAI),1),-Infinity);
+state.nodes[knownMine.id].guard=0;rivalAI.doctrine='merchant';
+const merchantScore=aiTargetScore(rivalAI,rivalAI,knownMine,aiDoctrine(rivalAI),1);rivalAI.doctrine='conqueror';
+assert.ok(merchantScore>aiTargetScore(rivalAI,rivalAI,knownMine,aiDoctrine(rivalAI),1));
+const homeAI=getNode(rivalAI.capitalId),cityAI=townData(homeAI);
+rivalAI.gold=2000;rivalAI.wood=30;rivalAI.crystal=30;rivalAI.doctrine='guardian';state.day=12;
+rivalAI.cell=square(homeAI);rivalAI.ranks=Array(20).fill(enlistCode(nation(homeAI),1));rivalAI.army=20;
+state.nodes[homeAI.id].garrison=20;townData(homeAI);aiRecruit(rivalAI,homeAI,aiDoctrine(rivalAI));
+assert.ok(rivalAI.deputy);assert.equal(rivalAI.deputy.army,4);
+const deputy=rivalAI.deputy;deputy.cell=here();deputy.ranks=[enlistCode(nation(homeAI),1),enlistCode(nation(homeAI),2),enlistCode(nation(homeAI),7),enlistCode(nation(homeAI),7)];deputy.army=4;
+assert.equal(encounterEnemy(),true);assert.equal(battle.enemyCommander,'deputy');assert.equal(battle.units.filter(u=>u.enemy).reduce((s,u)=>s+u.count,0),4);
+const mainArmy=rivalAI.army;finishBattle(true);assert.equal(rivalAI.army,mainArmy);assert.ok(rivalAI.deputy.army<4);assert.equal(rivalAI.deputy.cell,square(homeAI));
+saveGame();loadGame();const restored=kingdomById(rivalAI.id);assert.equal(restored.doctrine,'guardian');assert.ok(restored.deputy);assert.equal(restored.scouted.length,mapTerrain.length);
+console.log('PASS fog, risk, distinct strategy scores, deputy recruitment, faction battle, commander defeat, persistence');
+`,ctx);

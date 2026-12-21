@@ -47,11 +47,11 @@ function tax(c){return [0,50,100,200][c.level.hall]}
 function growth(c,id){if(!dwellings.includes(id))return c.level[id]?({market:5,wall:4,guild:3,forge:2}[id]||0):0;return c.level[id]?PEOPLES[c.race].growth[dwellings.indexOf(id)]+(id==='barracks'&&c.level.barracks===2?4:0):0}
 function weeklyMuster(){
  if((state.day-1)%7)return;
- for(const n of NODES.filter(n=>n.type==='town'&&isPlayerOwner(state.nodes[n.id].owner))){
+ for(const n of NODES.filter(n=>n.type==='town'&&state.nodes[n.id].owner)){
   const c=townData(n);
   for(const id of [...dwellings,'market','wall','guild','forge'])c.stock[id]+=growth(c,id);
   if(c.level.wall)state.nodes[n.id].garrison+=2;
-  log(n.name+' · Неделя '+Math.ceil(state.day/7)+'. Пришли новые бойцы.');
+  if(isPlayerOwner(state.nodes[n.id].owner))log(n.name+' · Неделя '+Math.ceil(state.day/7)+'. Пришли новые бойцы.');
  }
 }
 function openCity(id){

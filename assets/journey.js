@@ -179,7 +179,7 @@ async function travel(){
    $('mapStatus').textContent='Движение · '+state.moves+' / '+daily(state.hero);
    $('actionText').textContent=getNode(state.playerPos).name+' · осталось '+state.moves+' очк.';
    drawRoutes();
-   if(state.kingdoms.some(k=>k.ai&&k.alive&&enemyCell(k)===step.i)){last=step;n=landmark(step.i);break}
+   if(aiCommanderAt(step.i)){last=step;n=landmark(step.i);break}
   }
   if(last.i===goal)delete r.goal;
   actionNode=n?.id||null;

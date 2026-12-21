@@ -113,11 +113,14 @@ function renderKingdomPanel(){
   card.style.setProperty('--kingdom-color',kingdomFlagSpec(k).accent);
   const title=document.createElement('h3');title.textContent=k.name;title.prepend(makeKingdomFlag(k));
   const meta=document.createElement('div');meta.className='kingdom-meta';
-  meta.textContent=`${capital?.name||'Столица утрачена'} · ${PEOPLES[nation(capital)].name} · ${k.ai?'ИИ':k.id===state.playerKingdomId?'Твоя фракция':'Другой игрок'}${k.alive?'':' · пало'}`;
+  meta.textContent=`${capital?.name||'Столица утрачена'} · ${PEOPLES[nation(capital)].name} · ${k.ai?aiDoctrine(k).name:k.id===state.playerKingdomId?'Твоя фракция':'Другой игрок'}${k.alive?'':' · пало'}`;
   const stats=document.createElement('div');stats.className='kingdom-stats';
   stats.innerHTML=`<span>🪙 ${k.gold}</span><span>🪵 ${k.wood}</span><span>💎 ${k.crystal}</span>`;
-  const army=document.createElement('div');army.className='kingdom-army';army.textContent=`⚔️ Армия: ${k.army} бойцов`;
-  card.append(title,meta,stats,army);panel.append(card);
+  const army=document.createElement('div');army.className='kingdom-army';army.textContent=`⚔️ Армия: ${k.ai?aiTotal(k):k.army} бойцов`;
+  card.append(title,meta,stats,army);
+  if(k.ai&&k.alive){const intel=document.createElement('div');intel.className='kingdom-doctrine';intel.textContent=aiDoctrine(k).desc;card.append(intel);
+   const report=document.createElement('small');report.className='kingdom-report';report.textContent='Героев: '+aiCommanders(k).length+' · '+(k.mission||'Подготовка')+' · Ур. '+(k.level||1);card.append(report)}
+  panel.append(card);
  });
 }
 function newGame(options={}){

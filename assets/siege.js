@@ -1,7 +1,7 @@
 function initSiege(){
  const n=getNode(battle.node);
  battle.siege=n.type==='town'&&!battle.enemyHero&&townData(n).level.wall?{walls:[6,15,24,33,42],tower:2,last:0,shot:0}:null;
- if(battle.siege){const foes=battle.units.filter(u=>u.enemy);foes.forEach((u,i)=>u.at=[25,17][i])}
+ if(battle.siege){const foes=battle.units.filter(u=>u.enemy);foes.forEach((u,i)=>u.at=[25,17,35,7][i])}
 }
 function wallAt(i){return battle.siege?.walls.includes(i)}
 function fireCatapult(){

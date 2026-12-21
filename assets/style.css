@@ -899,3 +899,5 @@ body:has(#cityModal.open){overflow:hidden}
  #mobileDock #armyOpen{grid-column:auto;order:0}
  #mobileDock #mobileTasks{grid-column:auto;order:0}
 }
+.kingdom-doctrine{font:12px/1.35 system-ui;color:#d9c9a7;border-top:1px solid #8e77553d;padding-top:6px;margin-top:6px}
+.kingdom-report{display:block;color:#a6c4ac;font:11px/1.35 system-ui;margin-top:4px}

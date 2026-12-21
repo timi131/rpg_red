@@ -31,6 +31,11 @@ function beginSkirmish(){
  const deployed=squads.reduce((sum,g)=>sum+g.size,0);
  const target=getNode(battle.node),town=target.type==='town'&&!battle.enemyHero;
  const defenders=town?nation(target)*3:null;
+ const enemyGroups=[];
+ if(Array.isArray(battle.enemyRanks)&&battle.enemyRanks.length){
+  const counts=new Map();for(const code of battle.enemyRanks)counts.set(code,(counts.get(code)||0)+1);
+  enemyGroups.push(...[...counts].sort((a,b)=>b[1]-a[1]||a[0]-b[0]).slice(0,4));
+ }
  const foeCount=Math.floor(battle.enemyPower/3);
  const starts=[19,27,1,36,10,28,18,0,9,37,2,11,20,29,38,3,12,21];
  const back=foeCount?Math.floor(battle.enemyHp*.32):0;
@@ -42,14 +47,21 @@ function beginSkirmish(){
  squads.forEach(({name,size,code},i)=>{
   const hp=battle.playerHp*size/deployed;
   deploy(i===0?h.name+' · '+name:name,code,false,starts[i],hp,size,i===0);
-  if(i===0){
+  if(i===0&&!enemyGroups.length){
    if(town)deploy(PEOPLES[nation(target)].names[0],defenders,true,25,battle.enemyHp-back,battle.enemyPower-foeCount);
    else unit('Чёрная стража','raider',true,25,battle.enemyHp-back,battle.enemyPower-foeCount);
   }
  });
- if(foeCount){
+ if(foeCount&&!enemyGroups.length){
   if(town)deploy(PEOPLES[nation(target)].names[1],defenders+1,true,17,back,foeCount);
   else unit('Охотники','hunter',true,17,back,foeCount,true);
+ }
+ if(enemyGroups.length){
+  const total=enemyGroups.reduce((s,[,n])=>s+n,0),positions=[25,17,35,7];
+  enemyGroups.forEach(([code,count],i)=>deploy(species(code).name,code,true,positions[i],battle.enemyHp*count/total,count));
+  // Interleave enemy and friendly stacks rather than taking every friendly turn first.
+  const a=units.filter(u=>!u.enemy),b=units.filter(u=>u.enemy);units.length=0;
+  for(let i=0;i<Math.max(a.length,b.length);i++){if(a[i])units.push(a[i]);if(b[i])units.push(b[i])}
  }
  Object.assign(battle,{units,turn:0,busy:false});initSiege();
  $('battleTitle').textContent='Битва · '+getNode(battle.node).name;
@@ -115,6 +127,7 @@ async function strike(u,v,spell){
  }
  const h=heroById(state.hero);
  let amount=spell?h.spellDamage+modifiers(state.roster[state.activeIndex]).magic+(state.roster[state.activeIndex].runes?10:0)+(h.id==='shoroh'?4:0):(u.enemy?battle.enemyPower*1.9:battle.playerPower*1.45)*(u.ranged?.75:1)*(.7+.3*countOf(u)/u.count);
+ if(!spell&&u.enemy&&battle.enemyRanks?.length)amount*=Math.min(1,.5+u.count/battle.enemyRanks.length);
  if(!spell)amount*=(u.power||1)*(1-(v.armor||0)/100);
  if(u.enemy)amount*=1-modifiers(state.roster[state.activeIndex]).ward/100;
  if(!spell){
@@ -172,10 +185,22 @@ async function orderHex(i,command=''){
   battle.busy=true;
   await delayFight(520);
   battle.busy=false;
-  const next=targetsFor(actor())[0];if(next)await orderHex(next.v.at);else await orderHex(actor().at,'guard');
+  const next=aiTacticalTarget(actor());if(next)await orderHex(next.v.at);else await orderHex(actor().at,'guard');
  }
 }
 function playerAttack(){if(battle&&!actor().enemy){const t=targetsFor(actor())[0];if(t)orderHex(t.v.at);else defend()}}
 function castSpell(){if(battle&&!actor().enemy)orderHex((targetsFor(actor())[0]?.v||living().find(u=>u.enemy)).at,'spell')}
 function defend(){if(battle&&!actor().enemy)orderHex(actor().at,'guard')}
 
+
+// Tactical priorities: finish weakened stacks, protect distance and focus ranged
+// threats. Easy opponents keep the original nearest-target behaviour.
+function aiTacticalTarget(u){
+ const list=targetsFor(u);if(campaignDifficulty()<1||!battle.enemyDoctrine)return list[0];
+ const weight=battle.enemyDoctrine==='mage'?9:battle.enemyDoctrine==='conqueror'?6:4;
+ function score(t){
+  const v=t.v,dist=t.path.length||10;
+  return (v.ranged?weight:0)+(1-v.hp/v.max)*8+(v.hp<=battle.enemyPower*1.5?6:0)+(v.guard?-5:0)-(u.ranged?0:dist*3)+(dist<=4?5:0);
+ }
+ return list.sort((a,b)=>score(b)-score(a))[0];
+}
