@@ -8,15 +8,20 @@ function mainMenu(){
  let saved=false;try{saved=!!localStorage.getItem('georgrand10')}catch(e){}
  $('resume').disabled=!saved;$('saveAvailability').textContent=saved?'Есть сохранённая партия.':'Сохранений пока нет.';
 }
-function openSetup(mode){
- setupMode=mode;setupStage=0;previewPeople();renderHeroCards();
- document.body.classList.add('gg-menu','gg-setup');$('setupError').hidden=true;
- $('startMenu').hidden=true;$('startSetup').hidden=false;
+function setupDefaults(mode){
+ setupMode=mode;setupStage=0;
  $('scenarioChoice').disabled=mode==='tutorial'||mode==='story';
  $('difficulty').disabled=mode==='tutorial';
  $('scenarioChoice').value=mode==='editor'?'auto':'forest';
  $('difficulty').value=mode==='tutorial'?'0.75':'1';
- showSetupStage();
+}
+function showSetupPanel(){
+ document.body.classList.add('gg-menu','gg-setup');$('setupError').hidden=true;$('setupRetry').hidden=true;
+ $('startMenu').hidden=true;$('startSetup').hidden=false;
+}
+function openSetup(mode){
+ setupDefaults(mode);showSetupPanel();showSetupStage();
+ try{previewPeople();renderHeroCards()}catch(e){console.warn('Georgrand: optional setup art',e)}
 }
 function showSetupStage(){
  $('setupModeTitle').textContent=setupNames[setupMode];
@@ -26,8 +31,10 @@ function showSetupStage(){
  $('setupDifficulty').hidden=setupStage!==2;$('setupNext').hidden=setupStage===2;$('startGame').hidden=setupStage!==2;
  $('setupNext').textContent=setupStage===0?'Выбрать героя →':'Выбрать карту →';
  $('startGame').textContent=setupMode==='story'?'Начать кампанию':setupMode==='tutorial'?'Начать обучение':setupMode==='editor'?'Открыть редактор':setupMode==='online'?'Создать комнату':'Начать поход';
- if(setupStage===2){renderScenarioPreview();storyOverview();}
- window.scrollTo?.(0,0);
+ if(setupStage===2){
+  try{renderScenarioPreview();storyOverview()}catch(e){console.warn('Georgrand: optional map preview',e);$('scenarioPreviewTitle').textContent='Карта готова к запуску';}
+ }
+ try{window.scrollTo(0,0)}catch(e){}
 }
 function renderScenarioPreview(){
  previewScenario();
@@ -66,24 +73,28 @@ $('modeStory').onclick=()=>openSetup('story');$('modeTutorial').onclick=()=>open
 $('modeHotseat').onclick=()=>openSetup('hotseat');$('modeOnline').onclick=()=>openSetup('online');$('modeEditor').onclick=()=>openSetup('editor');
 $('setupNext').onclick=()=>{setupStage=Math.min(2,setupStage+1);showSetupStage()};
 $('setupBack').onclick=()=>{if(setupStage===0)mainMenu();else{setupStage--;showSetupStage()}};
-$('scenarioChoice').onchange=renderScenarioPreview;
+$('scenarioChoice').onchange=()=>{try{renderScenarioPreview()}catch(e){console.warn('Georgrand: optional map preview',e)}};
 let launchPending=false;
-function launchMode(){
+function launchMode(quick=false){
  if(launchPending)return;
- launchPending=true;$('setupError').hidden=true;$('launchOverlay').hidden=false;
- requestAnimationFrame(()=>requestAnimationFrame(()=>{
-  try{startSelectedMode();}
-  catch(e){
-   console.error('Georgrand launch failed',e);
-   // Restore the setup panel, without touching saved games.
-   $('heroSelect').classList.add('active');$('gameScreen').classList.remove('active');$('resources').hidden=true;$('gameTools').hidden=true;
-   document.body.classList.add('gg-menu','gg-setup');
-   $('setupError').textContent='Не удалось открыть карту. Попробуй начать ещё раз или выбери другую карту.';$('setupError').hidden=false;
-  }finally{launchPending=false;$('launchOverlay').hidden=true;}
- }));
+ launchPending=true;
+ const previousState=state;
+ $('setupError').hidden=true;$('launchOverlay').hidden=false;
+ try{
+  // Do not wait for animation frames or previews; WebKit may throttle them.
+  if(quick===true){setupDefaults('tutorial');setupStage=2;}
+  startSelectedMode();
+ }catch(e){
+  console.error('Georgrand launch failed',e);
+  state=previousState;plan=null;
+  $('heroSelect').classList.add('active');$('gameScreen').classList.remove('active');$('resources').hidden=true;$('gameTools').hidden=true;
+  showSetupPanel();setupStage=2;showSetupStage();
+  $('setupError').textContent='Не удалось открыть карту (4.4.2): '+String(e&&e.message||e).slice(0,180)+'.';
+  $('setupError').hidden=false;$('setupRetry').hidden=false;
+ }finally{launchPending=false;$('launchOverlay').hidden=true;}
 }
-$('startGame').onclick=launchMode;
-$('quickStart').onclick=()=>{openSetup('tutorial');setupStage=2;showSetupStage();launchMode();};
+$('startGame').onclick=()=>launchMode();
+$('quickStart').onclick=()=>launchMode(true);
 $('returnMenu').onclick=()=>{
  if(online||battle||marching)return showToast('Сначала заверши текущее действие.');
  if(!confirm(storyActive()?'Сохранить кампанию и вернуться в главное меню?':'Вернуться в главное меню? Несохранённые изменения будут потеряны.'))return;

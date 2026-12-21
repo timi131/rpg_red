@@ -2,7 +2,13 @@
 (function(){
  var root=document.documentElement;
  var win=window;
- var ready=false,failed=false;
+ var ready=false,failure='';
+ var search=win.location.search||'';
+ var forcedLite=/(?:[?&])lite=1(?:&|$)/.test(search);
+ var forcedFull=/(?:[?&])graphics=full(?:&|$)/.test(search);
+ win.georgrandLite=forcedLite||(!forcedFull&&!!win.matchMedia&&win.matchMedia('(max-width: 760px), (max-width: 1000px) and (pointer: coarse)').matches);
+ root.classList.toggle('gg-lite',win.georgrandLite);
+ if(!('globalThis' in win))win.globalThis=win;
  function message(text,retry){
   var box=document.getElementById('startupStatus');
   if(!box)return;
@@ -10,17 +16,25 @@
   document.getElementById('startupMessage').textContent=text;
   document.getElementById('startupRetry').hidden=!retry;
  }
- win.georgrandBootError=function(){
-  if(ready||failed)return;failed=true;root.classList.add('gg-boot-failed');
-  message('Не удалось запустить игру. Попробуй обновить страницу. Сохранения не удаляются.',true);
+ function detail(error){
+  return String(error&&(error.message||error)||'').slice(0,180);
+ }
+ win.georgrandBootError=function(error){
+  if(ready)return;
+  failure=failure||detail(error)||'Модуль игры не загрузился';
+  root.classList.add('gg-boot-failed');
+  message('Не удалось загрузить игру (4.4.2): '+failure+'. Сохранения не удаляются.',true);
  };
  win.georgrandReady=function(){
   ready=true;root.classList.add('gg-ready');root.classList.remove('gg-boot-failed');
   var box=document.getElementById('startupStatus');if(box)box.hidden=true;
+  var switcher=document.getElementById('graphicsMode');if(switcher){switcher.href=win.georgrandLite?'play-4.4.2.html?graphics=full':'play-4.4.2.html?lite=1';switcher.textContent=win.georgrandLite?'Полная графика':'Облегчённый режим';}
   Array.prototype.forEach.call(document.querySelectorAll('[data-boot]'),function(b){b.disabled=false;});
  };
- win.addEventListener('error',function(event){if(!ready&&event.target===win)win.georgrandBootError();});
- win.addEventListener('DOMContentLoaded',function(){if(!ready)win.georgrandBootError();});
+ win.addEventListener('error',function(event){if(!ready&&event.target===win)win.georgrandBootError(event.error||event.message);});
+ win.addEventListener('unhandledrejection',function(event){if(!ready)win.georgrandBootError(event.reason);});
+ win.addEventListener('DOMContentLoaded',function(){if(!ready)win.georgrandBootError(failure);});
+ win.setTimeout(function(){if(!ready)win.georgrandBootError(failure);},8000);
  // iOS versions before 15.4/15.5 do not have these methods.
  if(!Array.prototype.at)Object.defineProperty(Array.prototype,'at',{value:function(i){i=Math.trunc(i)||0;if(i<0)i+=this.length;return this[i];},configurable:true,writable:true});
  if(!Object.hasOwn)Object.hasOwn=function(o,k){return Object.prototype.hasOwnProperty.call(o,k);};

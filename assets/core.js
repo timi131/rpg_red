@@ -54,7 +54,7 @@ function renderHeroCards(){
  }
  HEROES.forEach(h=>{
   const b=document.createElement('button');b.type='button';b.className='hero-card';
-  b.innerHTML='<span class="hero-visual">'+figure(h.id)+'<img alt="" src="'+heroPortrait(h.id)+'" class="hero-portrait-image"></span><span class="hero-card-copy"><b>'+h.name+'</b><small>'+h.role+' · '+['Люди','Ноктари','Эльфы','Гномы','Игнары','Мариды'][nativeHeroRace(h)]+'</small></span>';
+  b.innerHTML='<span class="hero-visual">'+figure(h.id)+'<img alt="" loading="lazy" decoding="async" src="'+heroPortrait(h.id)+'" class="hero-portrait-image"></span><span class="hero-card-copy"><b>'+h.name+'</b><small>'+h.role+' · '+['Люди','Ноктари','Эльфы','Гномы','Игнары','Мариды'][nativeHeroRace(h)]+'</small></span>';
   b.title=['Люди','Ноктари','Эльфы','Гномы','Игнары','Мариды'][nativeHeroRace(h)]+' · '+h.skill;
   b.onclick=()=>{selectedHero=h;refresh()};
   buttons.push([b,h]);container.append(b);
@@ -144,7 +144,7 @@ function newGame(options={}){
  setupKingdoms();state.difficulty=Number($('difficulty').value)||1;startJourney(true);if(options.tutorial)initTutorial();if(options.story)storyInit(options.story);
  document.body.classList.remove('gg-menu','gg-setup');$('heroSelect').classList.remove('active');$('gameScreen').classList.add('active');$('resources').hidden=false;$('gameTools').hidden=false;
  $('log').innerHTML='';log(`${heroById(state.hero).name} начинает путь через ${currentMapName}.`);
- render();setMapDimensions(GRID_COLS,GRID_ROWS);requestAnimationFrame(centerHero);
+ render();setMapDimensions(GRID_COLS,GRID_ROWS);centerHero();
 }
 function getNode(id){return NODES.find(n=>n.id===id)||fieldNode(id)}
 let editorMode=false,editorPanMode=false,selectedEditorNode=null,connectMode=false,pendingLinkNode=null;
@@ -1055,8 +1055,12 @@ renderHeroCards();
 // assets/atlas.js
 // Local map artwork. Seeded details stay fixed between turns.
 function paintAtlas(){
- try{return paintMapAtlas()!==false}
- catch(e){$('atlas').dataset.key='';console.warn('Georgrand: simplified terrain',e);return false}
+ try{
+  if(window.georgrandLite||typeof Path2D==='undefined')return paintLiteAtlas();
+  if(paintMapAtlas()!==false)return true;
+ }catch(e){console.warn('Georgrand: simplified terrain',e)}
+ try{return paintLiteAtlas()}
+ catch(e){$('atlas').dataset.key='';console.warn('Georgrand: terrain fallback',e);return false}
 }
 function layoutAtlas(){
  const box=$('mapCanvas');
@@ -1293,11 +1297,15 @@ function tapMap(e){
 }
 function drawRoutes(){
  const canvas=$('fog');
- const scale=Math.max(1,Math.ceil(Math.max(WORLD_W,WORLD_H)/2400)),w=Math.ceil(WORLD_W/scale),h=Math.ceil(WORLD_H/scale);
+ const scale=Math.max(1,Math.ceil(Math.max(WORLD_W,WORLD_H)/(window.georgrandLite?1100:2400))),w=Math.ceil(WORLD_W/scale),h=Math.ceil(WORLD_H/scale);
  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;canvas.style.width=WORLD_W+'px';canvas.style.height=WORLD_H+'px'}
  const ctx=canvas.getContext('2d');if(!ctx){$('mapWorld').classList.add('simple-terrain');return}
  ctx.setTransform(1/scale,0,0,1/scale,0,0);ctx.clearRect(0,0,WORLD_W,WORLD_H);
  if(editorMode)return;
+ if(window.georgrandLite||typeof Path2D==='undefined'){
+  ctx.fillStyle='#172522';
+  for(let i=0;i<mapTerrain.length;i++)if(!state.explored[i])ctx.fillRect(col(i)*100,row(i)*100,101,101);
+ }else{
  const hidden=new Path2D();
  for(let i=0;i<mapTerrain.length;i++)if(!state.explored[i])hidden.rect(col(i)*100,row(i)*100,100,100);
  ctx.save();ctx.shadowColor='#172623de';ctx.shadowBlur=15/scale;ctx.fillStyle='#172522';ctx.fill(hidden);ctx.restore();
@@ -1309,6 +1317,7 @@ function drawRoutes(){
   ctx.fillStyle=g;ctx.fillRect(rx-280,ry-280,560,560);
  }
  ctx.restore();
+ }
  if(plan)for(const {i,total} of plan.steps){
   const x=col(i)*100+50,y=row(i)*100+50;
   ctx.strokeStyle='#302b20';ctx.lineWidth=3;
@@ -1921,7 +1930,7 @@ if(typeof document!=='undefined'&&typeof Image!=='undefined'){
 }
 const pendingCreaturePacks=new Set();
 function requestCreaturePack(name){
- if(pendingCreaturePacks.has(name)||!document.head?.appendChild)return;
+ if(window.georgrandLite||pendingCreaturePacks.has(name)||!document.head?.appendChild)return;
  pendingCreaturePacks.add(name);
  const script=document.createElement('script');script.async=true;script.src='assets/illustrations-'+name+'.js?v=3.5';
  document.head.appendChild(script);
@@ -1934,7 +1943,7 @@ function creature(code){
  const fallback=basicFigure(s.race*3+([1,3,6].includes(s.tier)?0:s.ranged?1:2)).replace('class="person"','class="unit-fallback" width="100" height="100"');
  // Single, self-contained sprite eliminates a separate image request and SVG viewport clipping.
  // If an illustration script was unavailable, use the public atlas and the same vector fallback.
- const art=embedded?'<image href="'+embedded+'" x="0" y="0" width="100" height="100" class="unit-art" preserveAspectRatio="xMidYMid meet"/>':
+ const art=window.georgrandLite?'':embedded?'<image href="'+embedded+'" x="0" y="0" width="100" height="100" class="unit-art" preserveAspectRatio="xMidYMid meet"/>':
   '<svg x="0" y="0" width="100" height="100" viewBox="'+(col*256)+' '+(row*256)+' 256 256" overflow="hidden"><image href="assets/units-'+name+'.webp?v=3.5" width="1024" height="512" class="unit-art"/></svg>';
  return '<svg class="'+cls+'" viewBox="0 0 100 100" aria-hidden="true" focusable="false">'+
  '<ellipse class="unit-shadow" cx="50" cy="93" rx="33" ry="5.3" fill="#081914" opacity=".55"/>'+
@@ -2120,7 +2129,7 @@ function renderRaceCards(){
  PEOPLES.forEach((p,i)=>{
   const b=document.createElement('button');b.className='race-card';b.type='button';
   b.style.setProperty('--race-accent',p.color);
-  b.innerHTML='<span class="race-visual"><span class="race-symbol">♜</span><img alt="" class="hero-portrait-image" src="'+heroPortrait(raceArt[i])+'"></span><span class="race-copy"><b>'+p.name+'</b><small>'+KINGDOM_TEMPLATES[i].capital+'</small></span>';
+  b.innerHTML='<span class="race-visual"><span class="race-symbol">♜</span><img alt="" loading="lazy" decoding="async" class="hero-portrait-image" src="'+heroPortrait(raceArt[i])+'"></span><span class="race-copy"><b>'+p.name+'</b><small>'+KINGDOM_TEMPLATES[i].capital+'</small></span>';
   b.onclick=()=>choosePeople(i);
   raceButtons.push(b);box.append(b);
  });
@@ -3001,12 +3010,16 @@ function refreshMapArt(){
  if(!state||artRefreshQueued)return;
  artRefreshQueued=true;requestAnimationFrame(()=>{artRefreshQueued=false;if(!state)return;$('atlas').dataset.key='';const ok=paintAtlas();$('mapWorld').classList.toggle('simple-terrain',!ok);});
 }
-if(typeof Image!=='undefined'){
+let mapArtStarted=false;
+function loadMapArt(){
+ if(mapArtStarted||window.georgrandLite||typeof Image==='undefined')return;
+ mapArtStarted=true;
  for(const [name,path] of [['legacy','assets/map-world.webp?v=3.5'],['materials','assets/terrain-materials.webp?v=3.7'],['ground','assets/terrain-wilderness.webp?v=3.7'],['story','assets/terrain-campaign.webp?v=4.1'],['relief','assets/terrain-relief.webp?v=4.3.1']]){
   const art=new Image();art.onload=refreshMapArt;art.src=path;
   if(name==='legacy')landscapeAtlas=art;else if(name==='materials')materialAtlas=art;else if(name==='ground')groundAtlas=art;else if(name==='story')storyLandscapeAtlas=art;else reliefAtlas=art;
  }
 }
+// Load optional texture atlases only once a game has actually started.
 const atlasReady=art=>!!art?.complete&&art.naturalWidth>0;
 function mapRand(i,j){const n=Math.sin((i+1)*127.1+(j+1)*311.7)*43758.5453;return n-Math.floor(n)}
 // Shared jagged edges, independent of the material on either side. Logical cell positions do not move.
@@ -3048,7 +3061,7 @@ function renderMapObject(n,icon){
  const art=n.type==='town'?siteArt(n.type).replaceAll('#256681',PEOPLES[nation(n)].roof):siteArt(n.type);
  if(art)fallback.innerHTML=art;else fallback.textContent=n.icon||'✦';
  icon.append(fallback);
- if(spec){
+ if(spec&&!window.georgrandLite){
   const sprite=document.createElement('span');sprite.className='map-art-sprite';
   const img=document.createElement('img');img.className='start-illustration map-art-sheet';img.alt='';
   img.style.setProperty('--map-sx',-(spec.slot%3)*100+'%');img.style.setProperty('--map-sy',-Math.floor(spec.slot/3)*100+'%');
@@ -3066,7 +3079,30 @@ const mapThemes={
  ridge:{palette:{plain:'#879154',forest:'#435938',mountain:'#837b6b',water:'#365f70',swamp:'#526147',road:'#bd9d71',snow:'#d3e2e0',cave:'#515467'},grade:'#273b2910',water:'#b9d1cc',trees:[0,1,2]}
 };
 function mapVisualTheme(){return currentStoryMap()||mapThemes[worldSettings.scenario]||mapThemes.ridge}
+function paintLiteAtlas(){
+ const canvas=$('atlas'),key='lite/'+WORLD_W+'/'+WORLD_H+'/'+currentMapName+'/'+mapTerrain.join(',');
+ if(canvas.dataset.key===key)return true;
+ const scale=Math.max(1,Math.ceil(Math.max(WORLD_W,WORLD_H)/1100));
+ canvas.width=Math.ceil(WORLD_W/scale);canvas.height=Math.ceil(WORLD_H/scale);
+ canvas.style.width=WORLD_W+'px';canvas.style.height=WORLD_H+'px';
+ const ctx=canvas.getContext('2d');if(!ctx){canvas.dataset.key='';return false}
+ ctx.setTransform(1/scale,0,0,1/scale,0,0);
+ const palette=currentStoryMap()?.palette||mapVisualTheme().palette||mapColors;
+ for(let i=0;i<mapTerrain.length;i++){
+  const t=mapTerrain[i],x=col(i)*100,y=row(i)*100;
+  ctx.fillStyle=palette[t]||palette.plain||mapColors.plain;ctx.fillRect(x,y,101,101);
+  if(t==='forest'||t==='mountain'){
+   ctx.fillStyle=t==='forest'?'#172f2550':'#302e3550';
+   for(let j=0;j<3;j++){
+    const dx=12+mapRand(i,j)*70,dy=12+mapRand(i,j+4)*65;
+    ctx.beginPath();ctx.moveTo(x+dx,y+dy-14);ctx.lineTo(x+dx-11,y+dy+12);ctx.lineTo(x+dx+11,y+dy+12);ctx.closePath();ctx.fill();
+   }
+  }else if(t==='water'){ctx.fillStyle='#d3e8ea22';ctx.fillRect(x+15,y+27,45,3);ctx.fillRect(x+45,y+67,38,3)}
+ }
+ canvas.dataset.key=key;return true;
+}
 function paintMapAtlas(){
+ loadMapArt();
  const storyTheme=currentStoryMap(),theme=mapVisualTheme(),canvas=$('atlas'),ready=atlasReady(landscapeAtlas),materials=atlasReady(materialAtlas),wilderness=atlasReady(groundAtlas),storyArt=atlasReady(storyLandscapeAtlas),relief=atlasReady(reliefAtlas);
  const key=[WORLD_W,WORLD_H,mapTerrain.join(','),currentMapName,storyTheme?.name,worldSettings.scenario,ready,materials,wilderness,storyArt,relief].join('/');
  if(canvas.dataset.key===key)return;canvas.dataset.key=key;
@@ -3268,6 +3304,7 @@ function riderSprite(container,slot,direction='se',fallbackId='raider'){
  wrap.style.setProperty('--rider-tilt',spec.tilt+'deg');
  img.style.setProperty('--rider-x',-(spec.slot%3)*100+'%');
  img.style.setProperty('--rider-y',-Math.floor(spec.slot/3)*100+'%');
+ if(window.georgrandLite){img.classList.remove('loaded');return}
  if(img.getAttribute?.('src')!==spec.url){img.classList.remove('loaded');img.src=spec.url;}
  if(img.complete&&img.naturalWidth)img.classList.add('loaded');
 }
@@ -3282,7 +3319,7 @@ function guardSprite(node,n,d){
  const count=document.createElement('span');count.className='neutral-count';count.textContent=d.guard;
  marker.append(army,count);node.append(marker);
 }
-if(typeof Image!=='undefined')for(const pose of ['east','south','north']){const image=new Image();image.src=riderPath(pose);}
+if(!window.georgrandLite&&typeof Image!=='undefined')for(const pose of ['east','south','north']){const image=new Image();image.src=riderPath(pose);}
 
 // assets/heraldry.js
 // One heraldic identity per people. Ownership is independent of town architecture.
@@ -3619,15 +3656,20 @@ function mainMenu(){
  let saved=false;try{saved=!!localStorage.getItem('georgrand10')}catch(e){}
  $('resume').disabled=!saved;$('saveAvailability').textContent=saved?'Есть сохранённая партия.':'Сохранений пока нет.';
 }
-function openSetup(mode){
- setupMode=mode;setupStage=0;previewPeople();renderHeroCards();
- document.body.classList.add('gg-menu','gg-setup');$('setupError').hidden=true;
- $('startMenu').hidden=true;$('startSetup').hidden=false;
+function setupDefaults(mode){
+ setupMode=mode;setupStage=0;
  $('scenarioChoice').disabled=mode==='tutorial'||mode==='story';
  $('difficulty').disabled=mode==='tutorial';
  $('scenarioChoice').value=mode==='editor'?'auto':'forest';
  $('difficulty').value=mode==='tutorial'?'0.75':'1';
- showSetupStage();
+}
+function showSetupPanel(){
+ document.body.classList.add('gg-menu','gg-setup');$('setupError').hidden=true;$('setupRetry').hidden=true;
+ $('startMenu').hidden=true;$('startSetup').hidden=false;
+}
+function openSetup(mode){
+ setupDefaults(mode);showSetupPanel();showSetupStage();
+ try{previewPeople();renderHeroCards()}catch(e){console.warn('Georgrand: optional setup art',e)}
 }
 function showSetupStage(){
  $('setupModeTitle').textContent=setupNames[setupMode];
@@ -3637,8 +3679,10 @@ function showSetupStage(){
  $('setupDifficulty').hidden=setupStage!==2;$('setupNext').hidden=setupStage===2;$('startGame').hidden=setupStage!==2;
  $('setupNext').textContent=setupStage===0?'Выбрать героя →':'Выбрать карту →';
  $('startGame').textContent=setupMode==='story'?'Начать кампанию':setupMode==='tutorial'?'Начать обучение':setupMode==='editor'?'Открыть редактор':setupMode==='online'?'Создать комнату':'Начать поход';
- if(setupStage===2){renderScenarioPreview();storyOverview();}
- window.scrollTo?.(0,0);
+ if(setupStage===2){
+  try{renderScenarioPreview();storyOverview()}catch(e){console.warn('Georgrand: optional map preview',e);$('scenarioPreviewTitle').textContent='Карта готова к запуску';}
+ }
+ try{window.scrollTo(0,0)}catch(e){}
 }
 function renderScenarioPreview(){
  previewScenario();
@@ -3677,24 +3721,28 @@ $('modeStory').onclick=()=>openSetup('story');$('modeTutorial').onclick=()=>open
 $('modeHotseat').onclick=()=>openSetup('hotseat');$('modeOnline').onclick=()=>openSetup('online');$('modeEditor').onclick=()=>openSetup('editor');
 $('setupNext').onclick=()=>{setupStage=Math.min(2,setupStage+1);showSetupStage()};
 $('setupBack').onclick=()=>{if(setupStage===0)mainMenu();else{setupStage--;showSetupStage()}};
-$('scenarioChoice').onchange=renderScenarioPreview;
+$('scenarioChoice').onchange=()=>{try{renderScenarioPreview()}catch(e){console.warn('Georgrand: optional map preview',e)}};
 let launchPending=false;
-function launchMode(){
+function launchMode(quick=false){
  if(launchPending)return;
- launchPending=true;$('setupError').hidden=true;$('launchOverlay').hidden=false;
- requestAnimationFrame(()=>requestAnimationFrame(()=>{
-  try{startSelectedMode();}
-  catch(e){
-   console.error('Georgrand launch failed',e);
-   // Restore the setup panel, without touching saved games.
-   $('heroSelect').classList.add('active');$('gameScreen').classList.remove('active');$('resources').hidden=true;$('gameTools').hidden=true;
-   document.body.classList.add('gg-menu','gg-setup');
-   $('setupError').textContent='Не удалось открыть карту. Попробуй начать ещё раз или выбери другую карту.';$('setupError').hidden=false;
-  }finally{launchPending=false;$('launchOverlay').hidden=true;}
- }));
+ launchPending=true;
+ const previousState=state;
+ $('setupError').hidden=true;$('launchOverlay').hidden=false;
+ try{
+  // Do not wait for animation frames or previews; WebKit may throttle them.
+  if(quick===true){setupDefaults('tutorial');setupStage=2;}
+  startSelectedMode();
+ }catch(e){
+  console.error('Georgrand launch failed',e);
+  state=previousState;plan=null;
+  $('heroSelect').classList.add('active');$('gameScreen').classList.remove('active');$('resources').hidden=true;$('gameTools').hidden=true;
+  showSetupPanel();setupStage=2;showSetupStage();
+  $('setupError').textContent='Не удалось открыть карту (4.4.2): '+String(e&&e.message||e).slice(0,180)+'.';
+  $('setupError').hidden=false;$('setupRetry').hidden=false;
+ }finally{launchPending=false;$('launchOverlay').hidden=true;}
 }
-$('startGame').onclick=launchMode;
-$('quickStart').onclick=()=>{openSetup('tutorial');setupStage=2;showSetupStage();launchMode();};
+$('startGame').onclick=()=>launchMode();
+$('quickStart').onclick=()=>launchMode(true);
 $('returnMenu').onclick=()=>{
  if(online||battle||marching)return showToast('Сначала заверши текущее действие.');
  if(!confirm(storyActive()?'Сохранить кампанию и вернуться в главное меню?':'Вернуться в главное меню? Несохранённые изменения будут потеряны.'))return;

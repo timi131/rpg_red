@@ -9,12 +9,16 @@ function refreshMapArt(){
  if(!state||artRefreshQueued)return;
  artRefreshQueued=true;requestAnimationFrame(()=>{artRefreshQueued=false;if(!state)return;$('atlas').dataset.key='';const ok=paintAtlas();$('mapWorld').classList.toggle('simple-terrain',!ok);});
 }
-if(typeof Image!=='undefined'){
+let mapArtStarted=false;
+function loadMapArt(){
+ if(mapArtStarted||window.georgrandLite||typeof Image==='undefined')return;
+ mapArtStarted=true;
  for(const [name,path] of [['legacy','assets/map-world.webp?v=3.5'],['materials','assets/terrain-materials.webp?v=3.7'],['ground','assets/terrain-wilderness.webp?v=3.7'],['story','assets/terrain-campaign.webp?v=4.1'],['relief','assets/terrain-relief.webp?v=4.3.1']]){
   const art=new Image();art.onload=refreshMapArt;art.src=path;
   if(name==='legacy')landscapeAtlas=art;else if(name==='materials')materialAtlas=art;else if(name==='ground')groundAtlas=art;else if(name==='story')storyLandscapeAtlas=art;else reliefAtlas=art;
  }
 }
+// Load optional texture atlases only once a game has actually started.
 const atlasReady=art=>!!art?.complete&&art.naturalWidth>0;
 function mapRand(i,j){const n=Math.sin((i+1)*127.1+(j+1)*311.7)*43758.5453;return n-Math.floor(n)}
 // Shared jagged edges, independent of the material on either side. Logical cell positions do not move.
@@ -56,7 +60,7 @@ function renderMapObject(n,icon){
  const art=n.type==='town'?siteArt(n.type).replaceAll('#256681',PEOPLES[nation(n)].roof):siteArt(n.type);
  if(art)fallback.innerHTML=art;else fallback.textContent=n.icon||'✦';
  icon.append(fallback);
- if(spec){
+ if(spec&&!window.georgrandLite){
   const sprite=document.createElement('span');sprite.className='map-art-sprite';
   const img=document.createElement('img');img.className='start-illustration map-art-sheet';img.alt='';
   img.style.setProperty('--map-sx',-(spec.slot%3)*100+'%');img.style.setProperty('--map-sy',-Math.floor(spec.slot/3)*100+'%');
@@ -74,7 +78,30 @@ const mapThemes={
  ridge:{palette:{plain:'#879154',forest:'#435938',mountain:'#837b6b',water:'#365f70',swamp:'#526147',road:'#bd9d71',snow:'#d3e2e0',cave:'#515467'},grade:'#273b2910',water:'#b9d1cc',trees:[0,1,2]}
 };
 function mapVisualTheme(){return currentStoryMap()||mapThemes[worldSettings.scenario]||mapThemes.ridge}
+function paintLiteAtlas(){
+ const canvas=$('atlas'),key='lite/'+WORLD_W+'/'+WORLD_H+'/'+currentMapName+'/'+mapTerrain.join(',');
+ if(canvas.dataset.key===key)return true;
+ const scale=Math.max(1,Math.ceil(Math.max(WORLD_W,WORLD_H)/1100));
+ canvas.width=Math.ceil(WORLD_W/scale);canvas.height=Math.ceil(WORLD_H/scale);
+ canvas.style.width=WORLD_W+'px';canvas.style.height=WORLD_H+'px';
+ const ctx=canvas.getContext('2d');if(!ctx){canvas.dataset.key='';return false}
+ ctx.setTransform(1/scale,0,0,1/scale,0,0);
+ const palette=currentStoryMap()?.palette||mapVisualTheme().palette||mapColors;
+ for(let i=0;i<mapTerrain.length;i++){
+  const t=mapTerrain[i],x=col(i)*100,y=row(i)*100;
+  ctx.fillStyle=palette[t]||palette.plain||mapColors.plain;ctx.fillRect(x,y,101,101);
+  if(t==='forest'||t==='mountain'){
+   ctx.fillStyle=t==='forest'?'#172f2550':'#302e3550';
+   for(let j=0;j<3;j++){
+    const dx=12+mapRand(i,j)*70,dy=12+mapRand(i,j+4)*65;
+    ctx.beginPath();ctx.moveTo(x+dx,y+dy-14);ctx.lineTo(x+dx-11,y+dy+12);ctx.lineTo(x+dx+11,y+dy+12);ctx.closePath();ctx.fill();
+   }
+  }else if(t==='water'){ctx.fillStyle='#d3e8ea22';ctx.fillRect(x+15,y+27,45,3);ctx.fillRect(x+45,y+67,38,3)}
+ }
+ canvas.dataset.key=key;return true;
+}
 function paintMapAtlas(){
+ loadMapArt();
  const storyTheme=currentStoryMap(),theme=mapVisualTheme(),canvas=$('atlas'),ready=atlasReady(landscapeAtlas),materials=atlasReady(materialAtlas),wilderness=atlasReady(groundAtlas),storyArt=atlasReady(storyLandscapeAtlas),relief=atlasReady(reliefAtlas);
  const key=[WORLD_W,WORLD_H,mapTerrain.join(','),currentMapName,storyTheme?.name,worldSettings.scenario,ready,materials,wilderness,storyArt,relief].join('/');
  if(canvas.dataset.key===key)return;canvas.dataset.key=key;

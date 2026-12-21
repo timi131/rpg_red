@@ -33,6 +33,7 @@ function riderSprite(container,slot,direction='se',fallbackId='raider'){
  wrap.style.setProperty('--rider-tilt',spec.tilt+'deg');
  img.style.setProperty('--rider-x',-(spec.slot%3)*100+'%');
  img.style.setProperty('--rider-y',-Math.floor(spec.slot/3)*100+'%');
+ if(window.georgrandLite){img.classList.remove('loaded');return}
  if(img.getAttribute?.('src')!==spec.url){img.classList.remove('loaded');img.src=spec.url;}
  if(img.complete&&img.naturalWidth)img.classList.add('loaded');
 }
@@ -47,4 +48,4 @@ function guardSprite(node,n,d){
  const count=document.createElement('span');count.className='neutral-count';count.textContent=d.guard;
  marker.append(army,count);node.append(marker);
 }
-if(typeof Image!=='undefined')for(const pose of ['east','south','north']){const image=new Image();image.src=riderPath(pose);}
+if(!window.georgrandLite&&typeof Image!=='undefined')for(const pose of ['east','south','north']){const image=new Image();image.src=riderPath(pose);}

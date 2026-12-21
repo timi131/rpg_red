@@ -202,11 +202,15 @@ function tapMap(e){
 }
 function drawRoutes(){
  const canvas=$('fog');
- const scale=Math.max(1,Math.ceil(Math.max(WORLD_W,WORLD_H)/2400)),w=Math.ceil(WORLD_W/scale),h=Math.ceil(WORLD_H/scale);
+ const scale=Math.max(1,Math.ceil(Math.max(WORLD_W,WORLD_H)/(window.georgrandLite?1100:2400))),w=Math.ceil(WORLD_W/scale),h=Math.ceil(WORLD_H/scale);
  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;canvas.style.width=WORLD_W+'px';canvas.style.height=WORLD_H+'px'}
  const ctx=canvas.getContext('2d');if(!ctx){$('mapWorld').classList.add('simple-terrain');return}
  ctx.setTransform(1/scale,0,0,1/scale,0,0);ctx.clearRect(0,0,WORLD_W,WORLD_H);
  if(editorMode)return;
+ if(window.georgrandLite||typeof Path2D==='undefined'){
+  ctx.fillStyle='#172522';
+  for(let i=0;i<mapTerrain.length;i++)if(!state.explored[i])ctx.fillRect(col(i)*100,row(i)*100,101,101);
+ }else{
  const hidden=new Path2D();
  for(let i=0;i<mapTerrain.length;i++)if(!state.explored[i])hidden.rect(col(i)*100,row(i)*100,100,100);
  ctx.save();ctx.shadowColor='#172623de';ctx.shadowBlur=15/scale;ctx.fillStyle='#172522';ctx.fill(hidden);ctx.restore();
@@ -218,6 +222,7 @@ function drawRoutes(){
   ctx.fillStyle=g;ctx.fillRect(rx-280,ry-280,560,560);
  }
  ctx.restore();
+ }
  if(plan)for(const {i,total} of plan.steps){
   const x=col(i)*100+50,y=row(i)*100+50;
   ctx.strokeStyle='#302b20';ctx.lineWidth=3;

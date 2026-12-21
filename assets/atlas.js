@@ -1,7 +1,11 @@
 // Local map artwork. Seeded details stay fixed between turns.
 function paintAtlas(){
- try{return paintMapAtlas()!==false}
- catch(e){$('atlas').dataset.key='';console.warn('Georgrand: simplified terrain',e);return false}
+ try{
+  if(window.georgrandLite||typeof Path2D==='undefined')return paintLiteAtlas();
+  if(paintMapAtlas()!==false)return true;
+ }catch(e){console.warn('Georgrand: simplified terrain',e)}
+ try{return paintLiteAtlas()}
+ catch(e){$('atlas').dataset.key='';console.warn('Georgrand: terrain fallback',e);return false}
 }
 function layoutAtlas(){
  const box=$('mapCanvas');

@@ -310,3 +310,24 @@ idle.pos='@'+idleCell;aiInit(foreign2);foreign2.cell=idleCell;
 assert.equal(encounterEnemy(true),true);assert.equal(state.activeIndex,1);assert.ok(battle?.enemyHero);
 battle=null;console.log('PASS rival encounter switches to threatened inactive hero');
 `,ctx);
+
+vm.runInContext(`
+
+window.georgrandLite=true;requestAnimationFrame=()=>0;
+const originalPreview=renderScenarioPreview;renderScenarioPreview=()=>{throw Error('preview unavailable')};
+$('quickStart').onclick();
+assert.equal(state.day,1);assert.equal(tutorialActive(),true);assert.equal(currentMapName,'Изумрудный рубеж');
+assert.equal($('launchOverlay').hidden,true);assert.equal($('atlas').dataset.key.startsWith('lite/'),true);
+assert.ok($('atlas').width<=1100);assert.ok($('fog').width<=1100);
+openCity(state.playerCapitalId);assert.ok(managedTown());closeCity();endDay();assert.equal(state.day,2);saveGame();
+openSetup('solo');$('setupNext').onclick();$('setupNext').onclick();$('startGame').onclick();assert.equal(state.day,1);assert.equal(tutorialActive(),false);
+openSetup('story');$('setupNext').onclick();$('setupNext').onclick();$('startGame').onclick();assert.equal(state.story.chapter,0);assert.equal(state.day,1);
+const originalStart=startSelectedMode;startSelectedMode=()=>{throw Error('diagnostic test')};$('quickStart').onclick();
+assert.ok($('setupError').textContent.includes('diagnostic test'));assert.equal($('setupError').hidden,false);assert.equal($('setupRetry').hidden,false);assert.equal($('launchOverlay').hidden,true);
+startSelectedMode=originalStart;renderScenarioPreview=originalPreview;
+$('quickStart').onclick();assert.equal(state.day,1);
+$('atlas').getContext=()=>null;$('fog').getContext=()=>null;$('miniMap').getContext=()=>null;$('scenarioPreview').getContext=()=>null;
+$('quickStart').onclick();assert.equal(state.day,1);assert.equal($('launchOverlay').hidden,true);
+assert.equal($('setupError').hidden,true);
+console.log('PASS synchronous startup with paused RAF, failing preview, lite canvas, campaign, failure/retry, absent canvas');
+`,ctx);

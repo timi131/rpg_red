@@ -57,7 +57,7 @@ if(typeof document!=='undefined'&&typeof Image!=='undefined'){
 }
 const pendingCreaturePacks=new Set();
 function requestCreaturePack(name){
- if(pendingCreaturePacks.has(name)||!document.head?.appendChild)return;
+ if(window.georgrandLite||pendingCreaturePacks.has(name)||!document.head?.appendChild)return;
  pendingCreaturePacks.add(name);
  const script=document.createElement('script');script.async=true;script.src='assets/illustrations-'+name+'.js?v=3.5';
  document.head.appendChild(script);
@@ -70,7 +70,7 @@ function creature(code){
  const fallback=basicFigure(s.race*3+([1,3,6].includes(s.tier)?0:s.ranged?1:2)).replace('class="person"','class="unit-fallback" width="100" height="100"');
  // Single, self-contained sprite eliminates a separate image request and SVG viewport clipping.
  // If an illustration script was unavailable, use the public atlas and the same vector fallback.
- const art=embedded?'<image href="'+embedded+'" x="0" y="0" width="100" height="100" class="unit-art" preserveAspectRatio="xMidYMid meet"/>':
+ const art=window.georgrandLite?'':embedded?'<image href="'+embedded+'" x="0" y="0" width="100" height="100" class="unit-art" preserveAspectRatio="xMidYMid meet"/>':
   '<svg x="0" y="0" width="100" height="100" viewBox="'+(col*256)+' '+(row*256)+' 256 256" overflow="hidden"><image href="assets/units-'+name+'.webp?v=3.5" width="1024" height="512" class="unit-art"/></svg>';
  return '<svg class="'+cls+'" viewBox="0 0 100 100" aria-hidden="true" focusable="false">'+
  '<ellipse class="unit-shadow" cx="50" cy="93" rx="33" ry="5.3" fill="#081914" opacity=".55"/>'+

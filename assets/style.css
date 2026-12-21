@@ -1085,3 +1085,8 @@ body:has(#cityModal.open){overflow:hidden}
  body.gg-setup .start-footer label{width:auto;flex:0 1 36%}
  body.gg-setup .start-buttons{flex:1}
 }
+
+/* Mobile startup resilience */
+.graphics-choice{margin:-5px 0 14px;text-align:right;font-size:13px}
+.graphics-choice a{display:inline-block;padding:8px 0;color:#dbc79d;text-decoration:underline;touch-action:manipulation}
+#quickStart,.mode-card,#setupNext,#startGame{touch-action:manipulation}
