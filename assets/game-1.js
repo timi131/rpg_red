@@ -120,14 +120,14 @@ function renderKingdomPanel(){
   card.append(title,meta,stats,army);panel.append(card);
  });
 }
-function newGame(){
+function newGame(options={}){
  if(typeof online!=='undefined'&&online)return;
  loadSavedMapTemplate();assignPeoples();settleMap();
  const startNode=getNode('town')||NODES[0],enemyNode=getNode('enemycamp')||NODES[NODES.length-1];
  state={hero:selectedHero.id,day:1,gold:150,wood:3,crystal:2,troops:8,playerPos:startNode.id,enemyPos:enemyNode.id,enemyStrength:9,moves:2,enemyMoves:1,wall:false,won:false,lost:false,spellUsed:false,enemyTarget:null,activeIndex:0,
   roster:[{id:selectedHero.id,pos:startNode.id,troops:8,hp:100,artifacts:[]}],
   nodes:Object.fromEntries(NODES.map(n=>[n.id,{owner:null,guard:n.guard||0,garrison:0,found:false}])),playerHp:100,terrain:[...mapTerrain]};
- setupKingdoms();state.difficulty=Number($('difficulty').value)||1;startJourney(true);
+ setupKingdoms();state.difficulty=Number($('difficulty').value)||1;startJourney(true);if(options.tutorial)initTutorial();
  $('heroSelect').classList.remove('active');$('gameScreen').classList.add('active');$('resources').hidden=false;$('gameTools').hidden=false;
  $('log').innerHTML='';log(`${heroById(state.hero).name} начинает путь через ${currentMapName}.`);
  render();setMapDimensions(GRID_COLS,GRID_ROWS);requestAnimationFrame(centerHero);

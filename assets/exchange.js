@@ -49,7 +49,7 @@ function exchangeTransfer(mode,id,from,code,part,qty){
   const left=stack.total-qty,split=stack.split-(part===1?qty:0);
   source.holder.split[code]=split>0&&split<left?split:0;
  }
- exchangeUpdateCount(source);exchangeUpdateCount(dest);syncPlayerKingdom();return true;
+ exchangeUpdateCount(source);exchangeUpdateCount(dest);syncPlayerKingdom();if(mode==='city')tutorialRecord('transfer');return true;
 }
 function exchangeSplit(mode,id,sideKey,code,qty){
  const ctx=exchangeContext(mode,id);

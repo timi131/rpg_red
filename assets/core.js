@@ -121,14 +121,14 @@ function renderKingdomPanel(){
   card.append(title,meta,stats,army);panel.append(card);
  });
 }
-function newGame(){
+function newGame(options={}){
  if(typeof online!=='undefined'&&online)return;
  loadSavedMapTemplate();assignPeoples();settleMap();
  const startNode=getNode('town')||NODES[0],enemyNode=getNode('enemycamp')||NODES[NODES.length-1];
  state={hero:selectedHero.id,day:1,gold:150,wood:3,crystal:2,troops:8,playerPos:startNode.id,enemyPos:enemyNode.id,enemyStrength:9,moves:2,enemyMoves:1,wall:false,won:false,lost:false,spellUsed:false,enemyTarget:null,activeIndex:0,
   roster:[{id:selectedHero.id,pos:startNode.id,troops:8,hp:100,artifacts:[]}],
   nodes:Object.fromEntries(NODES.map(n=>[n.id,{owner:null,guard:n.guard||0,garrison:0,found:false}])),playerHp:100,terrain:[...mapTerrain]};
- setupKingdoms();state.difficulty=Number($('difficulty').value)||1;startJourney(true);
+ setupKingdoms();state.difficulty=Number($('difficulty').value)||1;startJourney(true);if(options.tutorial)initTutorial();
  $('heroSelect').classList.remove('active');$('gameScreen').classList.add('active');$('resources').hidden=false;$('gameTools').hidden=false;
  $('log').innerHTML='';log(`${heroById(state.hero).name} начинает путь через ${currentMapName}.`);
  render();setMapDimensions(GRID_COLS,GRID_ROWS);requestAnimationFrame(centerHero);
@@ -425,7 +425,7 @@ function render(){
  $('nodes').innerHTML='';
  NODES.forEach(n=>{
   if(!editorMode&&!state.explored[square(n)])return;
-  const d=state.nodes[n.id]||(state.nodes[n.id]={owner:null,guard:n.guard||0,garrison:0,found:false}),b=document.createElement('button');b.className='map-node';b.style.left=n.x+'%';b.style.top=n.y+'%';
+  const d=state.nodes[n.id]||(state.nodes[n.id]={owner:null,guard:n.guard||0,garrison:0,found:false}),b=document.createElement('button');b.className='map-node';b.dataset.nodeId=n.id;b.style.left=n.x+'%';b.style.top=n.y+'%';
   if(state.playerPos===n.id)b.classList.add('player');
   if(state.enemyPos===n.id)b.classList.add('enemy');
   if(isPlayerOwner(d.owner))b.classList.add('owned');else if(d.owner)b.classList.add('enemyOwned');
@@ -451,7 +451,7 @@ function render(){
  if(!editorMode&&Number.isInteger(active.goal))inspectCell(active.goal,false);
  else if(actionNode&&getNode(actionNode)&&actionNode===state.playerPos)showNodeAction(actionNode);
  else defaultAction();
- statusOnline();if(online)onlineLock();
+ refreshTutorial();statusOnline();if(online)onlineLock();
 }
 
 
@@ -864,9 +864,9 @@ function endDay(){
  (state.kingdoms||[]).filter(k=>k.ai&&k.alive).forEach(k=>{
   const income=kingdomIncome(k);
   if(income.gold+income.wood+income.crystal>0)log(`Королевство «${k.name}» получило доход: +${income.gold} золота, +${income.wood} древесины, +${income.crystal} кристаллов.`);
-  runKingdomAI(k);
+  if(!tutorialActive())runKingdomAI(k);
  });
- randomEvent();adventureDay();syncPlayerKingdom();state.day++;weeklyMuster();for(const r of state.roster){r.points=daily(r.id);restMana(r)}state.moves=daily(state.hero);state.roster[state.activeIndex].pos=state.playerPos;state.roster[state.activeIndex].troops=state.troops;state.roster[state.activeIndex].hp=state.playerHp;actionNode=null;render();encounterEnemy();
+ if(!tutorialActive()){randomEvent();adventureDay();}syncPlayerKingdom();state.day++;weeklyMuster();for(const r of state.roster){r.points=daily(r.id);restMana(r)}state.moves=daily(state.hero);state.roster[state.activeIndex].pos=state.playerPos;state.roster[state.activeIndex].troops=state.troops;state.roster[state.activeIndex].hp=state.playerHp;actionNode=null;render();encounterEnemy();
 }
 function saveGame(){if(state.roster?.[state.activeIndex]){state.roster[state.activeIndex].pos=state.playerPos;state.roster[state.activeIndex].troops=state.troops;state.roster[state.activeIndex].hp=state.playerHp}syncPlayerKingdom();state.terrain=[...mapTerrain];localStorage.setItem('georgrand10',JSON.stringify({state,map:mapData()}));showToast('Сохранение записано в этом браузере.')}
 function loadGame(remoteSave=null){
@@ -963,19 +963,19 @@ function fieldNode(id){
  const i=Number(id.slice(1));
  return {...center(i),id,name:TERRAIN[mapTerrain[i]]?.label+' · '+(col(i)+1)+', '+(row(i)+1),type:'field'};
 }
+function ridgeTerrain(x,y){
+ if(x===21&&y>=3&&y<=6||x===5&&y>=12&&y<=15)return 'road';
+ if(y===9+Math.round(1.6*Math.sin(x/3))&&![3,8,13,19,24].includes(x))return 'water';
+ if((y===12&&x>=3&&x<=13)||(x===3&&y>=6&&y<=12)||(x===8&&y>=7&&y<=12)||(y===4&&x>=9&&x<=23))return 'road';
+ if((x+y*3)%17===0||((x-6)**2+(y-15)**2<5)||((x-20)**2+(y-6)**2<7))return 'forest';
+ if(y===1&&x<10||x===17&&y>8&&y<15||y===16&&x>19)return 'mountain';
+ if(y<=2)return 'snow';
+ if((x-11)**2+(y-8)**2<6)return 'swamp';
+ return 'plain';
+}
 function whiteRidge(){
  setMapDimensions(28,18);
- mapTerrain=Array.from({length:504},(_,i)=>{
-  const x=col(i),y=row(i);
-  if(x===21&&y>=3&&y<=6||x===5&&y>=12&&y<=15)return "road";
-  if(y===9+Math.round(1.6*Math.sin(x/3))&&![3,8,13,19,24].includes(x))return 'water';
-  if((y===12&&x>=3&&x<=13)||(x===3&&y>=6&&y<=12)||(x===8&&y>=7&&y<=12)||(y===4&&x>=9&&x<=23))return 'road';
-  if((x+y*3)%17===0||((x-6)**2+(y-15)**2<5)||((x-20)**2+(y-6)**2<7))return 'forest';
-  if(y===1&&x<10||x===17&&y>8&&y<15||y===16&&x>19)return 'mountain';
-  if(y<=2)return 'snow';
-  if((x-11)**2+(y-8)**2<6)return 'swamp';
-  return 'plain';
- });
+ mapTerrain=Array.from({length:504},(_,i)=>ridgeTerrain(col(i),row(i)));
 }
 function settleMap(connect=false){
  const used=new Set();
@@ -1330,6 +1330,7 @@ function ownedTown(id){
 function managedTown(){return managedCityId?ownedTown(managedCityId):null}
 function heroInTown(n){return !!n&&state.playerPos===n.id}
 function townRecruits(n,code,qty){
+ tutorialRecord('hire',qty);
  const d=state.nodes[n.id];
  if(heroInTown(n)){
   const r=state.roster[state.activeIndex];maintainRanks(r).push(...Array(qty).fill(code));state.troops+=qty;
@@ -1352,9 +1353,9 @@ function openCity(id){
  if(!state||battle||editorMode||marching||state.lost||state.won||online&&(networkBusy||state.seat!==online.seat))return;
  const n=typeof id==='string'?ownedTown(id):atTown();
  if(!n)return;
- managedCityId=n.id;
+ managedCityId=n.id;tutorialRecord('city');
  $('gameScreen').inert=true;$('gameTools').inert=true;chosenSite='hall';$('cityModal').classList.add('open');$('townNotice').textContent='';
- showTown();
+ showTown();refreshTutorial();
 }
 function closeCity(){
  managedCityId=null;
@@ -1400,7 +1401,7 @@ function showTown(){
   const need=b.requires.filter(([k,l])=>(c.level[k]||0)<l);
   const reason=need.length?'Нужно построить — '+need.map(([k,l])=>sites[k].name+' ур. '+l).join(', '):c.built===state.day?'Строительство доступно завтра':!afford(p)?'Не хватает ресурсов':'';
   townButton(panel,(lvl?'Улучшить':'Построить')+' · '+priceLabel(p),()=>townTransaction(p,()=>{
-   c.level[id]=lvl+1;c.built=state.day;
+   c.level[id]=lvl+1;c.built=state.day;tutorialRecord('build');
    if(!lvl&&id!=='hall')c.stock[id]=growth(c,id);
    if(id==='barracks')c.stock.barracks+=4;
    if(id==='wall')d.garrison+=5;
@@ -2246,7 +2247,7 @@ function exchangeTransfer(mode,id,from,code,part,qty){
   const left=stack.total-qty,split=stack.split-(part===1?qty:0);
   source.holder.split[code]=split>0&&split<left?split:0;
  }
- exchangeUpdateCount(source);exchangeUpdateCount(dest);syncPlayerKingdom();return true;
+ exchangeUpdateCount(source);exchangeUpdateCount(dest);syncPlayerKingdom();if(mode==='city')tutorialRecord('transfer');return true;
 }
 function exchangeSplit(mode,id,sideKey,code,qty){
  const ctx=exchangeContext(mode,id);
@@ -2734,4 +2735,178 @@ function placeKingdomFlag(container,owner){
 
 // The same standards are shown when selecting a people, before the world is created.
 raceButtons.forEach((b,i)=>b.append(makeHeraldicFlag(HERALDRY[i],PEOPLES[i].name)));
+
+// assets/onboarding.js
+// The main menu keeps modes separate from the actual saved campaign.
+let setupMode='solo',setupStage=0;
+const setupNames={tutorial:'Первый поход · обучение',solo:'Одиночная игра',hotseat:'Игра вдвоём',online:'Новая онлайн-комната',editor:'Редактор карт'};
+function mainMenu(){
+ $('startMenu').hidden=false;$('startSetup').hidden=true;
+ let saved=false;try{saved=!!localStorage.getItem('georgrand10')}catch(e){}
+ $('resume').disabled=!saved;$('saveAvailability').textContent=saved?'Есть сохранённая партия.':'Сохранений пока нет.';
+}
+function openSetup(mode){
+ setupMode=mode;setupStage=0;
+ $('startMenu').hidden=true;$('startSetup').hidden=false;
+ $('scenarioChoice').disabled=mode==='tutorial';
+ $('difficulty').disabled=mode==='tutorial';
+ $('scenarioChoice').value=mode==='editor'?'auto':'forest';
+ $('difficulty').value=mode==='tutorial'?'0.75':'1';
+ showSetupStage();
+}
+function showSetupStage(){
+ $('setupModeTitle').textContent=setupNames[setupMode];
+ $('setupStep').textContent=(setupStage+1)+' из 3 · '+['Народ','Герой','Карта'][setupStage];
+ $('setupProgress').style.width=((setupStage+1)/3*100)+'%';
+ $('setupPeople').hidden=setupStage!==0;$('setupHero').hidden=setupStage!==1;$('setupMap').hidden=setupStage!==2;
+ $('setupDifficulty').hidden=setupStage!==2;$('setupNext').hidden=setupStage===2;$('startGame').hidden=setupStage!==2;
+ $('setupNext').textContent=setupStage===0?'Выбрать героя →':'Выбрать карту →';
+ $('startGame').textContent=setupMode==='tutorial'?'Начать обучение':setupMode==='editor'?'Открыть редактор':setupMode==='online'?'Создать комнату':'Начать поход';
+ if(setupStage===2)renderScenarioPreview();
+ window.scrollTo?.({top:0,behavior:'instant'});
+}
+function renderScenarioPreview(){
+ previewScenario();
+ const id=$('scenarioChoice').value,cfg=scenarios[id],canvas=$('scenarioPreview'),ctx=canvas.getContext('2d');
+ let cols=cfg?.cols,rows=cfg?.rows,terrain,capitals=cfg?.capitals,name=cfg?.name||'Белый Кряж',count=cfg?.kingdoms||3;
+ if(cfg)terrain=Array.from({length:cols*rows},(_,i)=>scenarioTerrain(id,i%cols,Math.floor(i/cols),cols,rows,capitals));
+ else if(id==='auto')try{
+  const c=JSON.parse(localStorage.getItem('georgrandCustomMap')||'null');
+  if(c&&c.grid?.columns>0&&c.grid?.rows>0&&Array.isArray(c.terrain)&&c.terrain.length===c.grid.columns*c.grid.rows){
+   cols=c.grid.columns;rows=c.grid.rows;terrain=c.terrain;name=c.name||'Моя карта';
+   capitals=(c.nodes||[]).filter(n=>n.type==='town'&&!n.free).map(n=>[Math.floor(n.x*cols/100),Math.floor(n.y*rows/100)]);count=capitals.length;
+  }
+ }catch(e){}
+ if(!terrain){cols=28;rows=18;capitals=BASE_NODES.filter(n=>n.id==='town'||n.id==='enemycamp').map(n=>[Math.floor(n.x*cols/100),Math.floor(n.y*rows/100)]);count=capitals.length;terrain=Array.from({length:cols*rows},(_,i)=>ridgeTerrain(i%cols,Math.floor(i/cols)));}
+ const w=canvas.width||420,h=canvas.height||250,dx=w/cols,dy=h/rows;
+ for(let i=0;i<terrain.length;i++){ctx.fillStyle=mapColors[terrain[i]]||mapColors.plain;ctx.fillRect(i%cols*dx,Math.floor(i/cols)*dy,dx+1,dy+1)}
+ for(const [i,p] of (capitals||[]).entries()){ctx.fillStyle=i===0?'#f4d18c':'#d7c8b3';ctx.beginPath();ctx.arc((p[0]+.5)*dx,(p[1]+.5)*dy,5,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#282921';ctx.lineWidth=1.5;ctx.stroke()}
+ $('scenarioPreviewTitle').textContent=name;
+ $('scenarioPreviewDetails').textContent=cols+' × '+rows+' клеток · '+count+' королевств';
+ $('scenarioGoal').textContent=setupMode==='tutorial'?'Восемь учебных заданий, затем обычный поход.':setupMode==='editor'?'Измени местность и объекты, затем сохрани карту.':'Цель: захватить столицы остальных королевств.';
+ $('setupSummary').textContent='Народ: '+PEOPLES[racePick()].name+' · Герой: '+selectedHero.name+' · Армия: 8 бойцов';
+}
+function startSelectedMode(){
+ const mode=setupMode;
+ newGame({tutorial:mode==='tutorial'});
+ if(!state)return;
+ if(mode==='editor')toggleEditor();
+ if(mode==='hotseat'&&setupSeats())render();
+ if(mode==='online')createRoom();
+}
+$('modeTutorial').onclick=()=>openSetup('tutorial');$('modeSolo').onclick=()=>openSetup('solo');
+$('modeHotseat').onclick=()=>openSetup('hotseat');$('modeOnline').onclick=()=>openSetup('online');$('modeEditor').onclick=()=>openSetup('editor');
+$('setupNext').onclick=()=>{setupStage=Math.min(2,setupStage+1);showSetupStage()};
+$('setupBack').onclick=()=>{if(setupStage===0)mainMenu();else{setupStage--;showSetupStage()}};
+$('scenarioChoice').onchange=renderScenarioPreview;
+$('startGame').onclick=startSelectedMode;
+$('returnMenu').onclick=()=>{
+ if(online||battle||marching)return showToast('Сначала заверши текущее действие.');
+ if(!confirm('Вернуться в главное меню? Несохранённые изменения будут потеряны.'))return;
+ if(editorMode)toggleEditor();
+ closeCity();state=null;plan=null;
+ $('gameScreen').classList.remove('active');$('heroSelect').classList.add('active');
+ $('resources').hidden=true;$('gameTools').hidden=true;mainMenu();
+};
+
+// Tutorial state is stored inside the campaign save. No synthetic advancement.
+const tutorialLessons=[
+ {key:'city',title:'Открой свою столицу',text:'Здесь строят здания, получают доход и нанимают войска. Нажми «Мой город».',action:'Открыть столицу'},
+ {key:'hire',title:'Найми 3 бойцов',text:'В столице открой казармы (здание начального найма). Нажми «Нанять» три раза или найми сразу несколько.',action:'К казармам'},
+ {key:'build',title:'Построй новое здание',text:'Выбери рынок или другую доступную постройку. Посмотри цену и нажми «Построить».',action:'К рынку'},
+ {key:'transfer',title:'Познакомься с гарнизоном',text:'В городе нажми «Гарнизон», выбери отряд, укажи 1 бойца и передай его герою или в город.',action:'Открыть гарнизон'},
+ {key:'travel',title:'Дойди до старого сундука',text:'Нажми на сундук, чтобы увидеть маршрут. Нажми «Идти» — герой потратит очки движения.',action:'Показать маршрут'},
+ {key:'chest',title:'Открой сундук',text:'Оказавшись у сундука, нажми «Открыть сундук» в панели действий — получишь ресурсы.',action:'Осмотреть сундук'},
+ {key:'mine',title:'Захвати золотую шахту',text:'Построй маршрут к шахте, доберись до неё и выбери «Очистить и захватить». Победи стражу.',action:'Показать шахту'},
+ {key:'day',title:'Заверши день',text:'Каждый новый день приносит доход с городов и шахт, восстанавливает движение. Нажми «Завершить день».',action:'Завершить день'}
+];
+function tutorialActive(){return !!state?.tutorial&&!state.tutorial.skipped&&!state.tutorial.complete&&!state.seats}
+function initTutorial(){
+ const n=getNode(state.playerCapitalId),from=square(n);
+ const nearest=type=>NODES.filter(q=>q.type===type).map(q=>({q,p:findPath(from,square(q),false)})).filter(q=>q.p).sort((a,b)=>(a.p.at(-1)?.total||0)-(b.p.at(-1)?.total||0))[0]?.q;
+ const chest=nearest('chest'),mine=nearest('gold');
+ if(!chest||!mine)return;
+ state.tutorial={done:{},recruited:0,chest:chest.id,mine:mine.id};
+ state.gold=420;state.wood=7;state.crystal=3;
+ state.nodes[mine.id].guard=2;
+ const d=state.nodes[n.id];d.garrison=2;d.reserve=[nation(n)*3,nation(n)*3];
+ syncPlayerKingdom();
+}
+function tutorialRecord(key,qty=1){
+ if(!tutorialActive())return;
+ const t=state.tutorial;
+ if(key==='hire'){t.recruited=(t.recruited||0)+qty;if(t.recruited>=3)t.done.hire=true;}
+ else t.done[key]=true;
+}
+function currentLesson(){
+ if(!tutorialActive())return null;
+ return tutorialLessons.find(l=>!state.tutorial.done[l.key])||null;
+}
+function tutorialCheck(){
+ if(!tutorialActive())return;
+ const t=state.tutorial;if(state.playerPos===t.chest)t.done.travel=true;
+ if(state.nodes[t.chest]?.found){t.done.chest=true;t.done.travel=true;}
+ if(isPlayerOwner(state.nodes[t.mine]?.owner)&&!t.done.mine){t.done.mine=true;t.capturedDay=state.day;}
+ if(t.done.mine&&state.day>(t.capturedDay??state.day))t.done.day=true;
+ if(tutorialLessons.every(l=>t.done[l.key])){t.complete=true;log('Обучение завершено! Королевства теперь развиваются и могут атаковать.');showToast('Первый поход завершён. Ты готов к свободной игре!');}
+}
+function tutorialRoute(id){
+ const n=getNode(id);if(!n)return;
+ if(managedTown())closeCity();
+ if(state.playerPos!==n.id){
+  if(!state.explored[square(n)]){showToast('Цель ещё не разведана. Исследуй карту и приблизься к ней.');return}
+  inspectCell(square(n),false);
+ }else{actionNode=n.id;showNodeAction(n.id);}
+}
+function tutorialCity(site){
+ const n=ownedTown(state.playerCapitalId);if(!n)return showToast('Столица недоступна.');
+ if(!managedTown()||managedTown().id!==n.id)openCity(n.id);
+ if(site==='exchange'){if(!heroInTown(n)){showToast('Верни героя в столицу для передачи войск.');return}openExchange('city',n.id);}
+ else if(site)chooseSite(site);
+}
+function tutorialAct(){
+ const l=currentLesson(),t=state?.tutorial;if(!l)return;
+ switch(l.key){
+  case 'city':tutorialCity();break;
+  case 'hire':tutorialCity('barracks');break;
+  case 'build':tutorialCity('market');break;
+  case 'transfer':tutorialCity('exchange');break;
+  case 'travel':case 'chest':tutorialRoute(t.chest);break;
+  case 'mine':tutorialRoute(t.mine);break;
+  case 'day':endDay();break;
+ }
+}
+function refreshTutorial(){
+ if(!state)return;
+ tutorialCheck();
+ const t=state.tutorial,l=currentLesson(),visible=!!l&&!editorMode;
+ const target=visible?(['city','hire','build','transfer'].includes(l.key)?state.playerCapitalId:['travel','chest'].includes(l.key)?t.chest:l.key==='mine'?t.mine:null):null;
+ for(const b of [...$('nodes').children])b.classList.toggle('tutorial-target',!!target&&b.dataset.nodeId===target);
+ $('tutorialPanel').hidden=!visible;
+ $('campaignObjective').hidden=visible||editorMode;
+ const alive=state.kingdoms.filter(k=>k.alive&&!isPlayerOwner(k.id)).length;
+ $('objectiveText').textContent=state.won?'Победа! Все столицы соперников захвачены.':state.lost?'Поход завершён.':('Захвати столицы соперников. Осталось: '+alive+'.');
+ if(visible){
+  const done=tutorialLessons.filter(q=>t.done[q.key]).length;
+  $('tutorialCount').textContent=done+' / '+tutorialLessons.length;$('tutorialProgress').value=done;
+  $('tutorialTitle').textContent=l.title;$('tutorialText').textContent=l.text+(l.key==='hire'?' ('+Math.min(3,t.recruited||0)+'/3)':'');
+  $('tutorialAction').textContent=l.action;$('tutorialList').replaceChildren();
+  for(const q of tutorialLessons){const li=document.createElement('li');li.textContent=(t.done[q.key]?'✓ ':q===l?'→ ':'')+q.title;li.className=t.done[q.key]?'completed':q===l?'current':'';$('tutorialList').append(li);}
+ }
+ $('cityTutorial').hidden=!visible;$('exchangeTutorial').hidden=!visible||l?.key!=='transfer';$('battleTutorial').hidden=!visible;
+ if(visible){
+  const city=$('cityTutorialText'),button=$('cityTutorialAction');
+  city.textContent=l.text;
+  const inCity=['hire','build','transfer'].includes(l.key);
+  button.textContent=inCity?l.action:'К карте';
+  button.onclick=inCity?tutorialAct:closeCity;
+  $('battleTutorial').textContent='Твой ход: выбери светлую клетку для движения или вражеский отряд для атаки. Стрелки атакуют с расстояния. Можно использовать особую способность героя.';
+ }
+}
+$('tutorialAction').onclick=tutorialAct;
+$('tutorialSkip').onclick=()=>{
+ if(!tutorialActive()||!confirm('Закончить обучение? Соперники начнут действовать, текущая партия сохранится.'))return;
+ state.tutorial.skipped=true;refreshTutorial();showToast('Обучение пропущено. Продолжай свободный поход.');
+};
+mainMenu();
 

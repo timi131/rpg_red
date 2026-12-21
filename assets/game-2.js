@@ -206,7 +206,7 @@ function render(){
  $('nodes').innerHTML='';
  NODES.forEach(n=>{
   if(!editorMode&&!state.explored[square(n)])return;
-  const d=state.nodes[n.id]||(state.nodes[n.id]={owner:null,guard:n.guard||0,garrison:0,found:false}),b=document.createElement('button');b.className='map-node';b.style.left=n.x+'%';b.style.top=n.y+'%';
+  const d=state.nodes[n.id]||(state.nodes[n.id]={owner:null,guard:n.guard||0,garrison:0,found:false}),b=document.createElement('button');b.className='map-node';b.dataset.nodeId=n.id;b.style.left=n.x+'%';b.style.top=n.y+'%';
   if(state.playerPos===n.id)b.classList.add('player');
   if(state.enemyPos===n.id)b.classList.add('enemy');
   if(isPlayerOwner(d.owner))b.classList.add('owned');else if(d.owner)b.classList.add('enemyOwned');
@@ -232,6 +232,6 @@ function render(){
  if(!editorMode&&Number.isInteger(active.goal))inspectCell(active.goal,false);
  else if(actionNode&&getNode(actionNode)&&actionNode===state.playerPos)showNodeAction(actionNode);
  else defaultAction();
- statusOnline();if(online)onlineLock();
+ refreshTutorial();statusOnline();if(online)onlineLock();
 }
 

@@ -701,3 +701,48 @@ body:has(#cityModal.open){overflow:hidden}
 #mapWorld #heroToken:before{border-color:#d5b86b;background:#ad92352b}
 #mapWorld .kingdom-flag{filter:saturate(.86) drop-shadow(0 1px 2px #111b)}
 #mapCanvas.editor .terrain-cell{border:1px dashed #d2c19371}
+
+/* Main menu and guided setup */
+#heroSelect [hidden],#tutorialPanel[hidden],.tutorial-inline[hidden],#campaignObjective[hidden]{display:none!important}
+#startMenu>h2{font-size:23px;margin:0 0 15px}
+.mode-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+.mode-card{grid-column:span 3;position:relative;display:grid;grid-template-columns:118px 1fr;gap:14px;align-items:center;text-align:left;overflow:hidden;padding:0 14px 0 0;min-height:145px;border:1px solid #736d50;background:linear-gradient(110deg,#20342b,#12231d);border-radius:8px;box-shadow:none}
+.mode-card img{width:118px;height:145px;object-fit:cover;filter:saturate(.8)}
+.mode-card>span{display:flex;flex-direction:column;gap:6px;min-width:0}
+.mode-card strong{font:600 21px/1.1 Georgia,serif;color:#f3d9a2}
+.mode-card small{font:600 12px/1.3 system-ui;color:#d9bd81}
+.mode-card span span{font:13px/1.4 system-ui;color:#c7c7b5}
+.mode-card.recommended{border-color:#b89a56;background:linear-gradient(120deg,#304333,#1a2c20)}
+.mode-card.compact{grid-column:span 2;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:7px;min-height:88px;padding:14px}
+.mode-card.compact strong{font-size:17px}
+.mode-card:hover{border-color:#eed098;filter:brightness(1.09)}
+.menu-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:18px;border-top:1px solid #8a795744;padding-top:16px}
+.menu-actions span{font:12px system-ui;color:#c6c1ab}
+.setup-heading{display:flex;align-items:center;gap:14px;margin-bottom:12px}
+#setupModeTitle{flex:1;font:600 18px Georgia,serif;color:#e3c88a}
+#setupStep{font:13px system-ui;color:#d7cdb3}
+.setup-progress{height:5px;border-radius:4px;background:#a69a6a22;overflow:hidden;margin-bottom:22px}
+#setupProgress{display:block;height:100%;background:#c9ac67;transition:width .2s}
+.setup-map{padding-bottom:14px}
+.scenario-preview{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:22px;align-items:center;background:#101d17;padding:14px;border:1px solid #8a795755;border-radius:8px}
+#scenarioPreview{width:100%;height:auto;border-radius:5px;border:1px solid #a68e60;display:block}
+.scenario-preview h3{margin:0 0 8px;font-size:23px;color:#eed8a6}
+.scenario-preview p{font:14px/1.5 system-ui;color:#ddd5be}
+.scenario-preview small,.setup-summary{font:12px/1.4 system-ui;color:#b9b8a4}
+.setup-summary{margin:12px 0 3px;padding:10px 12px;border-left:3px solid #ac925a;background:#223228}
+.tutorial-panel{order:-4;display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid #bca26a;border-radius:7px;background:linear-gradient(145deg,#2c3b2a,#111d17);box-shadow:0 3px 12px #080f0a77}
+.tutorial-top{display:flex;justify-content:space-between;font:600 12px system-ui;gap:8px;color:#dbc48b}
+.tutorial-panel progress{width:100%;height:7px;accent-color:#cdb16c}
+.tutorial-panel h3{margin:2px 0;font:600 17px/1.2 Georgia,serif;color:#f2deb2}
+.tutorial-panel p,.tutorial-panel li,.tutorial-inline{font:13px/1.45 system-ui;color:#e1d7bc;margin:0}
+.tutorial-panel details{font-size:12px}.tutorial-panel ol{padding-left:19px;margin:8px 0 0}
+.tutorial-panel li{font-size:12px;margin:4px 0;color:#a6ab9a}.tutorial-panel li.current{color:#ffe0a0}.tutorial-panel li.completed{color:#9bb98f;text-decoration:line-through}
+.tutorial-panel .tutorial-skip{border:none;background:none;box-shadow:none;color:#b9b8a4;padding:2px;font:12px system-ui;text-decoration:underline}
+.tutorial-inline{display:flex;justify-content:space-between;align-items:center;gap:12px;background:#3b462c;border:1px solid #b9a36c;border-radius:5px;padding:8px 12px;flex-shrink:0}
+.tutorial-inline button{flex-shrink:0;font:13px system-ui}
+.campaign-objective{order:-3;background:#213227;border-left:3px solid #b29a60;padding:8px 10px;display:grid;gap:4px;font:12px/1.3 system-ui}
+.campaign-objective strong{color:#daca9d}
+@media(max-width:720px){.mode-grid{grid-template-columns:1fr 1fr}.mode-card{grid-column:span 2}.mode-card.compact{grid-column:span 1}.scenario-preview{grid-template-columns:1fr}.tutorial-panel,.campaign-objective{grid-column:1/-1}.setup-heading{flex-wrap:wrap;gap:7px}.tutorial-inline{flex-wrap:wrap}.mode-card strong{font-size:19px}}
+#mapWorld #nodes .map-node.tutorial-target{outline:2px solid #e8c879;outline-offset:3px;border-radius:12px;box-shadow:0 0 0 4px #b79e5944}
+#mapWorld #nodes .map-node.tutorial-target .place{border-color:#e8c879;background:#473e25;color:#fae3ae}
+@media(prefers-reduced-motion:no-preference){#mapWorld #nodes .map-node.tutorial-target{animation:tutorial-target 1.8s ease-in-out infinite alternate}@keyframes tutorial-target{to{outline-offset:6px;box-shadow:0 0 15px #e6c77e66}}}

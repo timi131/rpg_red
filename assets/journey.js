@@ -18,19 +18,19 @@ function fieldNode(id){
  const i=Number(id.slice(1));
  return {...center(i),id,name:TERRAIN[mapTerrain[i]]?.label+' · '+(col(i)+1)+', '+(row(i)+1),type:'field'};
 }
+function ridgeTerrain(x,y){
+ if(x===21&&y>=3&&y<=6||x===5&&y>=12&&y<=15)return 'road';
+ if(y===9+Math.round(1.6*Math.sin(x/3))&&![3,8,13,19,24].includes(x))return 'water';
+ if((y===12&&x>=3&&x<=13)||(x===3&&y>=6&&y<=12)||(x===8&&y>=7&&y<=12)||(y===4&&x>=9&&x<=23))return 'road';
+ if((x+y*3)%17===0||((x-6)**2+(y-15)**2<5)||((x-20)**2+(y-6)**2<7))return 'forest';
+ if(y===1&&x<10||x===17&&y>8&&y<15||y===16&&x>19)return 'mountain';
+ if(y<=2)return 'snow';
+ if((x-11)**2+(y-8)**2<6)return 'swamp';
+ return 'plain';
+}
 function whiteRidge(){
  setMapDimensions(28,18);
- mapTerrain=Array.from({length:504},(_,i)=>{
-  const x=col(i),y=row(i);
-  if(x===21&&y>=3&&y<=6||x===5&&y>=12&&y<=15)return "road";
-  if(y===9+Math.round(1.6*Math.sin(x/3))&&![3,8,13,19,24].includes(x))return 'water';
-  if((y===12&&x>=3&&x<=13)||(x===3&&y>=6&&y<=12)||(x===8&&y>=7&&y<=12)||(y===4&&x>=9&&x<=23))return 'road';
-  if((x+y*3)%17===0||((x-6)**2+(y-15)**2<5)||((x-20)**2+(y-6)**2<7))return 'forest';
-  if(y===1&&x<10||x===17&&y>8&&y<15||y===16&&x>19)return 'mountain';
-  if(y<=2)return 'snow';
-  if((x-11)**2+(y-8)**2<6)return 'swamp';
-  return 'plain';
- });
+ mapTerrain=Array.from({length:504},(_,i)=>ridgeTerrain(col(i),row(i)));
 }
 function settleMap(connect=false){
  const used=new Set();

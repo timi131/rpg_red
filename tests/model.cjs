@@ -2,7 +2,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 const nodes={},mem={};
 function mock(){return {style:{setProperty(){}},classList:{add(){},remove(){},toggle(){},contains(){return false}},clientWidth:640,clientHeight:412,dataset:{},getContext(){return new Proxy({createRadialGradient(){return {addColorStop(){}}}},{get:(o,k)=>o[k]||(()=>{})})},options:[],children:[],append(x){this.children.push(x)},prepend(){},setAttribute(){},addEventListener(){},replaceChildren(){this.children=[]},getBoundingClientRect(){return {left:0,top:0}},querySelector(){return mock()},showModal(){},close(){}}}
 const document={getElementById:id=>nodes[id]??=mock(),createElement:mock,createElementNS:mock,querySelector:mock,body:mock(),addEventListener(){}};
-const paths=[...fs.readFileSync('index.html','utf8').matchAll(/src="(assets\/[^"?]+)\?/g)].map(m=>m[1]);
+const paths=[...fs.readFileSync('index.html','utf8').matchAll(/<script src="(assets\/[^"?]+)\?/g)].map(m=>m[1]);
 const ctx=vm.createContext({document,window:Object.assign(mock(),{matchMedia:()=>({matches:true})}),localStorage:{getItem:k=>mem[k],setItem:(k,v)=>mem[k]=v},Path2D:class{moveTo(){}lineTo(){}quadraticCurveTo(){}closePath(){}rect(){}},performance:{now:()=>0},requestAnimationFrame:f=>f(999),setTimeout:f=>f(),confirm:()=>true,console,assert});
 vm.runInContext(paths.map(p=>fs.readFileSync(p,'utf8')).join('\n'),ctx);
 vm.runInContext(`
@@ -110,6 +110,27 @@ assert.ok(edge.every(p=>left.some(q=>String(p)===String(q))&&right.some(q=>Strin
 assert.deepEqual(landscapeEdge(0,2,true).map(p=>p[0]),[0,0,0,0,0]);
 const artTerrain=mapTerrain.join(','),artNodes=JSON.stringify(NODES);$('atlas').dataset.key='';paintMapAtlas();assert.equal(mapTerrain.join(','),artTerrain);assert.equal(JSON.stringify(NODES),artNodes);
 console.log('PASS deterministic shared terrain edges, renderer leaves gameplay map intact');
+mainMenu();assert.equal($('startMenu').hidden,false);assert.equal($('startSetup').hidden,true);
+openSetup('tutorial');assert.equal($('setupPeople').hidden,false);assert.equal($('setupHero').hidden,true);
+$('setupNext').onclick();assert.equal($('setupHero').hidden,false);$('setupNext').onclick();assert.equal($('setupMap').hidden,false);
+assert.equal($('scenarioChoice').disabled,true);assert.equal($('scenarioChoice').value,'forest');assert.equal($('scenarioPreviewTitle').textContent,'Изумрудный рубеж');
+startSelectedMode();assert.equal(tutorialActive(),true);assert.equal(currentLesson().key,'city');assert.equal(state.gold,420);
+const t=state.tutorial,cap=getNode(state.playerCapitalId),mine=getNode(t.mine),chest=getNode(t.chest);
+assert.ok(state.explored[square(chest)]&&state.explored[square(mine)]);
+assert.ok(findPath(here(),square(chest),true)?.at(-1).total<=state.moves);
+openCity(cap.id);assert.equal(currentLesson().key,'hire');chooseSite('barracks');
+const price=PEOPLES[nation(cap)].fee[0];townTransaction([price*3],()=>townRecruits(cap,nation(cap)*3,3),'Test recruits');
+assert.equal(currentLesson().key,'build');chooseSite('market');
+const build=$('siteActions').children.find(b=>b.textContent?.startsWith('Построить'));assert.ok(build&&!build.disabled);build.onclick();assert.equal(currentLesson().key,'transfer');
+assert.equal(exchangeTransfer('city',cap.id,'right',nation(cap)*3,0,1),true);render();assert.equal(currentLesson().key,'travel');closeCity();
+saveGame();loadGame();assert.equal(currentLesson().key,'travel');
+const t2=state.tutorial;state.playerPos=t2.chest;render();assert.equal(currentLesson().key,'chest');collectChest(t2.chest);assert.equal(currentLesson().key,'mine');
+state.playerPos=t2.mine;render();startBattle(t2.mine);finishBattle(true);assert.equal(currentLesson().key,'day');
+const enemyPositions=state.kingdoms.filter(k=>k.ai).map(enemyCell);endDay();assert.equal(state.tutorial.complete,true);assert.equal(tutorialActive(),false);
+assert.deepEqual(state.kingdoms.filter(k=>k.ai).map(enemyCell),enemyPositions);
+saveGame();loadGame();assert.equal(state.tutorial.complete,true);
+openSetup('solo');assert.equal($('scenarioChoice').disabled,false);newGame();assert.equal(tutorialActive(),false);
+console.log('PASS menu wizard, eight tutorial milestones based on real mechanics, safe AI, saved progress, normal game');
 $('scenarioChoice').value='auto';newGame();setupSeats();console.log('SNAPSHOT_READY');`,ctx);
 fs.writeFileSync('/tmp/georgrand-snapshot.json',vm.runInContext('JSON.stringify(snapshot())',ctx));
 console.log('PASS model checks');
