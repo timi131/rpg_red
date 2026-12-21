@@ -147,7 +147,7 @@ function refreshTutorial(){
  const target=visible?(['city','hire','build','transfer'].includes(l.key)?state.playerCapitalId:['travel','chest'].includes(l.key)?t.chest:l.key==='mine'?t.mine:null):null;
  for(const b of [...$('nodes').children])b.classList.toggle('tutorial-target',!!target&&b.dataset.nodeId===target);
  $('tutorialPanel').hidden=!visible;
- $('campaignObjective').hidden=visible||editorMode;
+ $('campaignObjective').hidden=visible||editorMode||storyActive();
  const alive=state.kingdoms.filter(k=>k.alive&&!isPlayerOwner(k.id)).length;
  $('objectiveText').textContent=state.won?'Победа! Все столицы соперников захвачены.':state.lost?'Поход завершён.':('Захвати столицы соперников. Осталось: '+alive+'.');
  if(visible){

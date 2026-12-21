@@ -140,7 +140,7 @@ assert.equal(storyGoals().length,3);assert.equal(state.story.result,null);assert
 assert.equal(setupSeats(),false);toggleEditor();assert.equal(editorMode,false);
 const storyRivals=state.kingdoms.filter(k=>k.ai).map(enemyCell);endDay();assert.deepEqual(state.kingdoms.filter(k=>k.ai).map(enemyCell),storyRivals);
 assert.equal(storySaveData().state.day,2);
-openCity(state.playerCapitalId);chooseSite('market');$('siteActions').children.find(b=>b.textContent?.startsWith('Построить')).onclick();closeCity();
+openCity(state.playerCapitalId);assert.equal($('campaignObjective').hidden,true);chooseSite('market');$('siteActions').children.find(b=>b.textContent?.startsWith('Построить')).onclick();closeCity();
 assert.equal(storyGoals()[0].done,true);
 assert.equal(state.won,false);saveGame();loadGame();assert.equal(storyGoals()[0].done,true);
 function winStoryNode(id){state.playerPos=id;render();startBattle(id);finishBattle(true);}
