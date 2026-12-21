@@ -24,7 +24,7 @@ function centerHero(){
  applyMapTransform();
 }
 $('locate').onclick=centerHero;
-$('kingdomTab').onclick=()=>$('kingdomDialog').showModal();
+$('kingdomTab').onclick=()=>{renderDiplomacy();$('kingdomDialog').showModal()};
 $('closeKingdoms').onclick=()=>$('kingdomDialog').close();
 $('resume').onclick=loadGame;
 $('mapHelp').onclick=()=>$('guide').showModal();

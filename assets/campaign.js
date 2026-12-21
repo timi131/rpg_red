@@ -47,18 +47,18 @@ function aiReveal(k,h){
 }
 function aiStrength(h){return (h.ranks||[]).reduce((s,c)=>{const u=species(c);return s+u.power*(1+u.armor/200)},0)*(1+Math.min(.4,((h.level||1)-1)*.04)+(h.runes?.12:0))||h.army||0}
 function aiHumanAt(i){
- const active=here()===i?{power:state.troops+3,active:true}:null;
+ const active=here()===i?{power:state.troops+3,active:true,owner:state.playerKingdomId}:null;
  if(active)return active;
- for(const r of state.roster||[])if(square(getNode(r.pos))===i)return {power:r.troops+3,active:false};
+ for(const r of state.roster||[])if(square(getNode(r.pos))===i)return {power:r.troops+3,active:false,owner:state.playerKingdomId};
  for(const seat of state.seats||[])if(seat.playerKingdomId!==state.playerKingdomId)
-  for(const r of seat.roster||[])if(square(getNode(r.pos))===i)return {power:r.troops+3,active:false};
+  for(const r of seat.roster||[])if(square(getNode(r.pos))===i)return {power:r.troops+3,active:false,owner:seat.playerKingdomId};
  return null;
 }
 function aiGuard(k,n){
- const d=state.nodes[n.id],enemy=d.owner&&d.owner!==k.id;
+ const d=state.nodes[n.id],enemy=d.owner&&diplomacyCanAttack(k.id,d.owner);
  const wall=n.type==='town'&&enemy?(townData(n).level.wall||0)*6:0;
- const hero=aiCommanderAt(square(n),k),human=aiHumanAt(square(n));
- return Math.max(0,(d.guard||0)+(enemy?(d.garrison||0)+wall:0))+(hero?aiStrength(hero.h):0)+(human?.power||0);
+ const hero=hostileCommanderAt(square(n),k.id),human=aiHumanAt(square(n));
+ return Math.max(0,(d.guard||0)+(enemy?(d.garrison||0)+wall:0))+(hero?aiStrength(hero.h):0)+(human&&diplomacyCanAttack(k.id,human.owner)?human.power:0);
 }
 function aiPay(k,p){if(!p||k.gold<(p[0]||0)||k.wood<(p[1]||0)||k.crystal<(p[2]||0))return false;k.gold-=p[0]||0;k.wood-=p[1]||0;k.crystal-=p[2]||0;return true}
 function aiOwnedTowns(k){return NODES.filter(n=>n.type==='town'&&state.nodes[n.id]?.owner===k.id)}
@@ -139,7 +139,8 @@ function aiRoutes(k,h){
 function aiRisk(doc){return doc.risk*(campaignDifficulty()<1?1.18:campaignDifficulty()>1?.9:1)}
 function aiTargetScore(k,h,n,doc,dist){
  const d=state.nodes[n.id],from=enemyCell(h),i=square(n);
- if(d.owner===k.id||!k.scouted[i]||!Number.isFinite(dist))return -Infinity;
+ if(d.owner===k.id||d.owner&&!diplomacyCanAttack(k.id,d.owner)||!k.scouted[i]||!Number.isFinite(dist))return -Infinity;
+ const occupant=aiCommanderAt(i,k),human=aiHumanAt(i);if(occupant&&!diplomacyCanAttack(k.id,occupant.k.id)||human&&!diplomacyCanAttack(k.id,human.owner))return -Infinity;
  if(storyActive()&&Object.values(state.story.targets).includes(n.id)&&n.type==='artifact')return -Infinity;
  let value=0;
  if(['gold','wood','crystal'].includes(n.type))value=doc.mine+(n.type==='gold'?5:n.type==='wood'&&k.wood<4?5:n.type==='crystal'&&(k.doctrine==='mage'||k.crystal<2)?8:0);
@@ -155,8 +156,10 @@ function aiChoose(k,h,doc,routes){
  const from=enemyCell(h),{dist,blocked}=routes,capital=getNode(k.capitalId),home=square(capital),strength=aiStrength(h);
  const towns=aiOwnedTowns(k).filter(n=>dist.has(square(n))).sort((a,b)=>dist.get(square(a))-dist.get(square(b)));
  const closest=towns[0],weak=h.army<5||strength<7;
- const humans=state.roster.map((r,i)=>({i:square(rosterPosition(r,i)),power:r.troops+3}));
- const threats=[...humans,...state.kingdoms.filter(x=>x.ai&&x.alive&&x!==k).flatMap(x=>aiCommanders(x).map(r=>({i:enemyCell(r),power:aiStrength(r)})))].filter(t=>k.scouted[t.i]&&aiDistance(t.i,from)<=4&&t.power>strength*1.25);
+ const humans=diplomacyCanAttack(k.id,state.playerKingdomId)?state.roster.map((r,i)=>({i:square(rosterPosition(r,i)),power:r.troops+3})):[];
+ for(const seat of state.seats||[])if(seat.playerKingdomId!==state.playerKingdomId&&diplomacyCanAttack(k.id,seat.playerKingdomId))for(const r of seat.roster||[])humans.push({i:square(getNode(r.pos)),power:r.troops+3});
+ const rivals=state.kingdoms.filter(x=>x.ai&&x.alive&&x!==k&&diplomacyCanAttack(k.id,x.id)).flatMap(x=>aiCommanders(x).filter(r=>r.army>0).map(r=>({i:enemyCell(r),power:aiStrength(r)})));
+ const threats=[...humans,...rivals].filter(t=>k.scouted[t.i]&&aiDistance(t.i,from)<=4&&t.power>strength*1.25);
  if(threats.length&&closest&&from!==square(closest)&&aiDistance(square(closest),threats[0].i)>aiDistance(from,threats[0].i))return {i:square(closest),mission:'Отход от превосходящей армии'};
  if(threats.length&&from!==home){
   const threat=threats[0],safe=[...dist].filter(([i,d])=>d>0&&d<=8&&!blocked.has(i)&&aiDistance(i,threat.i)>aiDistance(from,threat.i)).sort((a,b)=>aiDistance(b[0],threat.i)-aiDistance(a[0],threat.i)||a[1]-b[1])[0];
@@ -164,7 +167,7 @@ function aiChoose(k,h,doc,routes){
  }
  if(closest&&(weak||h.army<25&&state.day%4===0&&dist.get(square(closest))<=14&&state.nodes[closest.id].garrison>=(k.doctrine==='guardian'?14:9)))return {i:square(closest),mission:'Пополнение армии'};
  if(k.scouted[home]&&dist.has(home)&&aiDistance(from,home)>2){
-  const threat=[...state.kingdoms.filter(x=>x.ai&&x.alive&&x!==k).flatMap(x=>aiCommanders(x).map(enemyCell)),...humans.map(h=>h.i)].some(i=>k.scouted[i]&&aiDistance(i,home)<=3);
+  const threat=[...rivals.map(r=>r.i),...humans.map(h=>h.i)].some(i=>k.scouted[i]&&aiDistance(i,home)<=3);
   if(threat&&k.doctrine==='guardian')return {i:home,mission:'Защита столицы'};
  }
  const targets=NODES.map(n=>({n,i:square(n),score:aiTargetScore(k,h,n,doc,dist.get(square(n)))})).filter(t=>Number.isFinite(t.score)).sort((a,b)=>b.score-a.score||a.i-b.i);
@@ -176,6 +179,7 @@ function aiChoose(k,h,doc,routes){
    if(!best||score>best.score)best={i:player,score,attack:true};
   }
  }
+ for(const rival of rivals){const d=dist.get(rival.i);if(k.scouted[rival.i]&&Number.isFinite(d)&&rival.i!==from&&!aiHumanAt(rival.i)&&strength>=rival.power*aiRisk(doc)){const score=(k.doctrine==='conqueror'?28:k.doctrine==='guardian'?18:12)-d*.35;if(!best||score>best.score)best={i:rival.i,score,attack:'rival'}}}
  // Frontier is a known safe cell adjacent to unrevealed ground, not a
  // preselected destination in unexplored territory.
  let frontier=null;
@@ -187,7 +191,7 @@ function aiChoose(k,h,doc,routes){
   const score=doc.scout+unseen*.6-d*.27+(h===k.deputy?5:0);
   if(!frontier||score>frontier.score)frontier={i,score};
  }
- if(best&&(!frontier||best.score>=frontier.score))return {i:best.i,mission:best.attack?'Перехват героя':best.n.type==='town'?'Захват города':best.n.type==='chest'?'Поиск сокровищ':'Захват владений'};
+ if(best&&(!frontier||best.score>=frontier.score))return {i:best.i,mission:best.attack==='rival'?'Перехват армии':best.attack?'Перехват героя':best.n.type==='town'?'Захват города':best.n.type==='chest'?'Поиск сокровищ':'Захват владений'};
  if(frontier)return {i:frontier.i,mission:'Разведка'};
  if(closest&&from!==square(closest))return {i:square(closest),mission:'Возвращение в город'};
  return {i:from,mission:'Оборона'};
@@ -209,26 +213,26 @@ function aiRetreat(k,h){
 }
 function aiResolve(k,h,n){
  const d=state.nodes[n.id],old=kingdomById(d.owner);
- if(d.owner===k.id)return;
+ if(d.owner===k.id||d.owner&&!diplomacyCanAttack(k.id,d.owner))return;
  const defense=aiGuard(k,n);
  if(aiStrength(h)<defense*aiRisk(aiDoctrine(k)))return;
  const human=aiHumanAt(square(n));if(human)return;
  const rival=aiCommanderAt(square(n),k);
- if(rival){aiLose(rival.h,Math.max(1,Math.ceil(rival.h.army*.65)));aiRetreat(rival.k,rival.h)}
+ if(rival){if(!diplomacyCanAttack(k.id,rival.k.id)||!resolveRivalBattle(k,h,rival))return}
  if(n.type==='chest'){
   if(!d.found){d.found=true;k.gold+=60;h.xp+=25}
   return;
  }
  aiLose(h,Math.min(Math.max(0,h.army-1),Math.ceil(defense*.30)));
  const leave=Math.min(n.type==='town'?5:2,Math.max(0,h.army-3));
- d.owner=k.id;d.guard=0;d.reserve=h.ranks.splice(0,leave);d.garrison=leave;h.army=h.ranks.length;
+ recordConquest(n,d.owner,k.id);d.owner=k.id;d.guard=0;d.reserve=h.ranks.splice(0,leave);d.garrison=leave;h.army=h.ranks.length;
  h.xp+=25+Math.ceil(defense*3);
  if(old?.capitalId===n.id){
   old.alive=false;old.army=0;if(old.ranks)old.ranks=[];if(old.deputy){old.deputy.army=0;old.deputy.ranks=[]}
   if(isPlayerOwner(old.id)){state.lost=true;showToast('Столица захвачена. Поход окончен.')}
   // Remaining holdings become neutral rather than generating income for a fallen realm.
   for(const q of Object.values(state.nodes))if(q.owner===old.id){q.owner=null;q.guard=Math.max(q.guard||0,q.garrison||0);q.garrison=0;q.reserve=[]}
-  log('Столица королевства «'+old.name+'» пала.');
+  recordFall(old);log('Столица королевства «'+old.name+'» пала.');
  }
  if(state.explored[square(n)]||isPlayerOwner(old?.id))log(k.name+' заняло '+n.name);
 }
@@ -249,6 +253,7 @@ function runCampaignAI(k){
   if(step){h.facing=riderDirection(col(step.i)-col(from),row(step.i)-row(from),h.facing);h.cell=step.i}
   aiReveal(k,h);
   if(h.cell===choice.i){
+   if(choice.mission==='Перехват армии')resolveRivalBattle(k,h,hostileCommanderAt(h.cell,k.id));
    const n=landmark(h.cell);if(n&&['Захват города','Захват владений','Поиск сокровищ'].includes(choice.mission))aiResolve(k,h,n);
    if(h.mission==='Разведка'&&h.cell!==from)h.xp+=8;
    h.goal=null;
@@ -271,10 +276,10 @@ function drawEnemyHeroes(){
 }
 function encounterEnemy(all=false){
  if(battle||editorMode||state.lost||state.won||storyGrace()||tutorialActive())return false;
- let e=aiCommanderAt(here());
+ let e=hostileCommanderAt(here());
  if(!e&&all){
-  const index=state.roster.findIndex((r,i)=>i!==state.activeIndex&&aiCommanderAt(square(getNode(r.pos))));
-  if(index>=0){switchHero(index,{quiet:true,encounter:false});e=aiCommanderAt(here());}
+  const index=state.roster.findIndex((r,i)=>i!==state.activeIndex&&hostileCommanderAt(square(getNode(r.pos))));
+  if(index>=0){switchHero(index,{quiet:true,encounter:false});e=hostileCommanderAt(here());}
  }
  if(!e)return false;
  if($('cityModal').classList.contains('open'))closeCity();

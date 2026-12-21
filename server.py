@@ -97,7 +97,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.respond(404, {"error": "room"})
             return self.respond(200, {"seat": seat, "rev": row[2], "turn": row[3], "save": json.loads(row[4])})
         path = self.path.split("?", 1)[0]
-        if path in ("/", "/index.html", "/play-4.4.1.html", "/play-4.4.2.html", "/play-4.4.3.html", "/play-4.5.html", "/play-4.5.1.html", "/manifest.webmanifest", "/service-worker.js"):
+        if path in ("/", "/index.html", "/play-4.4.1.html", "/play-4.4.2.html", "/play-4.4.3.html", "/play-4.5.html", "/play-4.5.1.html", "/play-4.6.html", "/manifest.webmanifest", "/service-worker.js"):
             file = ROOT / (path.lstrip("/") or "index.html")
         elif re.fullmatch(r"/assets/[a-zA-Z0-9_.-]+\.(?:js|css|png|jpg|webp|svg)", path):
             file = ROOT / path.lstrip("/")

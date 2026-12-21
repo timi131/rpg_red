@@ -331,3 +331,20 @@ $('quickStart').onclick();assert.equal(state.day,1);assert.equal($('launchOverla
 assert.equal($('setupError').hidden,true);
 console.log('PASS synchronous startup with paused RAF, failing preview, lite canvas, campaign, failure/retry, absent canvas');
 `,ctx);
+
+vm.runInContext(`
+
+battle=null;editorMode=false;newGame();const dA=playerKingdom(),dB=state.kingdoms.find(k=>k.ai);state.gold=1000;syncPlayerKingdom();const dR=dipRelation(dA.id,dB.id);
+assert.equal(dR.status,'war');assert.equal(diplomacyAction(dB.id,'peace'),false);assert.equal(diplomacyAction(dB.id,'truce'),true);assert.equal(state.gold,925);assert.equal(dR.status,'truce');assert.equal(diplomacyCanAttack(dA.id,dB.id),false);
+assert.equal(startBattle(dB.capitalId),false);assert.equal(battle,null);assert.equal(diplomacyAction(dB.id,'peace'),true);assert.equal(dR.status,'peace');assert.equal(diplomacyAction(dB.id,'trade'),true);assert.equal(diplomacyTradeIncome(dA),18);assert.equal(diplomacyTradeIncome(dB),18);assert.equal(diplomacyAction(dB.id,'alliance'),false);
+assert.equal(diplomacyAction(dB.id,'gift'),true);assert.equal(diplomacyAction(dB.id,'gift'),true);assert.equal(diplomacyAction(dB.id,'alliance'),true);assert.equal(dR.status,'alliance');
+aiInit(dB);dB.cell=here();assert.equal(encounterEnemy(),false);assert.equal(aiTargetScore(dB,dB,getNode(dA.capitalId),aiDoctrine(dB),0),-Infinity);
+const dCity=getNode(dB.capitalId);assert.equal(territoryOwners()[square(dCity)],dB.id);state.nodes[dCity.id].owner=dA.id;assert.equal(territoryOwners()[square(dCity)],dA.id);state.nodes[dCity.id].owner=dB.id;
+saveGame();loadGame();assert.equal(dipRelation(dA.id,dB.id).status,'alliance');assert.equal(diplomacyTradeIncome(playerKingdom()),18);assert.ok(state.worldJournal.length>=5);assert.equal(diplomacyAction(dB.id,'war'),true);assert.equal(dipRelation(dA.id,dB.id).trade,false);assert.equal(diplomacyCanAttack(dA.id,dB.id),true);
+assert.equal(diplomacyAction(dB.id,'truce'),true);state.day=dipRelation(dA.id,dB.id).until;diplomacyExpireTruces();assert.equal(dipRelation(dA.id,dB.id).status,'war');
+delete state.diplomacy;delete state.worldJournal;diplomacyInit();assert.equal(dipRelation(dA.id,dB.id).status,'war');assert.deepEqual(state.worldJournal,[]);renderDiplomacy();assert.ok($('diplomacyPanel').children.length>=2);
+const foes=state.kingdoms.filter(k=>k.ai);if(foes.length>=2){const [f1,f2]=foes;aiInit(f1);aiInit(f2);f1.ranks=Array(40).fill(enlistCode(nation(getNode(f1.capitalId)),1));f1.army=40;f2.ranks=Array(4).fill(enlistCode(nation(getNode(f2.capitalId)),1));f2.army=4;assert.equal(resolveRivalBattle(f1,f1,{k:f2,h:f2}),true);assert.ok(f2.army<4);assert.ok(state.worldJournal.some(e=>e.kind==='battle'));changeRelation(f1,f2,'peace','test');const count=f2.army;assert.equal(resolveRivalBattle(f1,f1,{k:f2,h:f2}),false);assert.equal(f2.army,count);}
+for(const key of Object.keys(state.diplomacy))assert.ok(!/["'<>&]/.test(key));
+console.log('PASS diplomacy cost/trust/trade, treaty attack restrictions, AI field battles, territory changes, truce expiry, save migration, server-safe keys');
+
+`,ctx);

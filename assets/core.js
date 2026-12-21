@@ -112,7 +112,7 @@ function setupKingdoms(){
   }
   if(faction){d.owner=faction.id;d.guard=0;d.garrison=faction.ai?6:0}
  });
- syncPlayerKingdom();
+ syncPlayerKingdom();diplomacyInit();
 }
 function renderKingdomPanel(){
  const panel=$('kingdomPanel');if(!panel||!state)return;
@@ -133,6 +133,7 @@ function renderKingdomPanel(){
    const report=document.createElement('small');report.className='kingdom-report';report.textContent='Героев: '+aiCommanders(k).length+' · '+(k.mission||'Подготовка')+' · Ур. '+(k.level||1);card.append(report)}
   panel.append(card);
  });
+ if($('kingdomDialog').open)renderDiplomacy();
 }
 function newGame(options={}){
  if(typeof online!=='undefined'&&online)return;
@@ -428,7 +429,7 @@ function render(){
  plan=null;
  const active=state.roster[state.activeIndex];
  active.pos=state.playerPos;active.points=state.moves;
- if(!editorMode)for(const r of state.roster)uncover(square(getNode(r.pos)),r);
+ if(!editorMode){for(const r of state.roster)uncover(square(getNode(r.pos)),r);diplomacyVision();}
  
  const h=heroById(state.hero);$('heroFace').innerHTML=figure(h.id);$('heroName').textContent=h.name;$('heroSkill').textContent=h.skill;
  $('gold').textContent=state.gold;$('wood').textContent=state.wood;$('crystal').textContent=state.crystal;$('troops').textContent=state.troops;$('day').textContent=state.day;
@@ -437,7 +438,7 @@ function render(){
  $('mapStatus').textContent=editorMode?NODES.length+' объектов':'Движение · '+state.moves+' / '+daily(state.hero);
  $('mapCanvas').classList.toggle('editor',editorMode);
  if(!Number.isInteger(active.goal))plan=null;
- renderTerrain();drawRoutes();
+ renderTerrain();paintTerritory();drawRoutes();
  $('nodes').replaceChildren();
  NODES.forEach(n=>{
   if(!editorMode&&!state.explored[square(n)])return;
@@ -485,6 +486,7 @@ function showNodeAction(id){
  $('actionText').textContent=n.desc+(isPlayerOwner(d.owner)?` Сейчас под твоим контролем. Гарнизон: ${d.garrison}.`:d.owner?` Территория королевства «${kingdomLabel(d.owner)}». Гарнизон: ${d.garrison}.` :d.guard>0?` Охрана: ${d.guard} отрядов.`:'');
  const box=$('actionButtons');box.innerHTML='';
  const add=(txt,fn,cls='')=>{const b=document.createElement('button');b.textContent=txt;if(cls)b.className=cls;b.onclick=fn;box.append(b)};
+ if(at&&d.owner&&!isPlayerOwner(d.owner)&&!diplomacyCanAttack(state.playerKingdomId,d.owner)){ $('actionText').textContent+=' · '+DIP_LABEL[dipRelation(state.playerKingdomId,d.owner).status];add('Дипломатия',()=>$('kingdomTab').onclick(),'primary');return; }
  if(at)adventureActions(n,d,add);
  if(n.type==='town'&&isPlayerOwner(d.owner))add('Открыть город',()=>openCity(n.id),'primary');
  if(at&&n.type==='town'&&!isPlayerOwner(d.owner))add(n.free?'Атаковать город':'Атаковать столицу',()=>startBattle(id),'primary');
@@ -619,6 +621,7 @@ function reinforce(id){
 }
 function startBattle(id,opts={}){
  const n=getNode(id),d=state.nodes[id]||{},h=heroById(state.hero);
+ if(!diplomacyCanAttack(state.playerKingdomId,opts.enemyHero?opts.kingdom:d.owner)){showToast('Действует договор. Объяви войну в дипломатии.');return false}
  const defendingKingdom=kingdomById(d.owner);
  let power=opts.enemyHero?(state.enemyStrength||9):(defendingKingdom?Math.max(d.guard||0,Math.ceil((d.garrison||0)/2),defendingKingdom.ai?0:Math.ceil((defendingKingdom.army||0)/5),defendingKingdom.ai?3:6):(d.guard||6));
  if(n.type==='camp'&&!opts.enemyHero)power=10;
@@ -902,10 +905,10 @@ function finishBattle(win){
   const casualties=battle.units.filter(u=>!u.enemy).flatMap(u=>Array(u.count-countOf(u)).fill(u.code));
   for(const k of casualties){const i=roster.ranks.indexOf(k);if(i>=0&&roster.ranks.length>1)roster.ranks.splice(i,1)}
   state.troops=roster.ranks.length;
-  if(battle.enemyHero){gainXP(40+Math.min(160,8*battle.enemyPower));const k=kingdomById(battle.enemyKingdom);if(k){aiInit(k);const h=battle.enemyCommander==='deputy'?k.deputy:k;if(h){aiBattleLosses(h,battle.units,true);aiRetreat(k,h)}}state.enemyStrength=Math.max(5,(state.enemyStrength||9)-2);state.enemyPos='enemycamp';state.gold+=75;log('Вражеский герой разбит и отступает. Найдено 75 золотых.');state.roster[state.activeIndex].troops=state.troops;state.roster[state.activeIndex].hp=state.playerHp;syncPlayerKingdom();battle=null;actionNode=null;render();return}
-  d.guard=0;d.owner=state.playerKingdomId;d.garrison=Math.max(4,h.id==='adelin'?7:5);
+  if(battle.enemyHero){gainXP(40+Math.min(160,8*battle.enemyPower));const k=kingdomById(battle.enemyKingdom);if(k){aiInit(k);const h=battle.enemyCommander==='deputy'?k.deputy:k;if(h){aiBattleLosses(h,battle.units,true);aiRetreat(k,h);worldEvent('battle',playerKingdom().name+' разбило армию '+k.name+'.')}}state.enemyStrength=Math.max(5,(state.enemyStrength||9)-2);state.enemyPos='enemycamp';state.gold+=75;log('Вражеский герой разбит и отступает. Найдено 75 золотых.');state.roster[state.activeIndex].troops=state.troops;state.roster[state.activeIndex].hp=state.playerHp;syncPlayerKingdom();battle=null;actionNode=null;render();return}
+  d.guard=0;d.owner=state.playerKingdomId;recordConquest(n,oldOwner,d.owner);d.garrison=Math.max(4,h.id==='adelin'?7:5);
   const defeated=kingdomById(oldOwner);
-  if(defeated&&defeated.capitalId===id){defeated.alive=false;defeated.army=0;defeated.ranks=[];if(defeated.deputy){defeated.deputy.army=0;defeated.deputy.ranks=[];}log(`Столица пала! Королевство «${defeated.name}» потеряло свою корону.`)}
+  if(defeated&&defeated.capitalId===id){defeated.alive=false;defeated.army=0;defeated.ranks=[];if(defeated.deputy){defeated.deputy.army=0;defeated.deputy.ranks=[];}recordFall(defeated);for(const q of Object.values(state.nodes))if(q.owner===defeated.id){q.owner=null;q.guard=Math.max(q.guard||0,q.garrison||0);q.garrison=0;q.reserve=[]}log(`Столица пала! Королевство «${defeated.name}» потеряло свою корону.`)}
   if(h.id==='morveina')state.troops+=2;
   syncPlayerKingdom();
   if(n.type==='ruins'){state.crystal+=1;state.gold+=30;log('Древние камни очищены. Найден кристалл и 30 золотых.')}
@@ -949,7 +952,7 @@ function kingdomIncome(k){
   if(n.type==='wood')income.wood+=n.rate||2;
   if(n.type==='crystal')income.crystal+=n.rate||1;
  });
- income.gold+=realmTalentIncome(k);
+ income.gold+=realmTalentIncome(k)+diplomacyTradeIncome(k);
  k.gold+=income.gold;k.wood+=income.wood;k.crystal+=income.crystal;
  return income;
 }
@@ -966,7 +969,7 @@ function randomEvent(){
 function endDay(){
  if(state.seats){multiplayerEnd();return}
  if(state.won||state.lost)return;
- syncPlayerKingdom();
+ syncPlayerKingdom();diplomacyDay();
  const playerIncome=kingdomIncome(playerKingdom());
  state.gold=playerKingdom().gold;state.wood=playerKingdom().wood;state.crystal=playerKingdom().crystal;
  log(`Начался новый день. Твои владения принесли: +${playerIncome.gold} золота, +${playerIncome.wood} древесины, +${playerIncome.crystal} кристаллов.`);
@@ -975,7 +978,7 @@ function endDay(){
   if(income.gold+income.wood+income.crystal>0)log(`Королевство «${k.name}» получило доход: +${income.gold} золота, +${income.wood} древесины, +${income.crystal} кристаллов.`);
   if(!tutorialActive()&&!storyGrace())runKingdomAI(k);
  });
- if(!tutorialActive()&&!storyGrace()){randomEvent();adventureDay();}syncPlayerKingdom();state.day++;weeklyMuster();for(const r of state.roster){r.points=daily(r.id);restMana(r)}state.moves=daily(state.hero);state.roster[state.activeIndex].pos=state.playerPos;state.roster[state.activeIndex].troops=state.troops;state.roster[state.activeIndex].hp=state.playerHp;actionNode=null;render();if(storyActive())storyCheckpoint();if(!storyGrace())encounterEnemy(true);
+ if(!tutorialActive()&&!storyGrace()){randomEvent();adventureDay();}syncPlayerKingdom();state.day++;diplomacyExpireTruces();weeklyMuster();for(const r of state.roster){r.points=daily(r.id);restMana(r)}state.moves=daily(state.hero);state.roster[state.activeIndex].pos=state.playerPos;state.roster[state.activeIndex].troops=state.troops;state.roster[state.activeIndex].hp=state.playerHp;actionNode=null;render();if(storyActive())storyCheckpoint();if(!storyGrace())encounterEnemy(true);
 }
 function writeGameSave(key){if(state.roster?.[state.activeIndex]){state.roster[state.activeIndex].pos=state.playerPos;state.roster[state.activeIndex].troops=state.troops;state.roster[state.activeIndex].hp=state.playerHp}syncPlayerKingdom();state.terrain=[...mapTerrain];localStorage.setItem(key,JSON.stringify({state,map:mapData()}));}
 function saveGame(){try{writeGameSave(storyActive()?STORY_SAVE:'georgrand10');showToast('Сохранение записано в этом браузере.')}catch(e){showToast('Не удалось записать сохранение.')}}
@@ -983,7 +986,7 @@ function loadGame(remoteSave=null){
  try{const raw=remoteSave&&typeof remoteSave==='object'&&remoteSave.state?JSON.stringify(remoteSave):localStorage.getItem(storyActive()?STORY_SAVE:'georgrand10');if(!raw){showToast('Сохранение не найдено.');return}
  const saved=JSON.parse(raw);state=saved.state||saved;if(saved.map){const data=validateMapData(saved.map);NODES=JSON.parse(JSON.stringify(data.nodes));NODES.filter(n=>n.type==='town').forEach((n,i)=>{if(!PEOPLES[n.people])n.people=i%6});setMapDimensions(data.grid?.columns||14,data.grid?.rows||9);mapTerrain=Array.isArray(data.terrain)&&data.terrain.length===GRID_COLS*GRID_ROWS?[...data.terrain]:Array(GRID_COLS*GRID_ROWS).fill('plain');worldSettings={...worldSettings,...(data.settings||{})};currentMapName=data.name||'Моя карта'}else{currentMapName='Моя карта';if(Array.isArray(state.terrain)&&state.terrain.length===126)mapTerrain=[...state.terrain]}$('mapNameInput').value=currentMapName;selectedHero=heroById(state.hero);state.roster=state.roster||[{id:state.hero,pos:state.playerPos,troops:state.troops,hp:state.playerHp,artifacts:[]}];state.activeIndex=state.activeIndex||0;
  if(!state.kingdoms||!state.kingdoms.length){setupKingdoms()}else{state.playerKingdomId=state.playerKingdomId||state.kingdoms[0].id;state.playerCapitalId=state.playerCapitalId||state.kingdoms[0].capitalId;const pk=playerKingdom();if(pk){state.gold=pk.gold;state.wood=pk.wood;state.crystal=pk.crystal}}
- document.body.classList.remove('gg-menu','gg-setup');$('heroSelect').classList.remove('active');$('gameScreen').classList.add('active');$('resources').hidden=false;$('gameTools').hidden=false;actionNode=null;settleMap();startJourney(false);log('Сохранение загружено.');render();requestAnimationFrame(centerHero);showToast('Партия восстановлена.')}catch(e){showToast('Не удалось загрузить сохранение.')}
+ document.body.classList.remove('gg-menu','gg-setup');$('heroSelect').classList.remove('active');$('gameScreen').classList.add('active');$('resources').hidden=false;$('gameTools').hidden=false;actionNode=null;settleMap();diplomacyInit();startJourney(false);log('Сохранение загружено.');render();requestAnimationFrame(centerHero);showToast('Партия восстановлена.')}catch(e){showToast('Не удалось загрузить сохранение.')}
 }
 function help(){showToast('Перетаскивай карту мышью или пальцем. Используй +/− или колесо для масштаба. У каждого королевства есть своя столица, цвет, казна и армия. Каждый день фракции получают доход, нанимают бойцов и борются за шахты. В редакторе можно создавать собственные карты.')}
 $('startGame').onclick=newGame;$('endDay').onclick=endDay;$('saveBtn').onclick=saveGame;$('loadBtn').onclick=loadGame;$('mapHelp').onclick=help;
@@ -1079,7 +1082,7 @@ function centerHero(){
  applyMapTransform();
 }
 $('locate').onclick=centerHero;
-$('kingdomTab').onclick=()=>$('kingdomDialog').showModal();
+$('kingdomTab').onclick=()=>{renderDiplomacy();$('kingdomDialog').showModal()};
 $('closeKingdoms').onclick=()=>$('kingdomDialog').close();
 $('resume').onclick=loadGame;
 $('mapHelp').onclick=()=>$('guide').showModal();
@@ -1190,7 +1193,7 @@ function findPath(from,to,known=true){
   }
   if(known&&i!==from){
    const n=landmark(i),d=n&&state.nodes[n.id];
-   if(d&&(d.guard>0||d.owner&&!isPlayerOwner(d.owner)))continue;
+   if(d&&((!d.owner&&d.guard>0)||(d.owner&&!isPlayerOwner(d.owner)&&diplomacyCanAttack(state.playerKingdomId,d.owner))))continue;
   }
   for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
    const x=col(i),y=row(i),j=cellAt(x+dx,y+dy);
@@ -1274,7 +1277,7 @@ async function travel(){
    $('mapStatus').textContent='Движение · '+state.moves+' / '+daily(state.hero);
    $('actionText').textContent=getNode(state.playerPos).name+' · осталось '+state.moves+' очк.';
    drawRoutes();
-   if(aiCommanderAt(step.i)){last=step;n=landmark(step.i);break}
+   if(hostileCommanderAt(step.i)){last=step;n=landmark(step.i);break}
   }
   if(last.i===goal)delete r.goal;
   actionNode=n?.id||null;
@@ -1330,9 +1333,11 @@ function miniMap(){
  if(!state?.explored||editorMode)return;
  const m=$('miniMap'),ctx=m.getContext('2d'),w=m.width/GRID_COLS,h=m.height/GRID_ROWS;if(!ctx)return;
  const colors=currentStoryMap()?.palette||{water:'#528fa5',forest:'#255642',mountain:'#806f60',road:'#e7ca82',swamp:'#617448',plain:'#9fa96d',snow:'#dde0d7',cave:'#59606e'};
+ const borders=state.showTerritory!==false?territoryOwners():[];
  mapTerrain.forEach((t,i)=>{
   ctx.fillStyle=state.explored[i]?colors[t]:'#081b20';
   ctx.fillRect(col(i)*w,row(i)*h,w+1,h+1);
+  if(state.explored[i]&&borders[i]){ctx.globalAlpha=.42;ctx.fillStyle=kingdomColor(borders[i]);ctx.fillRect(col(i)*w,row(i)*h,w+1,h+1);ctx.globalAlpha=1}
  });
  for(const n of NODES)if(state.explored[square(n)]){
   ctx.fillStyle=state.nodes[n.id]?.owner?kingdomColor(state.nodes[n.id].owner):'#766f5d';ctx.fillRect(n.x*m.width/100-3,n.y*m.height/100-3,6,6);
@@ -2206,6 +2211,183 @@ $('bookClose').onclick=()=>$('book').close();
 $('bookOpen').onclick=openBook;$('bookInfo').onclick=openBook;
 
 
+// assets/diplomacy.js
+// Relations and territorial control are derived from the same authoritative world state.
+const DIP_LABEL={war:'Война',truce:'Перемирие',peace:'Мир',alliance:'Союз'};
+const DIP_COST={truce:75,peace:100,gift:60,trade:40,alliance:80,war:0,untrade:0};
+function dipKey(a,b){return 'r:'+ [a,b].map(x=>encodeURIComponent(String(x)).replace(/~/g,'%7E').replace(/'/g,'%27')).sort().join('~')}
+function diplomacyInit(){
+ if(!state)return;
+ if(!state.diplomacy||typeof state.diplomacy!=='object'||Array.isArray(state.diplomacy))state.diplomacy={};
+ if(!Array.isArray(state.worldJournal))state.worldJournal=[];
+ for(let i=0;i<state.kingdoms.length;i++)for(let j=i+1;j<state.kingdoms.length;j++){
+  const a=state.kingdoms[i],b=state.kingdoms[j],key=dipKey(a.id,b.id);let r=state.diplomacy[key];
+  if(!r||!Object.hasOwn(DIP_LABEL,r.status))r=state.diplomacy[key]={status:'war',trust:-25,trade:false,until:0,changed:1};
+  r.trust=Math.max(-100,Math.min(100,Number(r.trust)||0));r.trade=!!r.trade&&['peace','alliance'].includes(r.status);
+ }
+}
+function dipRelation(a,b){return state?.diplomacy?.[dipKey(a,b)]||{status:'war',trust:-25,trade:false,until:0,changed:1}}
+function diplomacyCanAttack(a,b){return !b||a!==b&&dipRelation(a,b).status==='war'}
+function diplomacyEnabled(){return !tutorialActive()&&!storyActive()}
+function worldEvent(kind,message){
+ if(!state)return;
+ if(!Array.isArray(state.worldJournal))state.worldJournal=[];
+ state.worldJournal.unshift({day:state.day,kind:String(kind).slice(0,20),text:String(message).replace(/[<>&"'\x00]/g,'').slice(0,240)});
+ state.worldJournal.length=Math.min(80,state.worldJournal.length);
+}
+function changeRelation(a,b,status,reason){
+ const r=dipRelation(a.id,b.id);if(r.status===status)return;
+ state.diplomacy[dipKey(a.id,b.id)]=r;
+ r.status=status;r.changed=state.day;r.until=status==='truce'?state.day+5:0;
+ if(status==='war'){r.trade=false;r.trust=Math.max(-100,r.trust-35)}
+ if(status==='truce'){r.trade=false;r.trust=Math.min(100,r.trust+10)}
+ if(status==='peace')r.trust=Math.max(0,r.trust);
+ if(status==='alliance')r.trust=Math.max(35,r.trust);
+ worldEvent('treaty',a.name+' и '+b.name+': '+DIP_LABEL[status]+'. '+reason);
+}
+function diplomacyTradeIncome(k){
+ if(!k?.alive)return 0;
+ return (state.kingdoms||[]).filter(b=>b.alive&&b!==k&&dipRelation(k.id,b.id).trade).length*18;
+}
+function diplomacyActionReason(a,b,action){
+ if(!diplomacyEnabled())return 'Договоры доступны в свободной игре.';
+ if(!a?.alive||!b?.alive||a===b||!b.ai)return 'Переговоры доступны только с живой державой ИИ.';
+ if(state.won||state.lost||battle||marching||(typeof online!=='undefined'&&online&&(networkBusy||state.seat!==online.seat)))return 'Сейчас нельзя вести переговоры.';
+ const r=dipRelation(a.id,b.id);
+ if(action==='truce'&&r.status!=='war')return 'Только во время войны.';
+ if(action==='peace'&&!['war','truce'].includes(r.status))return 'Мир уже заключён.';
+ if(action==='peace'&&r.trust<-15)return 'Нужно доверие от −15 (отправь дар или заключи перемирие).';
+ if(action==='gift'&&r.trust>=100)return 'Доверие максимальное.';
+ if(action==='trade'&&(!['peace','alliance'].includes(r.status)||r.trade||r.trust<0))return 'Нужны мир или союз и доверие от 0.';
+ if(action==='alliance'&&(r.status!=='peace'||r.trust<35))return 'Нужны мир и доверие от 35.';
+ if(action==='war'&&r.status==='war')return 'Война уже идёт.';
+ if(action==='untrade'&&!r.trade)return 'Нет торгового договора.';
+ if(state.gold<DIP_COST[action])return 'Недостаточно золота.';
+ return '';
+}
+function diplomacyAction(id,action){
+ diplomacyInit();const a=playerKingdom(),b=kingdomById(id);
+ if(!Object.hasOwn(DIP_COST,action))return false;
+ const why=diplomacyActionReason(a,b,action);if(why){showToast(why);return false}
+ if(action==='war'&&!confirm('Объявить войну? Договоры будут расторгнуты.'))return false;
+ const r=dipRelation(a.id,b.id);state.gold-=DIP_COST[action];syncPlayerKingdom();
+ if(action==='gift'){r.trust=Math.min(100,r.trust+25);worldEvent('treaty',a.name+' отправило дар державе '+b.name+'.')}
+ else if(action==='trade'||action==='untrade'){r.trade=action==='trade';worldEvent('trade',a.name+' и '+b.name+': '+(r.trade?'торговый договор (+18 золота каждой стороне в день).':'торговля прекращена.'))}
+ else changeRelation(a,b,action,action==='war'?'Прежние договоры расторгнуты.':'Договор заключён по инициативе игрока.');
+ log('Дипломатия · '+b.name+' · '+DIP_LABEL[r.status]);render();return true;
+}
+function diplomacyExpireTruces(){if(!diplomacyEnabled())return;const live=state.kingdoms.filter(k=>k.alive);for(let i=0;i<live.length;i++)for(let j=i+1;j<live.length;j++){const a=live[i],b=live[j],r=dipRelation(a.id,b.id);if(r.status==='truce'&&state.day>=r.until){if(a.ai&&b.ai&&r.trust>=0)changeRelation(a,b,'peace','Перемирие переросло в мир.');else changeRelation(a,b,'war','Истёк срок перемирия.');}}}
+function diplomacyDay(){
+ diplomacyInit();if(!diplomacyEnabled())return;
+ const live=state.kingdoms.filter(k=>k.alive);
+ for(let i=0;i<live.length;i++)for(let j=i+1;j<live.length;j++){
+  const a=live[i],b=live[j],r=dipRelation(a.id,b.id),age=state.day-r.changed;
+  if(r.status==='truce'&&state.day>=r.until){
+   if(a.ai&&b.ai&&r.trust>=0)changeRelation(a,b,'peace','Перемирие переросло в мир.');
+   else changeRelation(a,b,'war','Истёк срок перемирия.');
+   continue;
+  }
+  if(['peace','alliance'].includes(r.status))r.trust=Math.min(100,r.trust+(r.trade?2:1));
+  if(!a.ai||!b.ai){const ai=a.ai?a:b.ai?b:null,human=ai===a?b:a;if(ai&&r.status==='peace'&&age>=12&&r.trust<35&&aiDoctrine(ai)===AI_DOCTRINES.conqueror&&aiTotal(ai)>Math.max(1,human.army)*2&&(state.day+i+j)%7===0){changeRelation(ai,human,'war','Завоеватель нарушил договор.');log(ai.name+' объявило войну!')}continue;}
+  aiDoctrine(a);aiDoctrine(b);const powerA=aiTotal(a),powerB=aiTotal(b);
+  const merchant=a.doctrine==='merchant'||b.doctrine==='merchant',cautious=a.doctrine==='guardian'||b.doctrine==='guardian';
+  const strong=powerA>=powerB?a:b,weak=strong===a?b:a,advantage=aiTotal(strong)>Math.max(1,aiTotal(weak))*1.65;
+  if(r.status==='war'&&state.day>=5&&age>=4&&(merchant||cautious||advantage)&&((state.day+i+j)%4===0)){
+   r.trust=Math.max(-5,r.trust);changeRelation(a,b,'truce','Державы решили восстановить силы.');
+  }else if(r.status==='peace'&&age>=4&&!r.trade&&merchant){r.trade=true;worldEvent('trade',a.name+' и '+b.name+' открыли торговые пути.')}
+  else if(r.status==='peace'&&age>=8&&r.trust>=35&&!advantage)changeRelation(a,b,'alliance','Общие интересы и доверие.');
+  else if(['peace','alliance'].includes(r.status)&&age>=10&&advantage&&strong.doctrine==='conqueror'&&r.trust<75&&(state.day+i+j)%5===0)changeRelation(a,b,'war',strong.name+' разорвало договор ради экспансии.');
+ }
+}
+function diplomacyVision(){if(!state.explored)return;for(const k of state.kingdoms)if(k.ai&&k.alive&&dipRelation(state.playerKingdomId,k.id).status==='alliance'&&Array.isArray(k.scouted))for(let i=0;i<state.explored.length;i++)if(k.scouted[i])state.explored[i]=true;}
+function hostileCommanderAt(i,owner=state.playerKingdomId){
+ for(const k of state.kingdoms)if(k.ai&&k.alive&&diplomacyCanAttack(owner,k.id))
+  for(const h of aiCommanders(k))if(h.army>0&&enemyCell(h)===i)return {k,h};
+ return null;
+}
+function recordConquest(n,oldOwner,newOwner){
+ if(oldOwner===newOwner||!['town','camp','tower','gold','wood','crystal','village'].includes(n.type))return;
+ worldEvent('conquest',kingdomLabel(newOwner)+' захватило «'+n.name+'»'+(oldOwner?' у державы '+kingdomLabel(oldOwner):'')+'.');
+}
+function recordFall(k){worldEvent('fall','Пала столица державы «'+k.name+'».')}
+function resolveRivalBattle(k,h,rival){
+ if(!rival||!diplomacyCanAttack(k.id,rival.k.id)||!h.army||!rival.h.army)return false;
+ const p=aiStrength(h),q=aiStrength(rival.h),attackerWins=p>=q;
+ const win=attackerWins?h:rival.h,lose=attackerWins?rival.h:h,wk=attackerWins?k:rival.k,lk=attackerWins?rival.k:k;
+ const before=lose.army,loss=Math.max(1,Math.ceil(before*.65));
+ aiLose(win,Math.min(Math.max(0,win.army-1),Math.max(1,Math.ceil(win.army*Math.min(.45,Math.min(p,q)/Math.max(p,q)*.4)))));
+ aiLose(lose,loss);aiRetreat(lk,lose);win.xp=(win.xp||0)+40;win.level=1+Math.floor(win.xp/100);
+ worldEvent('battle',wk.name+' разгромило полевую армию '+lk.name+'. Потери отступивших: '+(before-lose.army)+'.');
+ return attackerWins;
+}
+let territoryCache=null;
+function territoryOwners(){
+ const sites=NODES.filter(n=>state.nodes[n.id]?.owner&&['town','camp','tower','gold','wood','crystal','village'].includes(n.type));
+ const key=GRID_COLS+'x'+GRID_ROWS+'|'+sites.map(n=>n.id+':'+square(n)+':'+state.nodes[n.id].owner).join('|');
+ if(territoryCache?.key===key&&territoryCache.terrain===mapTerrain)return territoryCache.owners;
+ const owners=Array(mapTerrain.length).fill(null),scores=Array(mapTerrain.length).fill(-Infinity);
+ for(const n of sites){
+  const origin=square(n),owner=state.nodes[n.id].owner,r=n.type==='town'?7:n.type==='tower'||n.type==='camp'?4:2;
+  for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){
+   const i=cellAt(col(origin)+dx,row(origin)+dy),d=Math.hypot(dx,dy);
+   if(i<0||d>r||mapTerrain[i]==='water')continue;
+   const score=dx===0&&dy===0?100:1-d/(r+.25);
+   if(score>scores[i]){scores[i]=score;owners[i]=owner}
+  }
+ }
+ territoryCache={key,terrain:mapTerrain,owners};return owners;
+}
+function paintTerritory(){
+ const c=$('territoryCanvas');if(!c)return;
+ const scale=Math.max(1,Math.ceil(Math.max(WORLD_W,WORLD_H)/(window.georgrandLite?900:1600))),w=Math.ceil(WORLD_W/scale),h=Math.ceil(WORLD_H/scale);
+ if(c.width!==w||c.height!==h){c.width=w;c.height=h;c.style.width=WORLD_W+'px';c.style.height=WORLD_H+'px'}
+ const ctx=c.getContext('2d');if(!ctx)return;
+ ctx.setTransform(1/scale,0,0,1/scale,0,0);ctx.clearRect(0,0,WORLD_W,WORLD_H);
+ if(editorMode||state.showTerritory===false)return;
+ const owners=territoryOwners(),colors=new Map();
+ for(let i=0;i<owners.length;i++){
+  const o=owners[i];if(!o||!state.explored?.[i])continue;
+  if(!colors.has(o))colors.set(o,kingdomColor(o));
+  const x=col(i),y=row(i);ctx.fillStyle=colors.get(o);ctx.globalAlpha=.22;ctx.fillRect(x*100,y*100,100,100);
+  ctx.globalAlpha=.86;
+  if(owners[cellAt(x-1,y)]!==o)ctx.fillRect(x*100,y*100,5,100);
+  if(owners[cellAt(x+1,y)]!==o)ctx.fillRect(x*100+95,y*100,5,100);
+  if(owners[cellAt(x,y-1)]!==o)ctx.fillRect(x*100,y*100,100,5);
+  if(owners[cellAt(x,y+1)]!==o)ctx.fillRect(x*100,y*100+95,100,5);
+ }
+ ctx.globalAlpha=1;
+}
+function renderDiplomacy(){
+ diplomacyInit();const panel=$('diplomacyPanel'),journal=$('worldJournal'),a=playerKingdom();if(!panel||!journal||!a)return;
+ panel.replaceChildren();journal.replaceChildren();
+ const note=document.createElement('p');note.className='dip-note';note.textContent=diplomacyEnabled()?'Перемирие — 5 дней. Торговля — +18 золота в день каждой державе. Союз открывает разведанные союзником земли.':'В обучении и сюжете отношения определяются сценарием.';panel.append(note);
+ for(const b of state.kingdoms.filter(b=>b!==a)){
+  const r=dipRelation(a.id,b.id),card=document.createElement('article');card.className='dip-card';
+  const head=document.createElement('div');head.className='dip-heading';
+  const pic=document.createElement('img');pic.className='dip-portrait';pic.alt='';pic.loading='lazy';const heroes=HEROES.filter(h=>h.race===nation(getNode(b.capitalId)));pic.src=heroPortrait((heroes[0]||HEROES[nation(getNode(b.capitalId))%HEROES.length]).id);pic.onerror=()=>{pic.hidden=true};
+  const desc=document.createElement('div'),title=document.createElement('h3'),status=document.createElement('p');
+  title.textContent=b.name;title.prepend(makeKingdomFlag(b));status.className='dip-status '+r.status;status.textContent=b.alive?DIP_LABEL[r.status]+' · доверие '+r.trust+(r.status==='truce'?' · до дня '+r.until:'')+(r.trade?' · торговля':''):'Держава пала';
+  desc.append(title,status);head.append(pic,desc);card.append(head);
+  if(b.ai&&b.alive&&diplomacyEnabled()){
+   const controls=document.createElement('div');controls.className='dip-actions';
+   const actions=r.status==='war'?[['truce','Перемирие'],['peace','Мир'],['gift','Дар']]:[['gift','Дар'],...(r.status==='truce'?[['peace','Мир']]:[r.trade?['untrade','Прекратить торговлю']:['trade','Торговля'],...(r.status==='peace'?[['alliance','Союз']]:[])]),['war','Объявить войну']];
+   for(const [id,label] of actions){
+    const button=document.createElement('button'),why=diplomacyActionReason(a,b,id);button.textContent=label+(DIP_COST[id]?' · '+DIP_COST[id]+' 🪙':'');button.disabled=!!why;button.title=why;
+    button.onclick=()=>diplomacyAction(b.id,id);controls.append(button);
+    if(why&&['peace','alliance','trade'].includes(id)){const hint=document.createElement('small');hint.className='dip-hint';hint.textContent=why;controls.append(hint)}
+   }
+   card.append(controls);
+  }
+  panel.append(card);
+ }
+ const foreign=state.kingdoms.filter(k=>k!==a&&k.alive);
+ if(foreign.length>1){const others=document.createElement('div');others.className='dip-others';const heading=document.createElement('h3');heading.textContent='Отношения между другими державами';others.append(heading);for(let i=0;i<foreign.length;i++)for(let j=i+1;j<foreign.length;j++){const row=document.createElement('p'),r=dipRelation(foreign[i].id,foreign[j].id);row.textContent=foreign[i].name+' / '+foreign[j].name+' — '+DIP_LABEL[r.status]+(r.trade?' · торговля':'');others.append(row)}panel.append(others)}
+ if(!state.worldJournal.length){const empty=document.createElement('p');empty.textContent='В мире пока не произошло крупных событий.';journal.append(empty)}
+ for(const e of state.worldJournal){const line=document.createElement('p');line.className='world-event '+e.kind;line.textContent='День '+e.day+' · '+e.text;journal.append(line)}
+ $('territoryToggle').setAttribute('aria-pressed',String(state.showTerritory!==false));
+}
+$('territoryToggle').onclick=()=>{if(!state)return;state.showTerritory=state.showTerritory===false;paintTerritory();miniMap();$('territoryToggle').setAttribute('aria-pressed',String(state.showTerritory));};
+
 // assets/campaign.js
 // Strategic AI: each kingdom has a persistent doctrine, fog and commanders.
 const AI_DOCTRINES={
@@ -2256,18 +2438,18 @@ function aiReveal(k,h){
 }
 function aiStrength(h){return (h.ranks||[]).reduce((s,c)=>{const u=species(c);return s+u.power*(1+u.armor/200)},0)*(1+Math.min(.4,((h.level||1)-1)*.04)+(h.runes?.12:0))||h.army||0}
 function aiHumanAt(i){
- const active=here()===i?{power:state.troops+3,active:true}:null;
+ const active=here()===i?{power:state.troops+3,active:true,owner:state.playerKingdomId}:null;
  if(active)return active;
- for(const r of state.roster||[])if(square(getNode(r.pos))===i)return {power:r.troops+3,active:false};
+ for(const r of state.roster||[])if(square(getNode(r.pos))===i)return {power:r.troops+3,active:false,owner:state.playerKingdomId};
  for(const seat of state.seats||[])if(seat.playerKingdomId!==state.playerKingdomId)
-  for(const r of seat.roster||[])if(square(getNode(r.pos))===i)return {power:r.troops+3,active:false};
+  for(const r of seat.roster||[])if(square(getNode(r.pos))===i)return {power:r.troops+3,active:false,owner:seat.playerKingdomId};
  return null;
 }
 function aiGuard(k,n){
- const d=state.nodes[n.id],enemy=d.owner&&d.owner!==k.id;
+ const d=state.nodes[n.id],enemy=d.owner&&diplomacyCanAttack(k.id,d.owner);
  const wall=n.type==='town'&&enemy?(townData(n).level.wall||0)*6:0;
- const hero=aiCommanderAt(square(n),k),human=aiHumanAt(square(n));
- return Math.max(0,(d.guard||0)+(enemy?(d.garrison||0)+wall:0))+(hero?aiStrength(hero.h):0)+(human?.power||0);
+ const hero=hostileCommanderAt(square(n),k.id),human=aiHumanAt(square(n));
+ return Math.max(0,(d.guard||0)+(enemy?(d.garrison||0)+wall:0))+(hero?aiStrength(hero.h):0)+(human&&diplomacyCanAttack(k.id,human.owner)?human.power:0);
 }
 function aiPay(k,p){if(!p||k.gold<(p[0]||0)||k.wood<(p[1]||0)||k.crystal<(p[2]||0))return false;k.gold-=p[0]||0;k.wood-=p[1]||0;k.crystal-=p[2]||0;return true}
 function aiOwnedTowns(k){return NODES.filter(n=>n.type==='town'&&state.nodes[n.id]?.owner===k.id)}
@@ -2348,7 +2530,8 @@ function aiRoutes(k,h){
 function aiRisk(doc){return doc.risk*(campaignDifficulty()<1?1.18:campaignDifficulty()>1?.9:1)}
 function aiTargetScore(k,h,n,doc,dist){
  const d=state.nodes[n.id],from=enemyCell(h),i=square(n);
- if(d.owner===k.id||!k.scouted[i]||!Number.isFinite(dist))return -Infinity;
+ if(d.owner===k.id||d.owner&&!diplomacyCanAttack(k.id,d.owner)||!k.scouted[i]||!Number.isFinite(dist))return -Infinity;
+ const occupant=aiCommanderAt(i,k),human=aiHumanAt(i);if(occupant&&!diplomacyCanAttack(k.id,occupant.k.id)||human&&!diplomacyCanAttack(k.id,human.owner))return -Infinity;
  if(storyActive()&&Object.values(state.story.targets).includes(n.id)&&n.type==='artifact')return -Infinity;
  let value=0;
  if(['gold','wood','crystal'].includes(n.type))value=doc.mine+(n.type==='gold'?5:n.type==='wood'&&k.wood<4?5:n.type==='crystal'&&(k.doctrine==='mage'||k.crystal<2)?8:0);
@@ -2364,8 +2547,10 @@ function aiChoose(k,h,doc,routes){
  const from=enemyCell(h),{dist,blocked}=routes,capital=getNode(k.capitalId),home=square(capital),strength=aiStrength(h);
  const towns=aiOwnedTowns(k).filter(n=>dist.has(square(n))).sort((a,b)=>dist.get(square(a))-dist.get(square(b)));
  const closest=towns[0],weak=h.army<5||strength<7;
- const humans=state.roster.map((r,i)=>({i:square(rosterPosition(r,i)),power:r.troops+3}));
- const threats=[...humans,...state.kingdoms.filter(x=>x.ai&&x.alive&&x!==k).flatMap(x=>aiCommanders(x).map(r=>({i:enemyCell(r),power:aiStrength(r)})))].filter(t=>k.scouted[t.i]&&aiDistance(t.i,from)<=4&&t.power>strength*1.25);
+ const humans=diplomacyCanAttack(k.id,state.playerKingdomId)?state.roster.map((r,i)=>({i:square(rosterPosition(r,i)),power:r.troops+3})):[];
+ for(const seat of state.seats||[])if(seat.playerKingdomId!==state.playerKingdomId&&diplomacyCanAttack(k.id,seat.playerKingdomId))for(const r of seat.roster||[])humans.push({i:square(getNode(r.pos)),power:r.troops+3});
+ const rivals=state.kingdoms.filter(x=>x.ai&&x.alive&&x!==k&&diplomacyCanAttack(k.id,x.id)).flatMap(x=>aiCommanders(x).filter(r=>r.army>0).map(r=>({i:enemyCell(r),power:aiStrength(r)})));
+ const threats=[...humans,...rivals].filter(t=>k.scouted[t.i]&&aiDistance(t.i,from)<=4&&t.power>strength*1.25);
  if(threats.length&&closest&&from!==square(closest)&&aiDistance(square(closest),threats[0].i)>aiDistance(from,threats[0].i))return {i:square(closest),mission:'Отход от превосходящей армии'};
  if(threats.length&&from!==home){
   const threat=threats[0],safe=[...dist].filter(([i,d])=>d>0&&d<=8&&!blocked.has(i)&&aiDistance(i,threat.i)>aiDistance(from,threat.i)).sort((a,b)=>aiDistance(b[0],threat.i)-aiDistance(a[0],threat.i)||a[1]-b[1])[0];
@@ -2373,7 +2558,7 @@ function aiChoose(k,h,doc,routes){
  }
  if(closest&&(weak||h.army<25&&state.day%4===0&&dist.get(square(closest))<=14&&state.nodes[closest.id].garrison>=(k.doctrine==='guardian'?14:9)))return {i:square(closest),mission:'Пополнение армии'};
  if(k.scouted[home]&&dist.has(home)&&aiDistance(from,home)>2){
-  const threat=[...state.kingdoms.filter(x=>x.ai&&x.alive&&x!==k).flatMap(x=>aiCommanders(x).map(enemyCell)),...humans.map(h=>h.i)].some(i=>k.scouted[i]&&aiDistance(i,home)<=3);
+  const threat=[...rivals.map(r=>r.i),...humans.map(h=>h.i)].some(i=>k.scouted[i]&&aiDistance(i,home)<=3);
   if(threat&&k.doctrine==='guardian')return {i:home,mission:'Защита столицы'};
  }
  const targets=NODES.map(n=>({n,i:square(n),score:aiTargetScore(k,h,n,doc,dist.get(square(n)))})).filter(t=>Number.isFinite(t.score)).sort((a,b)=>b.score-a.score||a.i-b.i);
@@ -2385,6 +2570,7 @@ function aiChoose(k,h,doc,routes){
    if(!best||score>best.score)best={i:player,score,attack:true};
   }
  }
+ for(const rival of rivals){const d=dist.get(rival.i);if(k.scouted[rival.i]&&Number.isFinite(d)&&rival.i!==from&&!aiHumanAt(rival.i)&&strength>=rival.power*aiRisk(doc)){const score=(k.doctrine==='conqueror'?28:k.doctrine==='guardian'?18:12)-d*.35;if(!best||score>best.score)best={i:rival.i,score,attack:'rival'}}}
  // Frontier is a known safe cell adjacent to unrevealed ground, not a
  // preselected destination in unexplored territory.
  let frontier=null;
@@ -2396,7 +2582,7 @@ function aiChoose(k,h,doc,routes){
   const score=doc.scout+unseen*.6-d*.27+(h===k.deputy?5:0);
   if(!frontier||score>frontier.score)frontier={i,score};
  }
- if(best&&(!frontier||best.score>=frontier.score))return {i:best.i,mission:best.attack?'Перехват героя':best.n.type==='town'?'Захват города':best.n.type==='chest'?'Поиск сокровищ':'Захват владений'};
+ if(best&&(!frontier||best.score>=frontier.score))return {i:best.i,mission:best.attack==='rival'?'Перехват армии':best.attack?'Перехват героя':best.n.type==='town'?'Захват города':best.n.type==='chest'?'Поиск сокровищ':'Захват владений'};
  if(frontier)return {i:frontier.i,mission:'Разведка'};
  if(closest&&from!==square(closest))return {i:square(closest),mission:'Возвращение в город'};
  return {i:from,mission:'Оборона'};
@@ -2418,26 +2604,26 @@ function aiRetreat(k,h){
 }
 function aiResolve(k,h,n){
  const d=state.nodes[n.id],old=kingdomById(d.owner);
- if(d.owner===k.id)return;
+ if(d.owner===k.id||d.owner&&!diplomacyCanAttack(k.id,d.owner))return;
  const defense=aiGuard(k,n);
  if(aiStrength(h)<defense*aiRisk(aiDoctrine(k)))return;
  const human=aiHumanAt(square(n));if(human)return;
  const rival=aiCommanderAt(square(n),k);
- if(rival){aiLose(rival.h,Math.max(1,Math.ceil(rival.h.army*.65)));aiRetreat(rival.k,rival.h)}
+ if(rival){if(!diplomacyCanAttack(k.id,rival.k.id)||!resolveRivalBattle(k,h,rival))return}
  if(n.type==='chest'){
   if(!d.found){d.found=true;k.gold+=60;h.xp+=25}
   return;
  }
  aiLose(h,Math.min(Math.max(0,h.army-1),Math.ceil(defense*.30)));
  const leave=Math.min(n.type==='town'?5:2,Math.max(0,h.army-3));
- d.owner=k.id;d.guard=0;d.reserve=h.ranks.splice(0,leave);d.garrison=leave;h.army=h.ranks.length;
+ recordConquest(n,d.owner,k.id);d.owner=k.id;d.guard=0;d.reserve=h.ranks.splice(0,leave);d.garrison=leave;h.army=h.ranks.length;
  h.xp+=25+Math.ceil(defense*3);
  if(old?.capitalId===n.id){
   old.alive=false;old.army=0;if(old.ranks)old.ranks=[];if(old.deputy){old.deputy.army=0;old.deputy.ranks=[]}
   if(isPlayerOwner(old.id)){state.lost=true;showToast('Столица захвачена. Поход окончен.')}
   // Remaining holdings become neutral rather than generating income for a fallen realm.
   for(const q of Object.values(state.nodes))if(q.owner===old.id){q.owner=null;q.guard=Math.max(q.guard||0,q.garrison||0);q.garrison=0;q.reserve=[]}
-  log('Столица королевства «'+old.name+'» пала.');
+  recordFall(old);log('Столица королевства «'+old.name+'» пала.');
  }
  if(state.explored[square(n)]||isPlayerOwner(old?.id))log(k.name+' заняло '+n.name);
 }
@@ -2458,6 +2644,7 @@ function runCampaignAI(k){
   if(step){h.facing=riderDirection(col(step.i)-col(from),row(step.i)-row(from),h.facing);h.cell=step.i}
   aiReveal(k,h);
   if(h.cell===choice.i){
+   if(choice.mission==='Перехват армии')resolveRivalBattle(k,h,hostileCommanderAt(h.cell,k.id));
    const n=landmark(h.cell);if(n&&['Захват города','Захват владений','Поиск сокровищ'].includes(choice.mission))aiResolve(k,h,n);
    if(h.mission==='Разведка'&&h.cell!==from)h.xp+=8;
    h.goal=null;
@@ -2480,10 +2667,10 @@ function drawEnemyHeroes(){
 }
 function encounterEnemy(all=false){
  if(battle||editorMode||state.lost||state.won||storyGrace()||tutorialActive())return false;
- let e=aiCommanderAt(here());
+ let e=hostileCommanderAt(here());
  if(!e&&all){
-  const index=state.roster.findIndex((r,i)=>i!==state.activeIndex&&aiCommanderAt(square(getNode(r.pos))));
-  if(index>=0){switchHero(index,{quiet:true,encounter:false});e=aiCommanderAt(here());}
+  const index=state.roster.findIndex((r,i)=>i!==state.activeIndex&&hostileCommanderAt(square(getNode(r.pos))));
+  if(index>=0){switchHero(index,{quiet:true,encounter:false});e=hostileCommanderAt(here());}
  }
  if(!e)return false;
  if($('cityModal').classList.contains('open'))closeCity();
@@ -2587,7 +2774,7 @@ function nextSeat(){
  closeCity();saveSeat();
  const next=1-state.seat;
  if(next===0){
-  state.day++;adventureDay();
+  state.day++;adventureDay();diplomacyDay();
   for(const k of state.kingdoms.filter(k=>k.alive)){kingdomIncome(k);if(k.ai)runCampaignAI(k)}
   for(const n of NODES.filter(n=>n.type==='town'))if((state.day-1)%7===0){const c=townData(n);for(const id of [...dwellings,'market','wall','guild','forge'])c.stock[id]+=growth(c,id)}
   for(const s of state.seats)for(const r of s.roster){restMana(r);r.points=14+modifiers(r).stride+(r.id==='shoroh'?2:0)}

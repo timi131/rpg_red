@@ -1109,3 +1109,36 @@ body:has(#cityModal.open){overflow:hidden}
 
 /* Hide broken optional mode artwork, preserve background and text. */
 .mode-art:not(.loaded){visibility:hidden}
+
+/* 4.6 — the council chamber and the strategic map layer. */
+#territoryCanvas{position:absolute;inset:0;pointer-events:none;z-index:1}
+#kingdomDialog{width:min(760px,calc(100vw - 24px));max-width:calc(100vw - 24px);max-height:calc(100% - 24px);overflow-y:auto;overscroll-behavior:contain;color:#f1e4c6;background:linear-gradient(145deg,#172e28,#0b201d);border:1px solid #aa9566;border-radius:12px;padding:16px;box-shadow:0 12px 55px #000b}
+#kingdomDialog::backdrop{background:#071410c9}
+.dip-top{display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:-16px;background:#102821;z-index:2;padding:8px 0;border-bottom:1px solid #8e775566}
+.dip-top h2{margin:0;color:#e8c889;font:600 clamp(21px,4vw,27px)/1.2 Georgia,serif}
+#kingdomDialog button{min-height:44px;touch-action:manipulation;white-space:normal}
+.dip-toolbar{display:flex;justify-content:flex-end;margin:8px 0}
+#territoryToggle[aria-pressed=true]{border-color:#d5b66e;color:#ffe4a3;background:#385044}
+#territoryToggle[aria-pressed=true]:before{content:'✓ ';color:#d6e8bd}
+#territoryToggle[aria-pressed=false]:before{content:'○ '}
+.dip-note{color:#c6ccb7;font:14px/1.5 system-ui;margin:6px 0 12px}
+#diplomacyPanel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.dip-note,.dip-others{grid-column:1/-1}
+.dip-card{min-width:0;padding:12px;background:#10241f;border:1px solid #8e775566;border-radius:9px}
+.dip-heading{display:flex;align-items:center;gap:10px;margin-bottom:8px;min-width:0}
+.dip-heading>div{min-width:0}
+.dip-heading h3{margin:0;font:600 17px/1.2 Georgia,serif;color:#f1d29a;overflow-wrap:anywhere;display:flex;align-items:center;gap:4px}
+.dip-portrait{width:64px;height:76px;flex:none;object-fit:cover;object-position:center 25%;border:1px solid #ab9463;border-radius:5px;background:#243c30}
+.dip-status{font:13px/1.4 system-ui;margin:6px 0 0;color:#d7c6a9}
+.dip-status.war{color:#f2a28f}.dip-status.truce{color:#edce82}.dip-status.peace{color:#bbd5b0}.dip-status.alliance{color:#a7dce5}
+.dip-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.dip-actions button{font:600 12px/1.3 system-ui;background:#1a3b30;border-color:#85734c;padding:7px;min-width:0}
+.dip-actions button:disabled{opacity:.48;cursor:default}
+.dip-hint{grid-column:1/-1;color:#c3bda9;font:11px/1.35 system-ui}
+.dip-others,.dip-detail{border:1px solid #8e77554f;border-radius:8px;padding:10px;margin:10px 0;color:#e4d4b4}
+.dip-others h3{font:600 16px Georgia,serif;color:#e9cb8b;margin:0 0 8px}
+.dip-others p,.world-event,#worldJournal>p{font:13px/1.45 system-ui;margin:0;padding:7px 0;border-bottom:1px solid #8e77552c;overflow-wrap:anywhere}
+.dip-detail summary{font:600 16px Georgia,serif;min-height:36px;cursor:pointer;padding:7px 0;color:#e9cb8b}
+#worldJournal{max-height:280px;overflow:auto;overscroll-behavior:contain}
+.world-event.battle,.world-event.fall{color:#f1ad93}.world-event.trade,.world-event.treaty{color:#c6ddb5}
+@media(max-width:640px){#kingdomDialog{width:calc(100vw - 12px);max-width:calc(100vw - 12px);max-height:calc(100% - 12px);padding:10px}.dip-top{top:-10px}#diplomacyPanel{grid-template-columns:1fr}.dip-heading h3{font-size:18px}.dip-actions button{font-size:13px}.dip-portrait{width:56px;height:68px}#worldJournal{max-height:240px}}

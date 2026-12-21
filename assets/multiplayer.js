@@ -26,7 +26,7 @@ function nextSeat(){
  closeCity();saveSeat();
  const next=1-state.seat;
  if(next===0){
-  state.day++;adventureDay();
+  state.day++;adventureDay();diplomacyDay();
   for(const k of state.kingdoms.filter(k=>k.alive)){kingdomIncome(k);if(k.ai)runCampaignAI(k)}
   for(const n of NODES.filter(n=>n.type==='town'))if((state.day-1)%7===0){const c=townData(n);for(const id of [...dwellings,'market','wall','guild','forge'])c.stock[id]+=growth(c,id)}
   for(const s of state.seats)for(const r of s.roster){restMana(r);r.points=14+modifiers(r).stride+(r.id==='shoroh'?2:0)}

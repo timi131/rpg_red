@@ -95,7 +95,7 @@ function findPath(from,to,known=true){
   }
   if(known&&i!==from){
    const n=landmark(i),d=n&&state.nodes[n.id];
-   if(d&&(d.guard>0||d.owner&&!isPlayerOwner(d.owner)))continue;
+   if(d&&((!d.owner&&d.guard>0)||(d.owner&&!isPlayerOwner(d.owner)&&diplomacyCanAttack(state.playerKingdomId,d.owner))))continue;
   }
   for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
    const x=col(i),y=row(i),j=cellAt(x+dx,y+dy);
@@ -179,7 +179,7 @@ async function travel(){
    $('mapStatus').textContent='Движение · '+state.moves+' / '+daily(state.hero);
    $('actionText').textContent=getNode(state.playerPos).name+' · осталось '+state.moves+' очк.';
    drawRoutes();
-   if(aiCommanderAt(step.i)){last=step;n=landmark(step.i);break}
+   if(hostileCommanderAt(step.i)){last=step;n=landmark(step.i);break}
   }
   if(last.i===goal)delete r.goal;
   actionNode=n?.id||null;
@@ -235,9 +235,11 @@ function miniMap(){
  if(!state?.explored||editorMode)return;
  const m=$('miniMap'),ctx=m.getContext('2d'),w=m.width/GRID_COLS,h=m.height/GRID_ROWS;if(!ctx)return;
  const colors=currentStoryMap()?.palette||{water:'#528fa5',forest:'#255642',mountain:'#806f60',road:'#e7ca82',swamp:'#617448',plain:'#9fa96d',snow:'#dde0d7',cave:'#59606e'};
+ const borders=state.showTerritory!==false?territoryOwners():[];
  mapTerrain.forEach((t,i)=>{
   ctx.fillStyle=state.explored[i]?colors[t]:'#081b20';
   ctx.fillRect(col(i)*w,row(i)*h,w+1,h+1);
+  if(state.explored[i]&&borders[i]){ctx.globalAlpha=.42;ctx.fillStyle=kingdomColor(borders[i]);ctx.fillRect(col(i)*w,row(i)*h,w+1,h+1);ctx.globalAlpha=1}
  });
  for(const n of NODES)if(state.explored[square(n)]){
   ctx.fillStyle=state.nodes[n.id]?.owner?kingdomColor(state.nodes[n.id].owner):'#766f5d';ctx.fillRect(n.x*m.width/100-3,n.y*m.height/100-3,6,6);

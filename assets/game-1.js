@@ -111,7 +111,7 @@ function setupKingdoms(){
   }
   if(faction){d.owner=faction.id;d.guard=0;d.garrison=faction.ai?6:0}
  });
- syncPlayerKingdom();
+ syncPlayerKingdom();diplomacyInit();
 }
 function renderKingdomPanel(){
  const panel=$('kingdomPanel');if(!panel||!state)return;
@@ -132,6 +132,7 @@ function renderKingdomPanel(){
    const report=document.createElement('small');report.className='kingdom-report';report.textContent='Героев: '+aiCommanders(k).length+' · '+(k.mission||'Подготовка')+' · Ур. '+(k.level||1);card.append(report)}
   panel.append(card);
  });
+ if($('kingdomDialog').open)renderDiplomacy();
 }
 function newGame(options={}){
  if(typeof online!=='undefined'&&online)return;

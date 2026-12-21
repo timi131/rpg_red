@@ -194,7 +194,7 @@ function render(){
  plan=null;
  const active=state.roster[state.activeIndex];
  active.pos=state.playerPos;active.points=state.moves;
- if(!editorMode)for(const r of state.roster)uncover(square(getNode(r.pos)),r);
+ if(!editorMode){for(const r of state.roster)uncover(square(getNode(r.pos)),r);diplomacyVision();}
  
  const h=heroById(state.hero);$('heroFace').innerHTML=figure(h.id);$('heroName').textContent=h.name;$('heroSkill').textContent=h.skill;
  $('gold').textContent=state.gold;$('wood').textContent=state.wood;$('crystal').textContent=state.crystal;$('troops').textContent=state.troops;$('day').textContent=state.day;
@@ -203,7 +203,7 @@ function render(){
  $('mapStatus').textContent=editorMode?NODES.length+' объектов':'Движение · '+state.moves+' / '+daily(state.hero);
  $('mapCanvas').classList.toggle('editor',editorMode);
  if(!Number.isInteger(active.goal))plan=null;
- renderTerrain();drawRoutes();
+ renderTerrain();paintTerritory();drawRoutes();
  $('nodes').replaceChildren();
  NODES.forEach(n=>{
   if(!editorMode&&!state.explored[square(n)])return;

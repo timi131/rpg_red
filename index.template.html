@@ -11,14 +11,14 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/app-icon-180.png">
 <link rel="icon" type="image/png" sizes="192x192" href="assets/app-icon-192.png">
-<title>Георгранд — По ту сторону короны · 4.5.1</title>
-<link rel="stylesheet" href="assets/style.css?v=4.5.1">
+<title>Георгранд — По ту сторону короны · 4.6</title>
+<link rel="stylesheet" href="assets/style.css?v=4.6">
 <style>html{background:#0b2119;color:#eed8ad;font-family:Georgia,serif}body{margin:0}button,a{touch-action:manipulation}[hidden]{display:none!important}.screen:not(.active){display:none}.startup-status{padding:10px;margin:6px;border:1px solid #aa8d57}#quickStart{min-height:48px}</style>
 <!-- GG_BOOT -->
 </head>
 <body class="gg-menu">
 <header>
- <div><div class="brand">ГЕОРГРАНД</div><div class="subtitle">По ту сторону короны · версия 4.5.1</div></div>
+ <div><div class="brand">ГЕОРГРАНД</div><div class="subtitle">По ту сторону короны · версия 4.6</div></div>
  <div id="resources" hidden>
   <span class="resource" title="Золото">🪙 <b id="gold">150</b></span>
   <span class="resource" title="Древесина">🪵 <b id="wood">3</b></span>
@@ -36,23 +36,23 @@
 </header>
 <main>
 <section id="heroSelect" class="screen active card">
- <div class="start-banner" style="--cover-art:url('assets/menu-cover.jpg?v=4.5.1')">
+ <div class="start-banner" style="--cover-art:url('assets/menu-cover.jpg?v=4.6')">
   <div class="start-banner-copy"><h1>Георгранд</h1><p>По ту сторону короны</p><div>После падения Великой Короны шесть народов разделили земли Георгранда. Создай королевство и верни ему былое величие.</div></div>
  </div>
  <div class="start-content">
   <div id="startMenu">
-   <div id="startupStatus" class="startup-status" role="status" aria-live="polite"><span id="startupMessage">Загрузка игры…</span> <a id="startupRetry" href="play-4.5.1.html?lite=1" hidden>Повторить в облегчённом режиме</a></div>
+   <div id="startupStatus" class="startup-status" role="status" aria-live="polite"><span id="startupMessage">Загрузка игры…</span> <a id="startupRetry" href="play-4.6.html?lite=1" hidden>Повторить в облегчённом режиме</a></div>
    <noscript><p class="startup-status">Для игры необходимо включить JavaScript в браузере.</p></noscript>
    <button id="quickStart" class="primary quick-start" type="button" disabled data-boot><strong>Начать игру</strong><small>Первый поход · сразу на карту</small></button>
    <details class="install-help" id="installHelp">
     <summary>Добавить Георгранд на экран «Домой»</summary>
     <div><img src="assets/app-icon-180.png" alt="" width="58" height="58"><div><strong>Играй как в приложении</strong><p>На iPhone открой эту страницу в Safari, нажми «Поделиться» → «На экран Домой» → «Добавить». Если есть переключатель «Открывать как веб-приложение», оставь его включённым.</p><button id="nativeInstall" type="button" hidden>Установить приложение</button><small id="offlineStatus" aria-live="polite"></small></div></div>
    </details>
-   <div class="graphics-choice"><a id="graphicsMode" href="play-4.5.1.html?lite=1">Облегчённый режим</a></div>
+   <div class="graphics-choice"><a id="graphicsMode" href="play-4.6.html?lite=1">Облегчённый режим</a></div>
    <h2>Выбрать режим</h2>
    <div class="mode-grid">
-    <button class="mode-card story-mode" id="modeStory" type="button" disabled data-boot><img class="mode-art start-illustration" src="assets/menu-story.jpg?v=4.5.1" alt="" decoding="async"><span><strong>Сюжетная кампания</strong><small>Расколотая корона · 4 главы</small><span>От спасения столицы до объединения держав. Отдельная история и сохранение.</span></span></button><button class="mode-card recommended" id="modeTutorial" type="button" disabled data-boot><img class="mode-art start-illustration" src="assets/menu-tutorial.jpg?v=4.5.1" alt="" decoding="async"><span><strong>Первый поход</strong><small>Обучение · начнём с самого простого</small><span>Город, армия, движение и первый бой. Соперники не атакуют до завершения уроков.</span></span></button>
-    <button class="mode-card" id="modeSolo" type="button" disabled data-boot><img class="mode-art start-illustration" src="assets/menu-solo.jpg?v=4.5.1" alt="" decoding="async"><span><strong>Одиночная игра</strong><small>Свободная стратегия</small><span>Выбери народ, героя и карту. Победи другие королевства.</span></span></button>
+    <button class="mode-card story-mode" id="modeStory" type="button" disabled data-boot><img class="mode-art start-illustration" src="assets/menu-story.jpg?v=4.6" alt="" decoding="async"><span><strong>Сюжетная кампания</strong><small>Расколотая корона · 4 главы</small><span>От спасения столицы до объединения держав. Отдельная история и сохранение.</span></span></button><button class="mode-card recommended" id="modeTutorial" type="button" disabled data-boot><img class="mode-art start-illustration" src="assets/menu-tutorial.jpg?v=4.6" alt="" decoding="async"><span><strong>Первый поход</strong><small>Обучение · начнём с самого простого</small><span>Город, армия, движение и первый бой. Соперники не атакуют до завершения уроков.</span></span></button>
+    <button class="mode-card" id="modeSolo" type="button" disabled data-boot><img class="mode-art start-illustration" src="assets/menu-solo.jpg?v=4.6" alt="" decoding="async"><span><strong>Одиночная игра</strong><small>Свободная стратегия</small><span>Выбери народ, героя и карту. Победи другие королевства.</span></span></button>
     <button class="mode-card compact" id="modeHotseat" type="button" disabled data-boot><strong>Игра вдвоём</strong><small>Два игрока за одним устройством</small></button>
     <button class="mode-card compact" id="modeOnline" type="button" disabled data-boot><strong>Создать онлайн-комнату</strong><small>Нужен сервер Георгранда</small></button>
     <button class="mode-card compact" id="modeEditor" type="button" disabled data-boot><strong>Редактор карт</strong><small>Создай и сохрани собственный мир</small></button>
@@ -77,7 +77,7 @@
    <div id="storyOverview" class="story-overview" hidden><h3>Расколотая корона</h3><p>Одна история, четыре карты. Главный герой сохраняет уровень, таланты и экипировку. В каждой главе новые войска, казна и постройки.</p><ol id="storyChapters"></ol><p>Кампания сохраняется отдельно от обычной игры.</p></div><div class="setup-summary" id="setupSummary"></div>
   </div>
   <p id="setupError" class="startup-status" role="alert" hidden></p>
-  <p id="setupRetry" class="startup-status" hidden><a href="play-4.5.1.html?lite=1">Открыть облегчённый режим</a></p>
+  <p id="setupRetry" class="startup-status" hidden><a href="play-4.6.html?lite=1">Открыть облегчённый режим</a></p>
   <div class="start-footer">
    <label id="setupDifficulty">Сложность <select id="difficulty"><option value="0.75">Лёгкая</option><option value="1" selected>Обычная</option><option value="1.5">Сложная</option></select></label>
    <div class="start-buttons"><button class="primary" id="setupNext">Продолжить</button><button class="primary" id="startGame" hidden>Начать поход</button></div>
@@ -90,11 +90,11 @@
   <div id="mapPanel" class="card">
    <div id="mapTop">
     <div><h2 id="landName">Белый Кряж</h2><small id="mapStatus">Твои владения ещё не закреплены.</small></div>
-    <button id="capitalOpen">Мой город</button><button id="kingdomTab">Королевства</button><button id="exitEditor" hidden>К игре</button><div class="map-controls">
+    <button id="capitalOpen">Мой город</button><button id="kingdomTab">Дипломатия</button><button id="exitEditor" hidden>К игре</button><div class="map-controls">
      <button id="zoomOut" aria-label="Уменьшить масштаб">−</button><span id="mapZoomLabel">100%</span><button id="zoomIn" aria-label="Увеличить масштаб">+</button><button id="zoomFit">Вся карта</button><button id="locate">К герою</button>
     </div>
    </div>
-   <dialog id="kingdomDialog"><h2>Королевства</h2><section id="kingdomPanel" class="kingdom-panel" aria-label="Королевства Георгранда"></section><button id="closeKingdoms">К карте</button></dialog>
+   <dialog id="kingdomDialog"><header class="dip-top"><h2>Дипломатия</h2><button id="closeKingdoms">К карте</button></header><div class="dip-toolbar"><button id="territoryToggle" aria-pressed="true">Границы владений</button></div><section id="diplomacyPanel" aria-label="Переговоры"></section><details class="dip-detail" open><summary>Хроника мира</summary><section id="worldJournal" aria-label="Мировые события"></section></details><details class="dip-detail"><summary>Казна и армии королевств</summary><section id="kingdomPanel" class="kingdom-panel" aria-label="Королевства Георгранда"></section></details></dialog>
    <div id="editorPanel" hidden>
     <section class="generator-panel">
      <b>🌍 Генератор мира</b>
@@ -129,7 +129,7 @@
    <div id="mapCanvas">
     <div id="mapWorld">
      <canvas id="atlas" aria-hidden="true"></canvas><div id="terrainLayer"></div>
-     <canvas id="fog" aria-hidden="true"></canvas>
+     <canvas id="territoryCanvas" aria-hidden="true"></canvas><canvas id="fog" aria-hidden="true"></canvas>
      <div id="nodes"></div><div id="heroToken">🧭</div><div id="enemyToken" title="Вражеский герой">🧙</div>
     </div>
    </div>
