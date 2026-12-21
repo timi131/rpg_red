@@ -15,7 +15,7 @@ const HEROES=[
  {id:'maren',race:5,role:'Страж прилива',name:'Марен',title:'Щит Серебряной Гавани',face:'♆',skill:'Защитник: таланты стойкости и восстановления маны.',power:14,spell:'Гнев прилива',spellDamage:32}
 ];
 const nativeHeroRace=h=>h.race??({adelin:0,shoroh:1,morveina:1,eivel:2,torvald:3}[h.id]??0);
-const heroPortrait=id=>globalThis.GEORGRAND_PORTRAITS?.[id]||'assets/portrait-'+id+'.jpg?v=4.5';
+const heroPortrait=id=>globalThis.GEORGRAND_PORTRAITS?.[id]||'assets/portrait-'+id+'.jpg?v=4.5.1';
 
 let NODES=[
  {id:'town',name:'Львиный Престол',icon:'🏰',x:12,y:68,type:'town',links:['gold','wood','ruins'],desc:'Твоя столица. Здесь можно пополнить армию.'},
@@ -3737,7 +3737,7 @@ function launchMode(quick=false){
   state=previousState;plan=null;
   $('heroSelect').classList.add('active');$('gameScreen').classList.remove('active');$('resources').hidden=true;$('gameTools').hidden=true;
   showSetupPanel();setupStage=2;showSetupStage();
-  $('setupError').textContent='Не удалось открыть карту (4.5): '+String(e&&e.message||e).slice(0,180)+'.';
+  $('setupError').textContent='Не удалось открыть карту (4.5.1): '+String(e&&e.message||e).slice(0,180)+'.';
   $('setupError').hidden=false;$('setupRetry').hidden=false;
  }finally{launchPending=false;$('launchOverlay').hidden=true;}
 }

@@ -2,7 +2,8 @@
 (function(){
  var root=document.documentElement;
  var win=window;
- var ready=false,failure='';
+ var ready=false,failure='',fatal=false;
+ win.georgrandLoadedParts=[];
  var search=win.location.search||'';
  var forcedLite=/(?:[?&])lite=1(?:&|$)/.test(search);
  var forcedFull=/(?:[?&])graphics=full(?:&|$)/.test(search);
@@ -19,22 +20,29 @@
  function detail(error){
   return String(error&&(error.message||error)||'').slice(0,180);
  }
- win.georgrandBootError=function(error){
+ win.georgrandBootError=function(error,isFatal){
   if(ready)return;
+  if(isFatal)fatal=true;
   failure=failure||detail(error)||'Модуль игры не загрузился';
   root.classList.add('gg-boot-failed');
-  message('Не удалось загрузить игру (4.5): '+failure+'. Сохранения не удаляются.',true);
+  message('Не удалось загрузить игру (4.5.1): '+failure+'. Сохранения не удаляются.',true);
  };
  win.georgrandReady=function(){
+  if(fatal||win.georgrandLoadedParts.length!==win.georgrandExpectedParts){win.georgrandBootError('Не все части игры загрузились',true);return;}
   ready=true;root.classList.add('gg-ready');root.classList.remove('gg-boot-failed');
   var box=document.getElementById('startupStatus');if(box)box.hidden=true;
-  var switcher=document.getElementById('graphicsMode');if(switcher){switcher.href=win.georgrandLite?'play-4.5.html?graphics=full':'play-4.5.html?lite=1';switcher.textContent=win.georgrandLite?'Полная графика':'Облегчённый режим';}
+  var switcher=document.getElementById('graphicsMode');if(switcher){switcher.href=win.georgrandLite?'play-4.5.1.html?graphics=full':'play-4.5.1.html?lite=1';switcher.textContent=win.georgrandLite?'Полная графика':'Облегчённый режим';}
   Array.prototype.forEach.call(document.querySelectorAll('[data-boot]'),function(b){b.disabled=false;});
  };
- win.addEventListener('error',function(event){if(!ready&&event.target===win)win.georgrandBootError(event.error||event.message);});
+ win.addEventListener('error',function(event){
+  if(ready)return;
+  if(event.target===win)win.georgrandBootError(event.error||event.message,true);
+  else if(event.target&&event.target.getAttribute&&event.target.hasAttribute('data-gg-required'))win.georgrandBootError('Не загрузился файл '+event.target.getAttribute('src'),true);
+ },true);
+ document.addEventListener('load',function(event){var el=event.target;if(el&&el.classList&&el.classList.contains('mode-art'))el.classList.add('loaded');},true);
  win.addEventListener('unhandledrejection',function(event){if(!ready)win.georgrandBootError(event.reason);});
  win.addEventListener('DOMContentLoaded',function(){if(!ready)win.georgrandBootError(failure);});
- win.setTimeout(function(){if(!ready)win.georgrandBootError(failure);},8000);
+ win.setTimeout(function(){if(!ready&&!fatal)message('Игра загружается… При медленном интернете это может занять несколько секунд.',true);},8000);
  // iOS versions before 15.4/15.5 do not have these methods.
  if(!Array.prototype.at)Object.defineProperty(Array.prototype,'at',{value:function(i){i=Math.trunc(i)||0;if(i<0)i+=this.length;return this[i];},configurable:true,writable:true});
  if(!Object.hasOwn)Object.hasOwn=function(o,k){return Object.prototype.hasOwnProperty.call(o,k);};

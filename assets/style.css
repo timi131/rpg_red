@@ -1106,3 +1106,6 @@ body:has(#cityModal.open){overflow:hidden}
 .install-help #nativeInstall{margin-top:5px;min-height:44px}
 .install-help[hidden],#nativeInstall[hidden]{display:none!important}
 @media(display-mode:standalone){.install-help{display:none!important}}
+
+/* Hide broken optional mode artwork, preserve background and text. */
+.mode-art:not(.loaded){visibility:hidden}

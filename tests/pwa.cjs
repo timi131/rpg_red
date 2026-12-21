@@ -7,7 +7,7 @@ const root=process.env.GAME_URL||'http://127.0.0.1:8080/';
   const context=await browser.newContext({...devices['iPhone 13']});
   const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto(root);
-  await page.locator('#quickStart').waitFor();
+  await page.locator('#quickStart').waitFor();await page.waitForFunction(()=>!document.getElementById('quickStart').disabled);
   assert.ok(await page.locator('#quickStart').isEnabled());
   const manifest=await (await context.request.get(new URL('manifest.webmanifest',root).href)).json();
   assert.equal(manifest.display,'standalone');assert.equal(manifest.scope,'./');assert.equal(manifest.start_url,'./?app=1');

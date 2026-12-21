@@ -1,9 +1,10 @@
-/* Georgrand 4.5 — small offline shell; API and player data are never cached. */
-const VERSION='georgrand-pwa-4.5';
+/* Georgrand 4.5.1 — small offline shell; API and player data are never cached. */
+const VERSION='georgrand-pwa-4.5.1';
 const CACHE_PREFIX='georgrand-pwa-';
 const root=new URL('./',self.registration.scope);
 const shell=new URL('index.html',root).href;
-const maxEntry=650000;
+const maxEntry=45000;
+const essential=["assets/style.css?v=4.5.1","assets/launch-4.5.1-1.js","assets/launch-4.5.1-2.js","assets/launch-4.5.1-3.js","assets/launch-4.5.1-4.js","assets/launch-4.5.1-5.js","assets/launch-4.5.1-6.js","assets/launch-4.5.1-7.js","assets/launch-4.5.1-final.js"];
 const staticFiles=['manifest.webmanifest','assets/app-icon-180.png','assets/app-icon-192.png','assets/app-icon-512.png'];
 function isEntry(url){
  const path=url.pathname.slice(root.pathname.length);
@@ -12,7 +13,7 @@ function isEntry(url){
 async function completePage(response){
  if(!response||!response.ok||!/(text\/html)/i.test(response.headers.get('Content-Type')||''))return false;
  const s=await response.clone().text();
- return s.length<maxEntry&&s.includes('window.georgrandReady();')&&s.trimEnd().endsWith('</html>');
+ return s.length<maxEntry&&s.includes('<!-- GG_COMPLETE -->')&&s.includes('data-gg-required')&&s.trimEnd().endsWith('</html>');
 }
 self.addEventListener('install',event=>{
  event.waitUntil((async()=>{
@@ -20,6 +21,7 @@ self.addEventListener('install',event=>{
   const response=await fetch(shell,{cache:'reload'});
   if(!await completePage(response))throw Error('Incomplete game shell');
   await cache.put(shell,response);
+  await Promise.all(essential.map(async path=>{const url=new URL(path,root),r=await fetch(url,{cache:'reload'});if(!r.ok||(/\.js$/.test(url.pathname)&&!(await r.clone().text()).trimEnd().endsWith('// GG_MODULE_END')))throw Error('Incomplete startup resource '+path);await cache.put(url.href,r);}));
   await Promise.all(staticFiles.map(async path=>{
    try{const response=await fetch(new URL(path,root),{cache:'reload'});if(response.ok)await cache.put(new URL(path,root).href,response);}catch(e){}
   }));
@@ -40,7 +42,7 @@ self.addEventListener('fetch',event=>{
    const cache=await caches.open(VERSION);
    try{
     const network=await fetch(request);
-    if(await completePage(network)){await cache.put(shell,network.clone());return network;}
+    if(await completePage(network)){try{await cache.put(shell,network.clone());}catch(e){}return network;}
    }catch(e){}
    const offline=await cache.match(shell);
    return offline||new Response('Георгранд: подключитесь к интернету для первой загрузки.',{status:503,headers:{'Content-Type':'text/plain; charset=utf-8'}});
@@ -51,7 +53,7 @@ self.addEventListener('fetch',event=>{
  event.respondWith((async()=>{
   const cache=await caches.open(VERSION),hit=await cache.match(request);if(hit)return hit;
   const response=await fetch(request);
-  if(response.ok){try{await cache.put(request,response.clone());}catch(e){}}
+  if(response.ok&&(!/\/launch-[^/]+\.js$/.test(url.pathname)||(await response.clone().text()).trimEnd().endsWith('// GG_MODULE_END'))){try{await cache.put(request,response.clone());}catch(e){}}
   return response;
  })());
 });
