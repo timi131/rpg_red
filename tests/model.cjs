@@ -1,6 +1,6 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const nodes={},mem={};
-function mock(){return {style:{setProperty(){}},classList:{add(){},remove(){},toggle(){},contains(){return false}},clientWidth:640,clientHeight:412,dataset:{},getContext(){return new Proxy({createRadialGradient(){return {addColorStop(){}}}},{get:(o,k)=>o[k]||(()=>{})})},options:[],children:[],append(x){this.children.push(x)},prepend(){},setAttribute(){},addEventListener(){},replaceChildren(){this.children=[]},getBoundingClientRect(){return {left:0,top:0}},querySelector(){return mock()},showModal(){},close(){}}}
+function mock(){return {style:{setProperty(){}},classList:{add(){},remove(){},toggle(){},contains(){return false}},clientWidth:640,clientHeight:412,dataset:{},getContext(){return new Proxy({createRadialGradient(){return {addColorStop(){}}}},{get:(o,k)=>o[k]||(()=>{})})},options:[],children:[],append(x){this.children.push(x)},prepend(){},setAttribute(){},listeners:{},addEventListener(type,fn){(this.listeners[type]??=[]).push(fn)},setPointerCapture(){},replaceChildren(){this.children=[]},getBoundingClientRect(){return {left:0,top:0}},querySelector(){return mock()},showModal(){},close(){}}}
 const document={getElementById:id=>nodes[id]??=mock(),createElement:mock,createElementNS:mock,querySelector:mock,body:mock(),addEventListener(){}};
 const paths=[...fs.readFileSync('index.html','utf8').matchAll(/<script src="(assets\/[^"?]+)\?/g)].map(m=>m[1]);
 const ctx=vm.createContext({document,window:Object.assign(mock(),{matchMedia:()=>({matches:true})}),localStorage:{getItem:k=>mem[k],setItem:(k,v)=>mem[k]=v},Path2D:class{moveTo(){}lineTo(){}quadraticCurveTo(){}closePath(){}rect(){}},performance:{now:()=>0},requestAnimationFrame:f=>f(999),setTimeout:f=>f(),confirm:()=>true,console,assert});
@@ -198,3 +198,21 @@ state=null;loadGame();assert.equal(storyActive(),false);assert.equal($('storyPan
 $('scenarioChoice').value='auto';newGame();setupSeats();console.log('SNAPSHOT_READY');`,ctx);
 fs.writeFileSync('/tmp/georgrand-snapshot.json',vm.runInContext('JSON.stringify(snapshot())',ctx));
 console.log('PASS model checks');
+
+vm.runInContext(`
+newGame();
+mapZoom=.65;
+const surface=$('mapCanvas');
+function gesture(type,id,x,y,node=null){for(const fn of surface.listeners[type]||[])fn({pointerId:id,button:0,pointerType:'touch',clientX:x,clientY:y,target:{closest:()=>node},detail:1,preventDefault(){},stopImmediatePropagation(){}})}
+gesture('pointerdown',1,150,100);
+gesture('pointerdown',2,200,100);
+gesture('pointermove',2,250,100);
+assert.ok(mapZoom>.65);
+gesture('pointerup',2,250,100);gesture('pointerup',1,150,100);
+assert.equal(mapPointers.size,0);assert.equal(panPointer,null);assert.equal(suppressMapClick,true);
+gesture('pointerdown',3,100,100,{});gesture('pointermove',3,116,120,{});gesture('pointerup',3,116,120,{});
+assert.equal(suppressMapClick,true);
+gesture('pointerdown',4,100,100,{});gesture('pointerup',4,100,100,{});
+assert.equal(suppressMapClick,false);assert.equal(mapPointers.size,0);
+console.log('PASS touch pinch, drag on object, pointer release and subsequent tap');
+`,ctx);

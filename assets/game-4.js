@@ -103,19 +103,52 @@ $('zoomIn').onclick=()=>zoomAt(1.2,$('mapCanvas').getBoundingClientRect().left+$
 $('zoomOut').onclick=()=>zoomAt(1/1.2,$('mapCanvas').getBoundingClientRect().left+$('mapCanvas').clientWidth/2,$('mapCanvas').getBoundingClientRect().top+$('mapCanvas').clientHeight/2);
 $('zoomFit').onclick=fitMap;
 $('mapCanvas').addEventListener('wheel',e=>{e.preventDefault();zoomAt(e.deltaY<0?1.12:1/1.12,e.clientX,e.clientY)},{passive:false});
-$('mapCanvas').addEventListener('pointerdown',e=>{
- if(e.button!==0||e.target.closest('.map-node')||(editorMode&&!editorPanMode&&e.target.closest('.terrain-cell')))return;
- panPointer={id:e.pointerId,x:e.clientX,y:e.clientY,px:mapPanX,py:mapPanY,moved:false};
- $('mapCanvas').setPointerCapture(e.pointerId);
+const mapPointers=new Map();
+let suppressMapClick=false;
+const mapSurface=$('mapCanvas');
+const pinchData=()=>{
+ const [a,b]=mapPointers.values();return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y)};
+};
+mapSurface.addEventListener('pointerdown',e=>{
+ if(e.button!==0)return;
+ const node=e.target.closest('.map-node'),drawing=editorMode&&!editorPanMode;
+ if(!mapPointers.size)suppressMapClick=false;
+ if((drawing&&(node||e.target.closest('.terrain-cell')))||(node&&e.pointerType!=='touch'))return;
+ if(drawing&&mapPointers.size)return;
+ mapPointers.set(e.pointerId,{x:e.clientX,y:e.clientY,node});
+ if(!node)mapSurface.setPointerCapture(e.pointerId);
+ if(mapPointers.size===1)panPointer={id:e.pointerId,x:e.clientX,y:e.clientY,px:mapPanX,py:mapPanY,moved:false,node};
+ else if(mapPointers.size===2){suppressMapClick=true;if(panPointer)panPointer.moved=true}
 });
-$('mapCanvas').addEventListener('pointermove',e=>{
- if(!panPointer||panPointer.id!==e.pointerId)return;
+mapSurface.addEventListener('pointermove',e=>{
+ if(!mapPointers.has(e.pointerId))return;
+ const old=mapPointers.size===2?pinchData():null;
+ const point=mapPointers.get(e.pointerId);point.x=e.clientX;point.y=e.clientY;
+ if(old){
+  const now=pinchData();
+  if(old.d>0&&now.d>0){zoomAt(now.d/old.d,old.x,old.y);mapPanX+=now.x-old.x;mapPanY+=now.y-old.y;applyMapTransform()}
+  mapSurface.classList.add('panning');return;
+ }
+ if(mapPointers.size!==1||!panPointer||panPointer.id!==e.pointerId)return;
  const dx=e.clientX-panPointer.x,dy=e.clientY-panPointer.y;
- if(Math.abs(dx)+Math.abs(dy)>3)panPointer.moved=true;
- if(panPointer.moved){mapPanX=panPointer.px+dx;mapPanY=panPointer.py+dy;applyMapTransform();$('mapCanvas').classList.add('panning')}
+ if(Math.hypot(dx,dy)>(e.pointerType==='touch'?8:3))panPointer.moved=true;
+ if(panPointer.moved){suppressMapClick=true;mapPanX=panPointer.px+dx;mapPanY=panPointer.py+dy;applyMapTransform();mapSurface.classList.add('panning')}
 });
-$('mapCanvas').addEventListener('pointerup',e=>{if(panPointer&&panPointer.id===e.pointerId){if(!panPointer.moved&&(!editorMode||!editorPanMode))tapMap(e);panPointer=null;$('mapCanvas').classList.remove('panning')}});
-$('mapCanvas').addEventListener('pointercancel',()=>{panPointer=null;$('mapCanvas').classList.remove('panning')});
+function finishMapPointer(e,cancel=false){
+ if(!mapPointers.has(e.pointerId))return;
+ const single=mapPointers.size===1;
+ mapPointers.delete(e.pointerId);
+ if(single&&!cancel&&panPointer&&!panPointer.moved&&!panPointer.node&&(!editorMode||!editorPanMode))tapMap(e);
+ if(mapPointers.size===1){
+  const [id,p]=mapPointers.entries().next().value;
+  panPointer={id,x:p.x,y:p.y,px:mapPanX,py:mapPanY,moved:true,node:p.node};
+ }else if(!mapPointers.size){panPointer=null;mapSurface.classList.remove('panning')}
+}
+mapSurface.addEventListener('pointerup',e=>finishMapPointer(e));
+mapSurface.addEventListener('pointercancel',e=>finishMapPointer(e,true));
+mapSurface.addEventListener('click',e=>{
+ if(suppressMapClick&&e.detail!==0){e.preventDefault();e.stopImmediatePropagation();suppressMapClick=false}
+},true);
 window.addEventListener('resize',()=>{if($('gameScreen').classList.contains('active'))editorMode?fitMap():followHero()});
 $('transferBtn').onclick=transferTroops;
 $('attackBtn').onclick=playerAttack;$('spellBtn').onclick=castSpell;$('defendBtn').onclick=defend;$('retreatBtn').onclick=()=>{if(!battle)return;$('battleModal').classList.remove('open');state.playerPos=state.playerCapitalId||'town';state.moves=0;state.playerHp=75;log('Герой отступил в столицу, сохранив остатки армии.');battle=null;actionNode=null;render();followHero()};

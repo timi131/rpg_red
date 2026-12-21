@@ -813,3 +813,89 @@ body:has(#cityModal.open){overflow:hidden}
 .profile-heritage{border-left:3px solid #ac925a;padding:6px 10px;margin:6px 0;color:#e5ca8d;font-size:12px;background:#1a3327}
 
 .race-heritage{color:#e6c987!important;font-weight:600}
+
+/* Phone and touch tablet controls. The dock uses the real game buttons. */
+#mobileDock{display:none}
+@media(max-width:760px), (max-width:1000px) and (pointer:coarse){
+ :root{--dock-height:66px}
+ body:has(#gameScreen.active){padding-bottom:calc(var(--dock-height) + env(safe-area-inset-bottom))}
+ body:has(#gameScreen.active) header{position:sticky;top:0;gap:4px 8px;padding:6px 8px;z-index:10}
+ body:has(#gameScreen.active) header .brand{font-size:14px;letter-spacing:.07em}
+ body:has(#gameScreen.active) #resources{order:3;width:100%;margin:0;justify-content:space-between;gap:3px;flex-wrap:nowrap}
+ body:has(#gameScreen.active) .resource{font-size:12px;padding:4px 5px;min-width:0}
+ body:has(#gameScreen.active) #gameTools{width:auto;margin-left:auto;gap:4px;align-items:center;justify-content:flex-end}
+ #gameTools button,#menu summary{min-height:40px;padding:7px 9px;font-size:12px}
+ #onlineStatus:not(:empty){max-width:140px;font-size:10px}
+ #roomInvite{max-width:140px}
+ #gameScreen #mapPanel{padding:6px;scroll-margin-top:100px;min-width:0}
+ #gameScreen #mapTop{gap:5px;display:grid;grid-template-columns:minmax(0,1fr) auto;margin-bottom:6px}
+ #mapTop>div:first-child{min-width:0}
+ #landName{font-size:18px;margin:0 0 2px;overflow-wrap:anywhere}
+ #mapStatus{font-size:12px}
+ #kingdomTab,#exitEditor{min-height:44px}
+ #mapTop .map-controls{grid-column:1/-1;display:grid;grid-template-columns:44px 1fr 44px minmax(80px,1.5fr);gap:5px}
+ #mapTop .map-controls button{min-height:44px;padding:5px;touch-action:manipulation}
+ #zoomIn,#zoomOut{font-size:23px}
+ #mapCanvas{height:clamp(245px,43dvh,550px);max-height:none;min-height:0;aspect-ratio:auto!important}
+ #mapLegend{font-size:10px;line-height:1.3;padding:5px 1px}
+ #mapPanel #actionBox{min-height:0;padding:8px;margin-top:6px}
+ #mapPanel #actionTitle{font-size:17px;margin:0 0 3px}
+ #mapPanel #actionText{font-size:12px;margin:0 0 6px;line-height:1.3}
+ #actionButtons{gap:5px}
+ #actionButtons button{min-height:44px;flex:1;padding:6px 8px}
+ #mobileDock:not([hidden]){position:fixed;z-index:12;inset:auto 0 0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr)) minmax(0,1.26fr);gap:4px;padding:5px 5px calc(5px + env(safe-area-inset-bottom));background:#0a1917f7;border-top:1px solid #987746;box-shadow:0 -4px 24px #0008}
+ #mobileDock button{margin:0;min-width:0;width:100%;min-height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:4px 1px;font:600 11px/1.2 system-ui;white-space:normal;touch-action:manipulation}
+ #mobileDock #profileOpen{font-size:0;grid-column:auto;order:0}
+ #mobileDock #profileOpen::after{content:'Герой';font:600 11px/1.2 system-ui}
+ #mobileDock #capitalOpen,#mobileDock #locate,#mobileDock #armyOpen,#mobileDock #endDay{font-size:0}
+ #mobileDock #capitalOpen::after{content:'Город'}
+ #mobileDock #locate::after{content:'К герою'}
+ #mobileDock #armyOpen::after{content:'Армия'}
+ #mobileDock #endDay::after{content:'Конец дня'}
+ #mobileDock button::after{font:600 11px/1.2 system-ui}
+ #mobileDock button::before{font:20px/1.15 Georgia,serif}
+ #mobileDock #locate::before{content:'⌖'}
+ #mobileDock #capitalOpen::before{content:'♜'}
+ #mobileDock #profileOpen::before{content:'✦'}
+ #mobileDock #armyOpen::before{content:'⚔'}
+ #mobileDock #mobileTasks::before{content:'☷'}
+ #mobileDock #endDay::before{content:'☀'}
+ #side{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;padding:8px;min-width:0}
+ #side>*{min-width:0;width:100%}
+ #side #miniMap{grid-column:2;grid-row:auto;max-width:none;align-self:center}
+ #side #heroSummary{grid-column:1;grid-row:auto}
+ #side .roster,#side .events,#side .tutorial-panel,#side .campaign-objective{grid-column:1/-1;scroll-margin-top:100px}
+ .roster-tools button,.tutorial-panel button{min-height:44px}
+ #toast{bottom:calc(var(--dock-height) + env(safe-area-inset-bottom) + 7px);width:max-content;max-width:calc(100% - 18px);font-size:13px}
+ dialog{max-width:calc(100vw - 12px);max-height:calc(100dvh - 12px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow:auto;overscroll-behavior:contain}
+ dialog button:not(.exchange-slot){min-height:44px}
+ dialog input,dialog select,.cityFrame select{font-size:16px}
+ #battleModal,#cityModal{padding:calc(4px + env(safe-area-inset-top)) 4px calc(4px + env(safe-area-inset-bottom))}
+ #battleModal .modal-card,.cityFrame{max-height:calc(100dvh - 8px - env(safe-area-inset-top) - env(safe-area-inset-bottom));width:100%;padding-bottom:8px}
+ .battle-actions{position:sticky;bottom:0;z-index:8;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:6px;background:#0a1917;box-shadow:0 -5px 14px #0008}
+ .battle-actions button{min-height:44px;font-size:12px}
+ .townTop button,.townFoot button,#siteActions button,#hireHeroBtn{min-height:44px}
+ .cityFrame .townTop{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+ .cityFrame .townTop>div:first-child,.cityFrame #townFunds{grid-column:1/-1}
+ .cityFrame .townTop #townFunds{order:0}
+ .cityFrame .townTop #treeOpen{order:0}
+ .cityFrame .townBody{scroll-margin-top:180px}
+ .cityFrame .townFoot{position:sticky;bottom:0;z-index:4;gap:5px}
+ .cityFrame #townArmy{max-height:34px;overflow:auto;font-size:11px}
+ #treeList .branch .branch>div{display:block!important}
+ #treeList .branch{flex-wrap:wrap;gap:4px}
+ #treeList>.branch>div{flex-basis:100%;padding-left:16px}
+ #treeList .branch .branch:before{left:-13px}
+ .editing #mobileDock:not([hidden]),.editing #mapPanel #actionBox{display:none}
+ .editing #mapTop{grid-template-columns:1fr auto auto}
+}
+@media(max-width:360px){#mobileDock button::after,#mobileDock #profileOpen::after,#mobileDock button{font-size:10px}.resource{font-size:11px!important}}
+@media(max-height:500px) and (orientation:landscape) and (pointer:coarse){
+ #mapCanvas{height:55dvh}
+ body:has(#gameScreen.active) header{position:static}
+ #gameScreen #mapPanel,#side .tutorial-panel{scroll-margin-top:0}
+}
+@media(max-width:760px), (max-width:1000px) and (pointer:coarse){
+ #mobileDock #armyOpen{grid-column:auto;order:0}
+ #mobileDock #mobileTasks{grid-column:auto;order:0}
+}
