@@ -1090,3 +1090,19 @@ body:has(#cityModal.open){overflow:hidden}
 .graphics-choice{margin:-5px 0 14px;text-align:right;font-size:13px}
 .graphics-choice a{display:inline-block;padding:8px 0;color:#dbc79d;text-decoration:underline;touch-action:manipulation}
 #quickStart,.mode-card,#setupNext,#startGame{touch-action:manipulation}
+
+/* Individual portraits are optional; leave the original vector artwork visible if blocked. */
+.hero-portrait-image:not(.loaded){visibility:hidden}
+
+.install-help{border:1px solid #aa8d5770;border-radius:8px;margin:0 0 12px;padding:0 12px;color:#dfc895;background:#142b22;font:14px/1.45 system-ui}
+.install-help summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:8px;font-weight:600;list-style:none}
+.install-help summary::before{content:'＋';color:#f9d99b;font-size:19px}
+.install-help[open] summary::before{content:'−'}
+.install-help summary::-webkit-details-marker{display:none}
+.install-help>div{display:flex;gap:12px;padding:0 0 12px;align-items:flex-start}
+.install-help img{border-radius:13px;flex-shrink:0;object-fit:cover}
+.install-help p{font-size:13px;line-height:1.45;color:#d4d3bd;margin:5px 0}
+.install-help small{display:block;color:#a6c4a0;margin-top:6px}
+.install-help #nativeInstall{margin-top:5px;min-height:44px}
+.install-help[hidden],#nativeInstall[hidden]{display:none!important}
+@media(display-mode:standalone){.install-help{display:none!important}}

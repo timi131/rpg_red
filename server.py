@@ -97,7 +97,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.respond(404, {"error": "room"})
             return self.respond(200, {"seat": seat, "rev": row[2], "turn": row[3], "save": json.loads(row[4])})
         path = self.path.split("?", 1)[0]
-        if path in ("/", "/index.html", "/play-4.4.1.html", "/play-4.4.2.html"):
+        if path in ("/", "/index.html", "/play-4.4.1.html", "/play-4.4.2.html", "/play-4.4.3.html", "/play-4.5.html", "/manifest.webmanifest", "/service-worker.js"):
             file = ROOT / (path.lstrip("/") or "index.html")
         elif re.fullmatch(r"/assets/[a-zA-Z0-9_.-]+\.(?:js|css|png|jpg|webp|svg)", path):
             file = ROOT / path.lstrip("/")
@@ -107,7 +107,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond(404, {"error": "missing"})
         data = file.read_bytes()
         self.send_response(200)
-        self.send_header("Content-Type", mimetypes.guess_type(file)[0] or "application/octet-stream")
+        self.send_header("Content-Type", "application/manifest+json" if file.name == "manifest.webmanifest" else (mimetypes.guess_type(file)[0] or "application/octet-stream"))
+        if file.name in ("service-worker.js", "manifest.webmanifest"):
+            self.send_header("Cache-Control", "no-cache")
         self.send_header("Content-Length", str(len(data)))
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")

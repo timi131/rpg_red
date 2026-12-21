@@ -23,12 +23,12 @@
   if(ready)return;
   failure=failure||detail(error)||'Модуль игры не загрузился';
   root.classList.add('gg-boot-failed');
-  message('Не удалось загрузить игру (4.4.2): '+failure+'. Сохранения не удаляются.',true);
+  message('Не удалось загрузить игру (4.5): '+failure+'. Сохранения не удаляются.',true);
  };
  win.georgrandReady=function(){
   ready=true;root.classList.add('gg-ready');root.classList.remove('gg-boot-failed');
   var box=document.getElementById('startupStatus');if(box)box.hidden=true;
-  var switcher=document.getElementById('graphicsMode');if(switcher){switcher.href=win.georgrandLite?'play-4.4.2.html?graphics=full':'play-4.4.2.html?lite=1';switcher.textContent=win.georgrandLite?'Полная графика':'Облегчённый режим';}
+  var switcher=document.getElementById('graphicsMode');if(switcher){switcher.href=win.georgrandLite?'play-4.5.html?graphics=full':'play-4.5.html?lite=1';switcher.textContent=win.georgrandLite?'Полная графика':'Облегчённый режим';}
   Array.prototype.forEach.call(document.querySelectorAll('[data-boot]'),function(b){b.disabled=false;});
  };
  win.addEventListener('error',function(event){if(!ready&&event.target===win)win.georgrandBootError(event.error||event.message);});

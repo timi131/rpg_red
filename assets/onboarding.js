@@ -89,7 +89,7 @@ function launchMode(quick=false){
   state=previousState;plan=null;
   $('heroSelect').classList.add('active');$('gameScreen').classList.remove('active');$('resources').hidden=true;$('gameTools').hidden=true;
   showSetupPanel();setupStage=2;showSetupStage();
-  $('setupError').textContent='Не удалось открыть карту (4.4.2): '+String(e&&e.message||e).slice(0,180)+'.';
+  $('setupError').textContent='Не удалось открыть карту (4.5): '+String(e&&e.message||e).slice(0,180)+'.';
   $('setupError').hidden=false;$('setupRetry').hidden=false;
  }finally{launchPending=false;$('launchOverlay').hidden=true;}
 }

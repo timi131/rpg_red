@@ -155,8 +155,8 @@ $('transferBtn').onclick=transferTroops;
 $('attackBtn').onclick=playerAttack;$('spellBtn').onclick=castSpell;$('defendBtn').onclick=defend;$('retreatBtn').onclick=()=>{if(!battle)return;$('battleModal').classList.remove('open');state.playerPos=state.playerCapitalId||'town';state.moves=0;state.playerHp=75;log('Герой отступил в столицу, сохранив остатки армии.');battle=null;actionNode=null;render();followHero()};
 $('mapNameInput').value=currentMapName;
 if(typeof document!=='undefined'){
- document.addEventListener('load',event=>{if(event.target?.classList?.contains('start-illustration'))event.target.classList.add('loaded')},true);
- document.addEventListener('error',event=>{if(event.target?.classList?.contains('start-illustration'))event.target.classList.remove('loaded')},true);
+ document.addEventListener('load',event=>{if((event.target?.classList?.contains('start-illustration')||event.target?.classList?.contains('hero-portrait-image')))event.target.classList.add('loaded')},true);
+ document.addEventListener('error',event=>{if((event.target?.classList?.contains('start-illustration')||event.target?.classList?.contains('hero-portrait-image')))event.target.classList.remove('loaded')},true);
 }
 renderHeroCards();
 

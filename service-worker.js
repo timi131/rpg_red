@@ -1,0 +1,57 @@
+/* Georgrand 4.5 — small offline shell; API and player data are never cached. */
+const VERSION='georgrand-pwa-4.5';
+const CACHE_PREFIX='georgrand-pwa-';
+const root=new URL('./',self.registration.scope);
+const shell=new URL('index.html',root).href;
+const maxEntry=650000;
+const staticFiles=['manifest.webmanifest','assets/app-icon-180.png','assets/app-icon-192.png','assets/app-icon-512.png'];
+function isEntry(url){
+ const path=url.pathname.slice(root.pathname.length);
+ return path===''||path==='index.html'||/^play-\d+(?:\.\d+)+\.html$/.test(path);
+}
+async function completePage(response){
+ if(!response||!response.ok||!/(text\/html)/i.test(response.headers.get('Content-Type')||''))return false;
+ const s=await response.clone().text();
+ return s.length<maxEntry&&s.includes('window.georgrandReady();')&&s.trimEnd().endsWith('</html>');
+}
+self.addEventListener('install',event=>{
+ event.waitUntil((async()=>{
+  const cache=await caches.open(VERSION);
+  const response=await fetch(shell,{cache:'reload'});
+  if(!await completePage(response))throw Error('Incomplete game shell');
+  await cache.put(shell,response);
+  await Promise.all(staticFiles.map(async path=>{
+   try{const response=await fetch(new URL(path,root),{cache:'reload'});if(response.ok)await cache.put(new URL(path,root).href,response);}catch(e){}
+  }));
+  await self.skipWaiting();
+ })());
+});
+self.addEventListener('activate',event=>{
+ event.waitUntil((async()=>{
+  for(const name of await caches.keys())if(name.startsWith(CACHE_PREFIX)&&name!==VERSION)await caches.delete(name);
+  await self.clients.claim();
+ })());
+});
+self.addEventListener('fetch',event=>{
+ const request=event.request,url=new URL(request.url);
+ if(request.method!=='GET'||url.origin!==root.origin||!url.pathname.startsWith(root.pathname))return;
+ if(request.mode==='navigate'&&isEntry(url)){
+  event.respondWith((async()=>{
+   const cache=await caches.open(VERSION);
+   try{
+    const network=await fetch(request);
+    if(await completePage(network)){await cache.put(shell,network.clone());return network;}
+   }catch(e){}
+   const offline=await cache.match(shell);
+   return offline||new Response('Георгранд: подключитесь к интернету для первой загрузки.',{status:503,headers:{'Content-Type':'text/plain; charset=utf-8'}});
+  })());
+  return;
+ }
+ if(!url.pathname.startsWith(new URL('assets/',root).pathname)&&url.pathname!==new URL('manifest.webmanifest',root).pathname)return;
+ event.respondWith((async()=>{
+  const cache=await caches.open(VERSION),hit=await cache.match(request);if(hit)return hit;
+  const response=await fetch(request);
+  if(response.ok){try{await cache.put(request,response.clone());}catch(e){}}
+  return response;
+ })());
+});
