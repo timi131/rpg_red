@@ -7,9 +7,11 @@ const assert=require('node:assert/strict');
  const page=await browser.newPage({...devices['iPhone 13'],viewport:size,screen:size,reducedMotion:'reduce'});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
  await page.goto('http://127.0.0.1:8080/');
+ assert.ok(await page.evaluate(()=>[...document.querySelectorAll('.mode-art')].every(x=>x.complete&&x.naturalWidth>0)),'mobile menu images');
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'menu overflows');
  await page.locator('#modeSolo').tap();await page.locator('#setupNext').tap();await page.locator('#setupNext').tap();await page.locator('#startGame').tap();
  await page.locator('#mobileDock').waitFor();
- assert.equal(await page.locator('#mobileDock button').count(),6);
+ assert.equal(await page.locator('#mobileDock > button').count(),6);
  for(const id of ['locate','capitalOpen','profileOpen','armyOpen','mobileTasks','endDay']){
   const b=await page.locator('#'+id).boundingBox();
   assert.ok(b&&b.x>=0&&b.x+b.width<=size.width+1&&b.y>=0&&b.y+b.height<=size.height+1&&b.height>=44,id+JSON.stringify(b));
@@ -17,14 +19,26 @@ const assert=require('node:assert/strict');
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'page overflows');
  await page.locator('#profileOpen').tap();assert.ok(await page.locator('#profile').isVisible());await page.locator('#profileClose').tap();
  await page.locator('#armyOpen').tap();assert.ok(await page.locator('#armyDialog').isVisible());await page.locator('#armyClose').tap();
- await page.locator('#capitalOpen').tap();assert.ok(await page.locator('#cityModal').isVisible());await page.locator('#closeCity').tap();
+ await page.locator('#capitalOpen').tap();assert.ok(await page.locator('#cityModal').isVisible());
+ await page.evaluate(()=>{state.gold=1000;syncPlayerKingdom();});
+ await page.locator('[data-site="inn"]').tap();
+ assert.ok(await page.locator('.tavern-card img').first().evaluate(img=>img.complete&&img.naturalWidth>0));
+ await page.locator('#hireHeroBtn').tap();
+ assert.equal(await page.evaluate(()=>state.roster.length),2);
+ await page.locator('#closeCity').tap();
+ await page.locator('#mobileRoster button').nth(1).tap();assert.equal(await page.evaluate(()=>state.activeIndex),1);
+ await page.locator('#mobileRoster button').first().tap();assert.equal(await page.evaluate(()=>state.activeIndex),0);
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'party overflows');
  await page.locator('#mobileTasks').tap();await page.locator('#locate').tap();
  assert.equal(await page.locator('#mapPanel #actionBox').count(),1);
  const map=await page.locator('#mapCanvas').boundingBox();
  const cdp=await page.context().newCDPSession(page);
- const x=Math.round(map.x+map.width/2),y=Math.round(map.y+Math.min(map.height/2,85));
- // On very short landscape screens the map may extend below the dock.
- if(y<size.height-75){
+ const dock=await page.locator('#mobileDock').boundingBox();
+ const top=Math.max(0,map.y),bottom=Math.min(map.y+map.height,dock.y);
+ const x=Math.round(map.x+map.width/2),y=Math.round((top+bottom)/2);
+ assert.ok(bottom-top>=70,'visible map height '+(bottom-top));
+ assert.ok(await page.evaluate(({x,y})=>!!document.elementFromPoint(x,y)?.closest('#mapCanvas'),{x,y}),'map unobstructed');
+ if(bottom-top>=70){
   const touch=(type,points)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:points.map((p,i)=>({x:p[0],y:p[1],id:i}))});
   const z=await page.evaluate(()=>mapZoom);
   await touch('touchStart',[[x-22,y],[x+22,y]]);

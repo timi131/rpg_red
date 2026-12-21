@@ -31,50 +31,113 @@ function collectArtifact(id){
  const d=state.nodes[id];if(d.found)return;d.found=true;
  const item=findRelic();gainXP(60);actionNode=null;render();showToast('Получено · '+item);
 }
+const HERO_LIMIT=4,HERO_HIRE_COST=250;
+function heroControlAllowed(){
+ return !!state&&!battle&&!marching&&!editorMode&&!state.won&&!state.lost&&(!online||(!networkBusy&&state.seat===online.seat));
+}
+function rosterPosition(r,i){return getNode(i===state.activeIndex?state.playerPos:r.pos)}
+function heroMoves(r,i){return i===state.activeIndex?state.moves:(r.points??daily(r.id))}
+function rosterButton(r,i,compact=false){
+ const h=heroById(r.id),b=document.createElement('button'),p=adventurer(r),active=i===state.activeIndex,moves=heroMoves(r,i);
+ b.type='button';b.className='roster-item'+(active?' active':'')+(compact?' compact-roster':'');
+ b.setAttribute('aria-pressed',String(active));b.setAttribute('aria-label',h.name+' · уровень '+p.level+' · движение '+moves+' · '+rosterPosition(r,i).name);
+ b.title=rosterPosition(r,i).name+' · '+composition(r);
+ b.innerHTML='<span class="roster-avatar">'+figure(h.id)+'<img alt="" class="hero-portrait-image" src="'+heroPortrait(h.id)+'"></span><span class="roster-info"><strong>'+h.name+'</strong><small>Ур. '+p.level+' · '+r.troops+' ⚔ · '+moves+' ↗'+(p.points?' · ✦':'')+'</small>'+(compact?'':'<small>'+rosterPosition(r,i).name+'</small>')+'</span>';
+ b.disabled=!heroControlAllowed();
+ b.onclick=()=>{if(active){centerHero();return}switchHero(i);if(compact)$('mapPanel').scrollIntoView?.({block:'start',behavior:'auto'})};
+ return b;
+}
 function renderRoster(){
  if(!state.roster)return;
  document.querySelector('.roster-tools').hidden=state.roster.length<2;
- const list=$('rosterList');list.innerHTML='';
- state.roster.forEach((r,i)=>{
-  const h=heroById(r.id),b=document.createElement('button');
-  b.className='roster-item'+(i===state.activeIndex?' active':'');
-  b.textContent=h.name+' · '+composition(r);
-  b.title=`Позиция: ${getNode(r.pos).name}; артефактов: ${adventurer(r).bag.length}`;
-  b.onclick=()=>switchHero(i);list.append(b);
- });
+ const list=$('rosterList'),mobile=$('mobileRoster');list.replaceChildren();mobile.replaceChildren();
+ $('rosterCount').textContent=state.roster.length+'/'+HERO_LIMIT;
+ mobile.hidden=state.roster.length<2;
+ state.roster.forEach((r,i)=>{list.append(rosterButton(r,i));if(state.roster.length>1)mobile.append(rosterButton(r,i,true))});
  const select=$('transferTarget');select.innerHTML='';
- state.roster.forEach((r,i)=>{if(i!==state.activeIndex){const o=document.createElement('option');o.value=i;o.textContent=heroById(r.id).name+(r.pos!==state.playerPos?' · далеко':'');o.disabled=r.pos!==state.playerPos;select.append(o)}});
- const canTransfer=state.roster.length>1&&state.roster.some((r,i)=>i!==state.activeIndex&&r.pos===state.playerPos);
- $('transferBtn').disabled=!canTransfer;$('transferTarget').disabled=!canTransfer;
- $('rosterHint').textContent=state.roster.length<2?'Найми второго героя в таверне.':'Передача доступна, когда оба героя находятся в одной точке.';
+ const same=state.roster.map((r,i)=>({r,i})).filter(({r,i})=>i!==state.activeIndex&&square(getNode(r.pos))===here());
+ for(const {r,i} of same){const o=document.createElement('option');o.value=i;o.textContent=heroById(r.id).name;select.append(o)}
+ const canTransfer=same.length>0&&heroControlAllowed();
+ $('transferBtn').disabled=!canTransfer;select.disabled=!canTransfer;
+ $('rosterHint').textContent=state.roster.length<2?'Найми ещё героя в таверне.':canTransfer?'Герои встретились: обменяй войска и артефакты.':'Для обмена приведи героев в одну клетку.';
 }
-function switchHero(index){
- if(index===state.activeIndex)return;
- const target=state.roster[index];if(!target)return;
- state.roster[state.activeIndex].pos=state.playerPos;state.roster[state.activeIndex].troops=state.troops;state.roster[state.activeIndex].hp=state.playerHp;
+function switchHero(index,options={}){
+ if(!heroControlAllowed()||!Number.isInteger(index)||index===state.activeIndex)return false;
+ const target=state.roster[index];if(!target)return false;
+ const previous=state.roster[state.activeIndex];
+ Object.assign(previous,{pos:state.playerPos,troops:state.troops,hp:state.playerHp,points:state.moves});
  syncPlayerKingdom();
+ if(managedTown())closeCity();
  state.moves=target.points??daily(target.id);state.activeIndex=index;state.hero=target.id;state.playerPos=target.pos;state.troops=target.troops;state.playerHp=target.hp;
- actionNode=null;log(`Теперь под управлением герой ${heroById(state.hero).name}.`);render();centerHero();
+ actionNode=null;plan=null;if(!options.quiet)log('Теперь под управлением герой '+heroById(state.hero).name+'.');
+ render();centerHero();if(options.encounter!==false)encounterEnemy();return true;
+}
+function drawAlliedHeroes(){
+ if(editorMode)return;
+ state.roster.forEach((r,i)=>{
+  if(i===state.activeIndex)return;
+  const n=getNode(r.pos),cell=square(n),p=center(cell),h=heroById(r.id),overlap=cell===here()||state.roster.some((q,j)=>j<i&&square(getNode(q.pos))===cell);
+  const marker=document.createElement('button');marker.type='button';marker.className='map-node allied-hero'+(overlap?' stacked-hero':'');
+  marker.style.left=p.x+'%';marker.style.top=p.y+'%';marker.style.setProperty('--hero-offset',((i%3)*24+24)+'px');
+  riderSprite(marker,r.originRace??riderRace(),r.facing||'se',r.id);placeKingdomFlag(marker,playerKingdom());
+  const label=document.createElement('span');label.className='allied-label';label.textContent=h.name+' · '+heroMoves(r,i);marker.append(label);
+  marker.title=h.name+' · '+r.troops+' бойцов · '+heroMoves(r,i)+' движения';marker.setAttribute('aria-label','Переключиться: '+marker.title);
+  marker.onclick=()=>switchHero(i);$('nodes').append(marker);
+ });
 }
 function transferTroops(){
  const idx=Number($('transferTarget').value),target=state.roster[idx];
- if(!target||target===state.roster[state.activeIndex]||target.pos!==state.playerPos){showToast('Герои должны находиться в одной точке.');return}
+ if(!target||target===state.roster[state.activeIndex]||square(getNode(target.pos))!==here()){showToast('Герои должны находиться в одной клетке.');return}
  openExchange('hero',target.id);
 }
-function updateHireOptions(){
- const select=$('hireHeroSelect');select.innerHTML='';
+function hireHeroCandidates(n){
+ if(!n)return [];
  const hired=new Set(state.roster.map(r=>r.id));
- HEROES.filter(h=>!hired.has(h.id)).forEach(h=>{const o=document.createElement('option');o.value=h.id;o.textContent=`${h.name} — ${h.title}`;select.append(o)});
- $('hireHeroBtn').disabled=state.roster.length>=3||select.options.length===0;
+ for(const seat of state.seats||[])for(const r of seat.roster||[])if(seat.playerKingdomId!==state.playerKingdomId)hired.add(r.id);
+ const free=HEROES.filter(h=>!hired.has(h.id)),race=nation(n),local=free.filter(h=>nativeHeroRace(h)===race);
+ const visitors=free.filter(h=>nativeHeroRace(h)!==race);
+ const offset=(Math.floor((state.day-1)/7)+NODES.indexOf(n)+visitors.length)%Math.max(1,visitors.length);
+ return [...local,...visitors.slice(offset),...visitors.slice(0,offset)].slice(0,4);
 }
+function hireHeroAllowed(n,id){
+ return heroControlAllowed()&&!!n&&!!ownedTown(n.id)&&!!townData(n).level.inn&&state.roster.length<HERO_LIMIT&&state.gold>=HERO_HIRE_COST&&hireHeroCandidates(n).some(h=>h.id===id);
+}
+function hireHeroById(n,id){
+ if(!hireHeroAllowed(n,id))return false;
+ const h=heroById(id),race=nativeHeroRace(h),k=nation(n)*3;
+ state.gold-=HERO_HIRE_COST;
+ const r={id,originRace:race,ranks:[k,k,k,k+1],pos:n.id,troops:4,hp:100,artifacts:[]};
+ state.roster.push(r);r.points=daily(id);syncPlayerKingdom();
+ log('В таверне города «'+n.name+'» нанят герой '+h.name+' с четырьмя бойцами.');
+ return true;
+}
+function updateHireDetail(){
+ const n=managedTown(),id=$('hireHeroSelect').value,h=HEROES.find(h=>h.id===id);
+ $('hireDetail').textContent=h?h.title+' · '+heroClass[id].desc+' '+h.skill:'';
+ for(const b of $('tavernCards').children)b.setAttribute('aria-pressed',String(b.dataset.hero===id));
+ $('hireHeroBtn').textContent='Нанять · '+HERO_HIRE_COST+' зол.';
+ $('hireHeroBtn').disabled=!hireHeroAllowed(n,id);
+}
+function updateHireOptions(){
+ const n=managedTown(),select=$('hireHeroSelect'),cards=$('tavernCards'),previous=select.value,candidates=hireHeroCandidates(n);
+ select.replaceChildren();cards.replaceChildren();
+ $('tavernHeader').textContent='Героев '+state.roster.length+'/'+HERO_LIMIT+' · Местные и странствующие герои · Состав гостей меняется каждую неделю';
+ for(const h of candidates){
+  const o=document.createElement('option');o.value=h.id;o.textContent=h.name+' — '+h.role;select.append(o);
+  const b=document.createElement('button');b.type='button';b.className='tavern-card';b.dataset.hero=h.id;
+  b.innerHTML='<span class="tavern-avatar">'+figure(h.id)+'<img alt="" class="hero-portrait-image" src="'+heroPortrait(h.id)+'"></span><span><strong>'+h.name+'</strong><small>'+h.role+' · '+PEOPLES[nativeHeroRace(h)].name+'</small><small>'+h.title+'</small></span>';
+  b.onclick=()=>{select.value=h.id;updateHireDetail()};cards.append(b);
+ }
+ select.value=candidates.some(h=>h.id===previous)?previous:(candidates[0]?.id||'');
+ if(state.roster.length>=HERO_LIMIT)$('tavernHeader').textContent='Достигнут предел: '+HERO_LIMIT+' героя.';
+ else if(state.gold<HERO_HIRE_COST)$('tavernHeader').textContent+=' · Не хватает '+(HERO_HIRE_COST-state.gold)+' золота.';
+ updateHireDetail();
+}
+$('hireHeroSelect').onchange=updateHireDetail;
 function hireHero(){
- const id=$('hireHeroSelect').value,n=managedTown();if(!n)return;
- if(state.roster.length>=3){showToast('В отряде может быть не больше трёх героев.');return}
- if(!id){showToast('В таверне больше нет свободных героев.');return}
- if(state.gold<250){showToast('Нужно 250 золота для найма героя.');return}
- state.gold-=250;const k=nation(n)*3;state.roster.push({id,originRace:nation(n),ranks:[k,k,k,k+1],pos:n.id,troops:4,hp:100,artifacts:[]});syncPlayerKingdom();
- log(`В таверне нанят герой ${heroById(id).name}. Он ожидает в столице с четырьмя бойцами.`);
- updateHireOptions();render();showToast('Новый герой присоединился к походу.');
+ const id=$('hireHeroSelect').value,n=managedTown();if(!hireHeroById(n,id)){showToast('Найм недоступен: проверь золото, свободные места и героя.');return}
+ render();showTown();$('townNotice').textContent=heroById(id).name+' ожидает в городе. Выбери героя на карте или в панели героев.';
+ showToast('Новый герой присоединился к походу.');
 }
 function reinforce(id){
  if(state.troops<3){showToast('Оставь хотя бы одного бойца в отряде.');return}

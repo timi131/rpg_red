@@ -57,10 +57,18 @@ for(const name of ['east','south','north']){
 }
 assert.equal(riders.size,3);
 console.log('PASS three distinct directional rider atlases');
-for(const [name,size,alpha] of [['materials',960,false],['wilderness',768,true],['campaign',1026,true]]){
+for(const [name,size,alpha] of [['materials',960,false],['wilderness',768,true],['campaign',1026,true],['relief',1026,true]]){
  const bytes=fs.readFileSync('assets/terrain-'+name+'.webp');assert.equal(bytes.subarray(0,4).toString(),'RIFF');assert.equal(bytes.subarray(8,12).toString(),'WEBP');
  const tag=bytes.subarray(12,16).toString();
  if(tag==='VP8X'){assert.equal(bytes.readUIntLE(24,3)+1,size);assert.equal(bytes.readUIntLE(27,3)+1,size);assert.equal(!!(bytes[20]&0x10),alpha);}
  else {assert.equal(tag,'VP8 ');assert.equal(bytes.readUInt16LE(26)&0x3fff,size);assert.equal(bytes.readUInt16LE(28)&0x3fff,size);assert.equal(alpha,false);}
 }
 console.log('PASS detailed nine-cell terrain materials and wilderness atlas');
+const pack=vm.createContext({});vm.runInContext(fs.readFileSync('assets/hero-portraits.js','utf8'),pack);
+const portraits=Object.values(pack.GEORGRAND_PORTRAITS);
+assert.equal(portraits.length,18);assert.equal(new Set(portraits).size,18);
+for(const uri of portraits){assert.ok(uri.startsWith('data:image/jpeg;base64,'));assert.equal(Buffer.from(uri.split(',')[1],'base64').subarray(0,2).toString('hex'),'ffd8')}
+const html=fs.readFileSync('index.html','utf8');
+const menu=[...html.matchAll(/class="mode-art"[^>]+src="data:image\/jpeg;base64,([^"]+)"/g)];
+assert.equal(menu.length,3);for(const [,data] of menu)assert.equal(Buffer.from(data,'base64').subarray(0,2).toString('hex'),'ffd8');
+console.log('PASS embedded mobile artwork and all 18 distinct portraits');

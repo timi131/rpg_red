@@ -5,8 +5,18 @@ const HEROES=[
  {id:'eivel',role:'Хранительница',name:'Эйвель',title:'Последняя весна',face:'🏹',skill:'Дыхание весны: восстанавливает 25 здоровья после первого удара.',power:12,spell:'Корни земли',spellDamage:29},
  {id:'adelin',role:'Властительница',name:'Аделин Вейр',title:'Железная корона',face:'👑',skill:'Королевский приказ: +4 к силе армии и усиленный гарнизон.',power:15,spell:'Королевский гром',spellDamage:32},
  {id:'morveina',role:'Ведьма сумерек',name:'Морвейна',title:'Мать безмолвных',face:'🦇',skill:'Последний зов: после победы возвращает часть потерянных сил.',power:11,spell:'Прах и тени',spellDamage:38},
- {id:'torvald',role:'Рунный кузнец',name:'Торвальд',title:'Кузнец последнего солнца',face:'🔨',skill:'Рунная броня: получает меньше урона от ответных атак.',power:14,spell:'Рунная лавина',spellDamage:30}
+ {id:'torvald',role:'Рунный кузнец',name:'Торвальд',title:'Кузнец последнего солнца',face:'🔨',skill:'Рунная броня: получает меньше урона от ответных атак.',power:14,spell:'Рунная лавина',spellDamage:30},
+ {id:'raimund',race:0,role:'Маршал',name:'Раймунд Крей',title:'Страж Западных Врат',face:'⚔',skill:'Военная выучка: развивает мощь войска и стойкость.',power:14,spell:'Стальной натиск',spellDamage:32},
+ {id:'thael',race:2,role:'Лесной дозорный',name:'Таэль',title:'Голос древних троп',face:'🏹',skill:'Исследователь: особые таланты разведки и логистики.',power:12,spell:'Стрела рощи',spellDamage:31},
+ {id:'brunna',race:3,role:'Инженер',name:'Брунна',title:'Хозяйка рунных кузниц',face:'⚒',skill:'Мастер укреплений: таланты защиты и экономики.',power:13,spell:'Рунный разлом',spellDamage:31},
+ {id:'saira',race:4,role:'Огненный маршал',name:'Сайра',title:'Клинок Алой Горы',face:'🔥',skill:'Школа пламени: таланты силы армии и магии.',power:14,spell:'Удар вулкана',spellDamage:35},
+ {id:'varrak',race:4,role:'Пепельный маг',name:'Варрак',title:'Хранитель раскалённых печатей',face:'✦',skill:'Чародей пепла: усиливает магию и пополняет ману.',power:10,spell:'Пожар бездны',spellDamage:39},
+ {id:'nereia',race:5,role:'Навигатор',name:'Нерея',title:'Проводница Серебряного моря',face:'☾',skill:'Морская разведка: развивает запас хода и обзор.',power:12,spell:'Серебряная волна',spellDamage:30},
+ {id:'maren',race:5,role:'Страж прилива',name:'Марен',title:'Щит Серебряной Гавани',face:'♆',skill:'Защитник: таланты стойкости и восстановления маны.',power:14,spell:'Гнев прилива',spellDamage:32}
 ];
+const nativeHeroRace=h=>h.race??({adelin:0,shoroh:1,morveina:1,eivel:2,torvald:3}[h.id]??0);
+const heroPortrait=id=>globalThis.GEORGRAND_PORTRAITS?.[id]||'assets/start-'+id+'.webp?v=3.5';
+
 let NODES=[
  {id:'town',name:'Львиный Престол',icon:'🏰',x:12,y:68,type:'town',links:['gold','wood','ruins'],desc:'Твоя столица. Здесь можно пополнить армию.'},
  {id:'gold',name:'Золотая шахта',icon:'⛏️',x:30,y:40,type:'gold',links:['town','ruins','chest','crystal'],guard:5,rate:40,desc:'После захвата приносит 40 золота каждое утро.'},
@@ -44,8 +54,8 @@ function renderHeroCards(){
  }
  HEROES.forEach(h=>{
   const b=document.createElement('button');b.type='button';b.className='hero-card';
-  b.innerHTML='<span class="hero-visual">'+figure(h.id)+'<img alt="" src="assets/start-'+h.id+'.webp?v=3.5" class="start-illustration"></span><span class="hero-card-copy"><b>'+h.name+'</b><small>'+h.role+' · '+h.title+'</small></span>';
-  b.title=h.skill;
+  b.innerHTML='<span class="hero-visual">'+figure(h.id)+'<img alt="" src="'+heroPortrait(h.id)+'" class="hero-portrait-image"></span><span class="hero-card-copy"><b>'+h.name+'</b><small>'+h.role+' · '+['Люди','Ноктари','Эльфы','Гномы','Игнары','Мариды'][nativeHeroRace(h)]+'</small></span>';
+  b.title=['Люди','Ноктари','Эльфы','Гномы','Игнары','Мариды'][nativeHeroRace(h)]+' · '+h.skill;
   b.onclick=()=>{selectedHero=h;refresh()};
   buttons.push([b,h]);container.append(b);
  });
@@ -68,7 +78,7 @@ function syncPlayerKingdom(){
  const k=playerKingdom();if(!k)return;
  if(state.roster?.[state.activeIndex]){
   const active=state.roster[state.activeIndex];
-  active.troops=state.troops;maintainRanks(active);
+  Object.assign(active,{troops:state.troops,hp:state.playerHp,pos:state.playerPos,points:state.moves});maintainRanks(active);
  }
  k.gold=state.gold;k.wood=state.wood;k.crystal=state.crystal;
  k.army=state.roster?.length?state.roster.reduce((sum,r)=>sum+(r.troops||0),0):state.troops;
@@ -427,7 +437,7 @@ function render(){
  $('mapCanvas').classList.toggle('editor',editorMode);
  if(!Number.isInteger(active.goal))plan=null;
  renderTerrain();drawRoutes();
- $('nodes').innerHTML='';
+ $('nodes').replaceChildren();
  NODES.forEach(n=>{
   if(!editorMode&&!state.explored[square(n)])return;
   const d=state.nodes[n.id]||(state.nodes[n.id]={owner:null,guard:n.guard||0,garrison:0,found:false}),b=document.createElement('button');b.className='map-node';b.dataset.nodeId=n.id;b.style.left=n.x+'%';b.style.top=n.y+'%';
@@ -448,7 +458,7 @@ function render(){
  });
  const p=getNode(state.playerPos)||getNode('town')||NODES[0];$('heroToken').style.left=p.x+'%';$('heroToken').style.top=p.y+'%';riderSprite($('heroToken'),riderRace(),active.facing||'se',h.id);placeKingdomFlag($('heroToken'),playerKingdom());
  const e=getNode(state.enemyPos)||getNode('enemycamp')||NODES[NODES.length-1];$('enemyToken').style.left=e.x+'%';$('enemyToken').style.top=e.y+'%';
- drawEnemyHeroes();
+ drawEnemyHeroes();drawAlliedHeroes();
  $('heroToken').classList.toggle('traveller',!landmark(here()));
  layoutAtlas();
  $('endDay').disabled=state.won||state.lost;
@@ -494,50 +504,113 @@ function collectArtifact(id){
  const d=state.nodes[id];if(d.found)return;d.found=true;
  const item=findRelic();gainXP(60);actionNode=null;render();showToast('Получено · '+item);
 }
+const HERO_LIMIT=4,HERO_HIRE_COST=250;
+function heroControlAllowed(){
+ return !!state&&!battle&&!marching&&!editorMode&&!state.won&&!state.lost&&(!online||(!networkBusy&&state.seat===online.seat));
+}
+function rosterPosition(r,i){return getNode(i===state.activeIndex?state.playerPos:r.pos)}
+function heroMoves(r,i){return i===state.activeIndex?state.moves:(r.points??daily(r.id))}
+function rosterButton(r,i,compact=false){
+ const h=heroById(r.id),b=document.createElement('button'),p=adventurer(r),active=i===state.activeIndex,moves=heroMoves(r,i);
+ b.type='button';b.className='roster-item'+(active?' active':'')+(compact?' compact-roster':'');
+ b.setAttribute('aria-pressed',String(active));b.setAttribute('aria-label',h.name+' · уровень '+p.level+' · движение '+moves+' · '+rosterPosition(r,i).name);
+ b.title=rosterPosition(r,i).name+' · '+composition(r);
+ b.innerHTML='<span class="roster-avatar">'+figure(h.id)+'<img alt="" class="hero-portrait-image" src="'+heroPortrait(h.id)+'"></span><span class="roster-info"><strong>'+h.name+'</strong><small>Ур. '+p.level+' · '+r.troops+' ⚔ · '+moves+' ↗'+(p.points?' · ✦':'')+'</small>'+(compact?'':'<small>'+rosterPosition(r,i).name+'</small>')+'</span>';
+ b.disabled=!heroControlAllowed();
+ b.onclick=()=>{if(active){centerHero();return}switchHero(i);if(compact)$('mapPanel').scrollIntoView?.({block:'start',behavior:'auto'})};
+ return b;
+}
 function renderRoster(){
  if(!state.roster)return;
  document.querySelector('.roster-tools').hidden=state.roster.length<2;
- const list=$('rosterList');list.innerHTML='';
- state.roster.forEach((r,i)=>{
-  const h=heroById(r.id),b=document.createElement('button');
-  b.className='roster-item'+(i===state.activeIndex?' active':'');
-  b.textContent=h.name+' · '+composition(r);
-  b.title=`Позиция: ${getNode(r.pos).name}; артефактов: ${adventurer(r).bag.length}`;
-  b.onclick=()=>switchHero(i);list.append(b);
- });
+ const list=$('rosterList'),mobile=$('mobileRoster');list.replaceChildren();mobile.replaceChildren();
+ $('rosterCount').textContent=state.roster.length+'/'+HERO_LIMIT;
+ mobile.hidden=state.roster.length<2;
+ state.roster.forEach((r,i)=>{list.append(rosterButton(r,i));if(state.roster.length>1)mobile.append(rosterButton(r,i,true))});
  const select=$('transferTarget');select.innerHTML='';
- state.roster.forEach((r,i)=>{if(i!==state.activeIndex){const o=document.createElement('option');o.value=i;o.textContent=heroById(r.id).name+(r.pos!==state.playerPos?' · далеко':'');o.disabled=r.pos!==state.playerPos;select.append(o)}});
- const canTransfer=state.roster.length>1&&state.roster.some((r,i)=>i!==state.activeIndex&&r.pos===state.playerPos);
- $('transferBtn').disabled=!canTransfer;$('transferTarget').disabled=!canTransfer;
- $('rosterHint').textContent=state.roster.length<2?'Найми второго героя в таверне.':'Передача доступна, когда оба героя находятся в одной точке.';
+ const same=state.roster.map((r,i)=>({r,i})).filter(({r,i})=>i!==state.activeIndex&&square(getNode(r.pos))===here());
+ for(const {r,i} of same){const o=document.createElement('option');o.value=i;o.textContent=heroById(r.id).name;select.append(o)}
+ const canTransfer=same.length>0&&heroControlAllowed();
+ $('transferBtn').disabled=!canTransfer;select.disabled=!canTransfer;
+ $('rosterHint').textContent=state.roster.length<2?'Найми ещё героя в таверне.':canTransfer?'Герои встретились: обменяй войска и артефакты.':'Для обмена приведи героев в одну клетку.';
 }
-function switchHero(index){
- if(index===state.activeIndex)return;
- const target=state.roster[index];if(!target)return;
- state.roster[state.activeIndex].pos=state.playerPos;state.roster[state.activeIndex].troops=state.troops;state.roster[state.activeIndex].hp=state.playerHp;
+function switchHero(index,options={}){
+ if(!heroControlAllowed()||!Number.isInteger(index)||index===state.activeIndex)return false;
+ const target=state.roster[index];if(!target)return false;
+ const previous=state.roster[state.activeIndex];
+ Object.assign(previous,{pos:state.playerPos,troops:state.troops,hp:state.playerHp,points:state.moves});
  syncPlayerKingdom();
+ if(managedTown())closeCity();
  state.moves=target.points??daily(target.id);state.activeIndex=index;state.hero=target.id;state.playerPos=target.pos;state.troops=target.troops;state.playerHp=target.hp;
- actionNode=null;log(`Теперь под управлением герой ${heroById(state.hero).name}.`);render();centerHero();
+ actionNode=null;plan=null;if(!options.quiet)log('Теперь под управлением герой '+heroById(state.hero).name+'.');
+ render();centerHero();if(options.encounter!==false)encounterEnemy();return true;
+}
+function drawAlliedHeroes(){
+ if(editorMode)return;
+ state.roster.forEach((r,i)=>{
+  if(i===state.activeIndex)return;
+  const n=getNode(r.pos),cell=square(n),p=center(cell),h=heroById(r.id),overlap=cell===here()||state.roster.some((q,j)=>j<i&&square(getNode(q.pos))===cell);
+  const marker=document.createElement('button');marker.type='button';marker.className='map-node allied-hero'+(overlap?' stacked-hero':'');
+  marker.style.left=p.x+'%';marker.style.top=p.y+'%';marker.style.setProperty('--hero-offset',((i%3)*24+24)+'px');
+  riderSprite(marker,r.originRace??riderRace(),r.facing||'se',r.id);placeKingdomFlag(marker,playerKingdom());
+  const label=document.createElement('span');label.className='allied-label';label.textContent=h.name+' · '+heroMoves(r,i);marker.append(label);
+  marker.title=h.name+' · '+r.troops+' бойцов · '+heroMoves(r,i)+' движения';marker.setAttribute('aria-label','Переключиться: '+marker.title);
+  marker.onclick=()=>switchHero(i);$('nodes').append(marker);
+ });
 }
 function transferTroops(){
  const idx=Number($('transferTarget').value),target=state.roster[idx];
- if(!target||target===state.roster[state.activeIndex]||target.pos!==state.playerPos){showToast('Герои должны находиться в одной точке.');return}
+ if(!target||target===state.roster[state.activeIndex]||square(getNode(target.pos))!==here()){showToast('Герои должны находиться в одной клетке.');return}
  openExchange('hero',target.id);
 }
-function updateHireOptions(){
- const select=$('hireHeroSelect');select.innerHTML='';
+function hireHeroCandidates(n){
+ if(!n)return [];
  const hired=new Set(state.roster.map(r=>r.id));
- HEROES.filter(h=>!hired.has(h.id)).forEach(h=>{const o=document.createElement('option');o.value=h.id;o.textContent=`${h.name} — ${h.title}`;select.append(o)});
- $('hireHeroBtn').disabled=state.roster.length>=3||select.options.length===0;
+ for(const seat of state.seats||[])for(const r of seat.roster||[])if(seat.playerKingdomId!==state.playerKingdomId)hired.add(r.id);
+ const free=HEROES.filter(h=>!hired.has(h.id)),race=nation(n),local=free.filter(h=>nativeHeroRace(h)===race);
+ const visitors=free.filter(h=>nativeHeroRace(h)!==race);
+ const offset=(Math.floor((state.day-1)/7)+NODES.indexOf(n)+visitors.length)%Math.max(1,visitors.length);
+ return [...local,...visitors.slice(offset),...visitors.slice(0,offset)].slice(0,4);
 }
+function hireHeroAllowed(n,id){
+ return heroControlAllowed()&&!!n&&!!ownedTown(n.id)&&!!townData(n).level.inn&&state.roster.length<HERO_LIMIT&&state.gold>=HERO_HIRE_COST&&hireHeroCandidates(n).some(h=>h.id===id);
+}
+function hireHeroById(n,id){
+ if(!hireHeroAllowed(n,id))return false;
+ const h=heroById(id),race=nativeHeroRace(h),k=nation(n)*3;
+ state.gold-=HERO_HIRE_COST;
+ const r={id,originRace:race,ranks:[k,k,k,k+1],pos:n.id,troops:4,hp:100,artifacts:[]};
+ state.roster.push(r);r.points=daily(id);syncPlayerKingdom();
+ log('В таверне города «'+n.name+'» нанят герой '+h.name+' с четырьмя бойцами.');
+ return true;
+}
+function updateHireDetail(){
+ const n=managedTown(),id=$('hireHeroSelect').value,h=HEROES.find(h=>h.id===id);
+ $('hireDetail').textContent=h?h.title+' · '+heroClass[id].desc+' '+h.skill:'';
+ for(const b of $('tavernCards').children)b.setAttribute('aria-pressed',String(b.dataset.hero===id));
+ $('hireHeroBtn').textContent='Нанять · '+HERO_HIRE_COST+' зол.';
+ $('hireHeroBtn').disabled=!hireHeroAllowed(n,id);
+}
+function updateHireOptions(){
+ const n=managedTown(),select=$('hireHeroSelect'),cards=$('tavernCards'),previous=select.value,candidates=hireHeroCandidates(n);
+ select.replaceChildren();cards.replaceChildren();
+ $('tavernHeader').textContent='Героев '+state.roster.length+'/'+HERO_LIMIT+' · Местные и странствующие герои · Состав гостей меняется каждую неделю';
+ for(const h of candidates){
+  const o=document.createElement('option');o.value=h.id;o.textContent=h.name+' — '+h.role;select.append(o);
+  const b=document.createElement('button');b.type='button';b.className='tavern-card';b.dataset.hero=h.id;
+  b.innerHTML='<span class="tavern-avatar">'+figure(h.id)+'<img alt="" class="hero-portrait-image" src="'+heroPortrait(h.id)+'"></span><span><strong>'+h.name+'</strong><small>'+h.role+' · '+PEOPLES[nativeHeroRace(h)].name+'</small><small>'+h.title+'</small></span>';
+  b.onclick=()=>{select.value=h.id;updateHireDetail()};cards.append(b);
+ }
+ select.value=candidates.some(h=>h.id===previous)?previous:(candidates[0]?.id||'');
+ if(state.roster.length>=HERO_LIMIT)$('tavernHeader').textContent='Достигнут предел: '+HERO_LIMIT+' героя.';
+ else if(state.gold<HERO_HIRE_COST)$('tavernHeader').textContent+=' · Не хватает '+(HERO_HIRE_COST-state.gold)+' золота.';
+ updateHireDetail();
+}
+$('hireHeroSelect').onchange=updateHireDetail;
 function hireHero(){
- const id=$('hireHeroSelect').value,n=managedTown();if(!n)return;
- if(state.roster.length>=3){showToast('В отряде может быть не больше трёх героев.');return}
- if(!id){showToast('В таверне больше нет свободных героев.');return}
- if(state.gold<250){showToast('Нужно 250 золота для найма героя.');return}
- state.gold-=250;const k=nation(n)*3;state.roster.push({id,originRace:nation(n),ranks:[k,k,k,k+1],pos:n.id,troops:4,hp:100,artifacts:[]});syncPlayerKingdom();
- log(`В таверне нанят герой ${heroById(id).name}. Он ожидает в столице с четырьмя бойцами.`);
- updateHireOptions();render();showToast('Новый герой присоединился к походу.');
+ const id=$('hireHeroSelect').value,n=managedTown();if(!hireHeroById(n,id)){showToast('Найм недоступен: проверь золото, свободные места и героя.');return}
+ render();showTown();$('townNotice').textContent=heroById(id).name+' ожидает в городе. Выбери героя на карте или в панели героев.';
+ showToast('Новый герой присоединился к походу.');
 }
 function reinforce(id){
  if(state.troops<3){showToast('Оставь хотя бы одного бойца в отряде.');return}
@@ -828,7 +901,7 @@ function finishBattle(win){
   const casualties=battle.units.filter(u=>!u.enemy).flatMap(u=>Array(u.count-countOf(u)).fill(u.code));
   for(const k of casualties){const i=roster.ranks.indexOf(k);if(i>=0&&roster.ranks.length>1)roster.ranks.splice(i,1)}
   state.troops=roster.ranks.length;
-  if(battle.enemyHero){const k=kingdomById(battle.enemyKingdom);if(k){aiInit(k);const h=battle.enemyCommander==='deputy'?k.deputy:k;if(h){aiBattleLosses(h,battle.units,true);aiRetreat(k,h)}}state.enemyStrength=Math.max(5,(state.enemyStrength||9)-2);state.enemyPos='enemycamp';state.gold+=75;log('Вражеский герой разбит и отступает. Найдено 75 золотых.');state.roster[state.activeIndex].troops=state.troops;state.roster[state.activeIndex].hp=state.playerHp;syncPlayerKingdom();battle=null;actionNode=null;render();return}
+  if(battle.enemyHero){gainXP(40+Math.min(160,8*battle.enemyPower));const k=kingdomById(battle.enemyKingdom);if(k){aiInit(k);const h=battle.enemyCommander==='deputy'?k.deputy:k;if(h){aiBattleLosses(h,battle.units,true);aiRetreat(k,h)}}state.enemyStrength=Math.max(5,(state.enemyStrength||9)-2);state.enemyPos='enemycamp';state.gold+=75;log('Вражеский герой разбит и отступает. Найдено 75 золотых.');state.roster[state.activeIndex].troops=state.troops;state.roster[state.activeIndex].hp=state.playerHp;syncPlayerKingdom();battle=null;actionNode=null;render();return}
   d.guard=0;d.owner=state.playerKingdomId;d.garrison=Math.max(4,h.id==='adelin'?7:5);
   const defeated=kingdomById(oldOwner);
   if(defeated&&defeated.capitalId===id){defeated.alive=false;defeated.army=0;defeated.ranks=[];if(defeated.deputy){defeated.deputy.army=0;defeated.deputy.ranks=[];}log(`Столица пала! Королевство «${defeated.name}» потеряло свою корону.`)}
@@ -901,7 +974,7 @@ function endDay(){
   if(income.gold+income.wood+income.crystal>0)log(`Королевство «${k.name}» получило доход: +${income.gold} золота, +${income.wood} древесины, +${income.crystal} кристаллов.`);
   if(!tutorialActive()&&!storyGrace())runKingdomAI(k);
  });
- if(!tutorialActive()&&!storyGrace()){randomEvent();adventureDay();}syncPlayerKingdom();state.day++;weeklyMuster();for(const r of state.roster){r.points=daily(r.id);restMana(r)}state.moves=daily(state.hero);state.roster[state.activeIndex].pos=state.playerPos;state.roster[state.activeIndex].troops=state.troops;state.roster[state.activeIndex].hp=state.playerHp;actionNode=null;render();if(storyActive())storyCheckpoint();if(!storyGrace())encounterEnemy();
+ if(!tutorialActive()&&!storyGrace()){randomEvent();adventureDay();}syncPlayerKingdom();state.day++;weeklyMuster();for(const r of state.roster){r.points=daily(r.id);restMana(r)}state.moves=daily(state.hero);state.roster[state.activeIndex].pos=state.playerPos;state.roster[state.activeIndex].troops=state.troops;state.roster[state.activeIndex].hp=state.playerHp;actionNode=null;render();if(storyActive())storyCheckpoint();if(!storyGrace())encounterEnemy(true);
 }
 function writeGameSave(key){if(state.roster?.[state.activeIndex]){state.roster[state.activeIndex].pos=state.playerPos;state.roster[state.activeIndex].troops=state.troops;state.roster[state.activeIndex].hp=state.playerHp}syncPlayerKingdom();state.terrain=[...mapTerrain];localStorage.setItem(key,JSON.stringify({state,map:mapData()}));}
 function saveGame(){try{writeGameSave(storyActive()?STORY_SAVE:'georgrand10');showToast('Сохранение записано в этом браузере.')}catch(e){showToast('Не удалось записать сохранение.')}}
@@ -1367,7 +1440,7 @@ function townStage(city,sites,selected){
 const SITES={
  elite:{name:'Святилище',x:145,y:432,prices:[],text:''},
  hall:{name:'Ратуша',x:500,y:211,prices:[[180,2,0],[420,4,2]],text:'Доход города за день по уровням — 50, 100 и 200 золота.'},
- inn:{name:'Таверна',x:155,y:305,prices:[],text:'Новый герой с четырьмя бойцами стоит 250 золота. Можно нанять до трёх героев вместе со стартовым.'},
+ inn:{name:'Таверна',x:155,y:305,prices:[],text:'Найми местного или странствующего героя с четырьмя бойцами. В державе может быть до четырёх героев.'},
  barracks:{name:'Казармы',x:789,y:284,prices:[[150,2,0]],text:'Готовят пехоту. Улучшение увеличивает еженедельный набор с 6 до 10 бойцов.'},
  archery:{name:'Стрельбище',x:304,y:213,prices:[[90,2,0]],needs:['barracks',1],text:'Открывает наём следопытов. Каждую неделю приходят 4 стрелка.'},
  guild:{name:'Башня рун',x:889,y:176,prices:[[230,2,2]],needs:['hall',2],text:'Посетивший башню герой навсегда усиливает своё заклинание на 10 урона. Повторное обучение не складывается.'},
@@ -1483,7 +1556,7 @@ function showTown(){
  }
  if(!lvl)return;
  const buy=(label,cost,fn)=>townButton(panel,label+' · '+priceLabel(cost),()=>townTransaction(cost,fn,label),!afford(cost));
- if(id==='inn'){updateHireOptions();$('hireHeroBtn').disabled||=state.gold<250}
+ if(id==='inn'){updateHireOptions();}
  if(dwellings.includes(id)){
   const tier=dwellings.indexOf(id),each=ppl.fee[tier];
   const stock=document.createElement('strong');
@@ -1516,7 +1589,7 @@ $('closeCity').onclick=closeCity;
 $('cityRoute').onclick=routeToManagedCity;
 $('capitalOpen').onclick=()=>{const n=ownedTown(state.playerCapitalId)||NODES.find(n=>ownedTown(n.id));if(n)openCity(n.id)};
 $('cityDay').onclick=()=>{if(!managedTown())return;if(state.seats){closeCity();endDay();return}endDay();if(!battle&&managedTown()&&!state.lost&&!state.won){showTown();$('townNotice').textContent=(state.day-1)%7?'Начался новый день.':'Новая неделя. Запас бойцов пополнен.'}else closeCity()};
-$('hireHeroBtn').onclick=()=>{hireHero();if(!battle&&managedTown())showTown()};
+$('hireHeroBtn').onclick=hireHero;
 $('townSave').onclick=saveGame;
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('cityModal').classList.contains('open')&&!$('exchangeDialog').open&&!$('muster').open&&!$('tree').open)closeCity()});
 
@@ -1592,7 +1665,14 @@ const traits=[
  ['Живое дыхание','regen',4,null,0,1,'eivel'],['Щит древней рощи','ward',12,20,1,1,'eivel',3],
  ['Королевский сбор','income',25,null,0,1,'adelin'],['Клятва короны','power',5,22,1,1,'adelin',3],
  ['Сбор трофеев','spoils',40,null,0,1,'morveina'],['Прах и пламя','magic',12,24,1,1,'morveina',3],
- ['Рунная сталь','ward',9,null,0,1,'torvald'],['Молот Солнца','power',5,26,1,1,'torvald',3]
+ ['Рунная сталь','ward',9,null,0,1,'torvald'],['Молот Солнца','power',5,26,1,1,'torvald',3],
+ ['Стальной порядок','power',3,null,0,1,'raimund'],['Клятва рубежа','ward',12,28,1,1,'raimund',3],
+ ['Лесные знаки','sight',2,null,0,1,'thael'],['Путь сквозь чащу','stride',3,30,1,1,'thael',3],
+ ['Чертежи крепостей','ward',8,null,0,1,'brunna'],['Кузнечная гильдия','income',40,32,1,1,'brunna',3],
+ ['Клинок жара','power',3,null,0,1,'saira'],['Сердце вулкана','magic',12,34,1,1,'saira',3],
+ ['Пепельные знаки','magic',7,null,0,1,'varrak'],['Вечный уголь','regen',6,36,1,1,'varrak',3],
+ ['Чуткость к ветру','stride',2,null,0,1,'nereia'],['Звёздный курс','sight',3,38,1,1,'nereia',3],
+ ['Стенка прилива','ward',9,null,0,1,'maren'],['Благословение воды','regen',6,40,1,1,'maren',3]
 ];
 const talentBranches=[
  {name:'Война',desc:'Командование отрядами',ids:[0,4,10]},
@@ -1607,7 +1687,14 @@ const heroClass={
  eivel:{name:'Хранительница',desc:'Поддержка войск и восстановление магии.',ids:[20,21]},
  adelin:{name:'Властительница',desc:'Развитие экономики и командование армией.',ids:[22,23]},
  morveina:{name:'Ведьма сумерек',desc:'Трофеи с побеждённых стражей и разрушительная магия.',ids:[24,25]},
- torvald:{name:'Рунный кузнец',desc:'Крепкая оборона и мощные удары.',ids:[26,27]}
+ torvald:{name:'Рунный кузнец',desc:'Крепкая оборона и мощные удары.',ids:[26,27]},
+ raimund:{name:'Маршал',desc:'Защищал западные врата в годы междоусобиц. Ведёт войска в решающие атаки.',ids:[28,29]},
+ thael:{name:'Лесной дозорный',desc:'Составляет карты древних чащ и открывает безопасные маршруты.',ids:[30,31]},
+ brunna:{name:'Инженер',desc:'Восстанавливает укрепления кланов и налаживает работу мастерских.',ids:[32,33]},
+ saira:{name:'Огненный маршал',desc:'Завоевала уважение огненных кланов в сражениях за Алую гору.',ids:[34,35]},
+ varrak:{name:'Пепельный маг',desc:'Изучает рунные печати в жерлах потухших вулканов.',ids:[36,37]},
+ nereia:{name:'Навигатор',desc:'Провела флот через штормовое море; ищет новые торговые пути.',ids:[38,39]},
+ maren:{name:'Страж прилива',desc:'Защищает серебряные острова и восстанавливает силы союзников.',ids:[40,41]}
 };
 const heroHeritage=[
  ['Торговые гильдии','income',10],['Лунная кровь','mana',5],['Зрение леса','sight',1],
@@ -1721,7 +1808,7 @@ function talentCard(i,r,p){
 function drawProfile(){
  const r=state.roster[state.activeIndex],p=adventurer(r),a=modifiers(r),hero=heroById(r.id),cls=heroClass[r.id];
  $('profileTitle').textContent=hero.name+' · Уровень '+p.level;
- $('profileFace').innerHTML=figure(r.id)+'<img alt="" class="start-illustration" src="assets/start-'+r.id+'.webp?v=3.5">';
+ $('profileFace').innerHTML=figure(r.id)+'<img alt="" class="hero-portrait-image" src="'+heroPortrait(r.id)+'">';
  $('profileClass').textContent=cls.name+' · '+hero.skill;
  const heritage=heroHeritage[r.originRace];$('profileHeritage').textContent=heritage?PEOPLES[r.originRace].name+' · '+heritage[0]+': +'+heritage[2]+' '+bonusLabel[heritage[1]]:'';
  $('profileXP').textContent='Опыт '+p.xp+' / '+xpGoal(p.level)+' · Очки навыков: '+p.points;
@@ -2022,7 +2109,7 @@ function renderRaceCards(){
  PEOPLES.forEach((p,i)=>{
   const b=document.createElement('button');b.className='race-card';b.type='button';
   b.style.setProperty('--race-accent',p.color);
-  b.innerHTML='<span class="race-visual"><span class="race-symbol">♜</span><img alt="" class="start-illustration" src="assets/start-'+raceArt[i]+'.webp?v=3.5"></span><span class="race-copy"><b>'+p.name+'</b><small>'+KINGDOM_TEMPLATES[i].capital+'</small></span>';
+  b.innerHTML='<span class="race-visual"><span class="race-symbol">♜</span><img alt="" class="hero-portrait-image" src="'+heroPortrait(raceArt[i])+'"></span><span class="race-copy"><b>'+p.name+'</b><small>'+KINGDOM_TEMPLATES[i].capital+'</small></span>';
   b.onclick=()=>choosePeople(i);
   raceButtons.push(b);box.append(b);
  });
@@ -2257,7 +2344,8 @@ function aiChoose(k,h,doc,routes){
  const from=enemyCell(h),{dist,blocked}=routes,capital=getNode(k.capitalId),home=square(capital),strength=aiStrength(h);
  const towns=aiOwnedTowns(k).filter(n=>dist.has(square(n))).sort((a,b)=>dist.get(square(a))-dist.get(square(b)));
  const closest=towns[0],weak=h.army<5||strength<7;
- const threats=[{i:here(),power:state.troops+3},...state.kingdoms.filter(x=>x.ai&&x.alive&&x!==k).flatMap(x=>aiCommanders(x).map(r=>({i:enemyCell(r),power:aiStrength(r)})))].filter(t=>k.scouted[t.i]&&aiDistance(t.i,from)<=4&&t.power>strength*1.25);
+ const humans=state.roster.map((r,i)=>({i:square(rosterPosition(r,i)),power:r.troops+3}));
+ const threats=[...humans,...state.kingdoms.filter(x=>x.ai&&x.alive&&x!==k).flatMap(x=>aiCommanders(x).map(r=>({i:enemyCell(r),power:aiStrength(r)})))].filter(t=>k.scouted[t.i]&&aiDistance(t.i,from)<=4&&t.power>strength*1.25);
  if(threats.length&&closest&&from!==square(closest)&&aiDistance(square(closest),threats[0].i)>aiDistance(from,threats[0].i))return {i:square(closest),mission:'Отход от превосходящей армии'};
  if(threats.length&&from!==home){
   const threat=threats[0],safe=[...dist].filter(([i,d])=>d>0&&d<=8&&!blocked.has(i)&&aiDistance(i,threat.i)>aiDistance(from,threat.i)).sort((a,b)=>aiDistance(b[0],threat.i)-aiDistance(a[0],threat.i)||a[1]-b[1])[0];
@@ -2265,15 +2353,17 @@ function aiChoose(k,h,doc,routes){
  }
  if(closest&&(weak||h.army<25&&state.day%4===0&&dist.get(square(closest))<=14&&state.nodes[closest.id].garrison>=(k.doctrine==='guardian'?14:9)))return {i:square(closest),mission:'Пополнение армии'};
  if(k.scouted[home]&&dist.has(home)&&aiDistance(from,home)>2){
-  const threat=[...state.kingdoms.filter(x=>x.ai&&x.alive&&x!==k).flatMap(x=>aiCommanders(x).map(enemyCell)),here()].some(i=>k.scouted[i]&&aiDistance(i,home)<=3);
+  const threat=[...state.kingdoms.filter(x=>x.ai&&x.alive&&x!==k).flatMap(x=>aiCommanders(x).map(enemyCell)),...humans.map(h=>h.i)].some(i=>k.scouted[i]&&aiDistance(i,home)<=3);
   if(threat&&k.doctrine==='guardian')return {i:home,mission:'Защита столицы'};
  }
  const targets=NODES.map(n=>({n,i:square(n),score:aiTargetScore(k,h,n,doc,dist.get(square(n)))})).filter(t=>Number.isFinite(t.score)).sort((a,b)=>b.score-a.score||a.i-b.i);
  let best=targets[0];
- const player=here(),pdist=dist.get(player);
- if(k.scouted[player]&&Number.isFinite(pdist)&&player!==from&&strength>=(state.troops+3)*doc.risk){
-  const score=(k.doctrine==='conqueror'?23:k.doctrine==='guardian'&&aiDistance(player,home)<=5?26:9)-pdist*.45;
-  if(!best||score>best.score)best={i:player,score,attack:true};
+ for(const {i:player,power} of humans){
+  const pdist=dist.get(player);
+  if(k.scouted[player]&&Number.isFinite(pdist)&&player!==from&&strength>=power*doc.risk){
+   const score=(k.doctrine==='conqueror'?23:k.doctrine==='guardian'&&aiDistance(player,home)<=5?26:9)-pdist*.45;
+   if(!best||score>best.score)best={i:player,score,attack:true};
+  }
  }
  // Frontier is a known safe cell adjacent to unrevealed ground, not a
  // preselected destination in unexplored territory.
@@ -2368,9 +2458,14 @@ function drawEnemyHeroes(){
   }
  }
 }
-function encounterEnemy(){
+function encounterEnemy(all=false){
  if(battle||editorMode||state.lost||state.won||storyGrace()||tutorialActive())return false;
- const e=aiCommanderAt(here());if(!e)return false;
+ let e=aiCommanderAt(here());
+ if(!e&&all){
+  const index=state.roster.findIndex((r,i)=>i!==state.activeIndex&&aiCommanderAt(square(getNode(r.pos))));
+  if(index>=0){switchHero(index,{quiet:true,encounter:false});e=aiCommanderAt(here());}
+ }
+ if(!e)return false;
  if($('cityModal').classList.contains('open'))closeCity();
  state.enemyStrength=Math.max(3,Math.ceil(aiStrength(e.h)*.50));
  startBattle(state.playerPos,{enemyHero:true,kingdom:e.k.id,commander:e.h===e.k?'main':'deputy'});return true;
@@ -2591,7 +2686,7 @@ function exchangeContext(mode,id){
   townData(n);const d=state.nodes[n.id];
   return {left,right:{kind:'city',holder:d,ranks:d.reserve,name:n.name,minimum:0},allowed:heroInTown(n),city:n};
  }
- const other=state.roster.find(r=>r.id===id&&r!==hero&&r.pos===state.playerPos);
+ const other=state.roster.find(r=>r.id===id&&r!==hero&&square(getNode(r.pos))===here());
  if(!other)return null;
  return {left,right:{kind:'hero',holder:other,ranks:maintainRanks(other),name:heroById(other.id).name,minimum:1},allowed:true};
 }
@@ -2680,6 +2775,36 @@ function updateExchangeControls(ctx){
  $('exchangeChoice').textContent=chosen?species(chosen.stack.code).name+' ×'+chosen.stack.count:'Выбери отряд';
  $('exchangeHint').textContent=!ctx.allowed?'Герой вне города. Гарнизон доступен для просмотра.':chosen?'Можно передать до '+max+' бойцов.':'Выбери отряд и количество или перетащи отряд в другую армию.';
 }
+// Treasures move between co-located heroes; equipped items are removed
+// from the source slot and never duplicated. Funds are realm-wide.
+function exchangeRelic(id,from,code){
+ const ctx=exchangeContext('hero',id);
+ if(!ctx?.allowed||!['left','right'].includes(from)||!Number.isInteger(code)||!relics[code])return false;
+ const a=adventurer(ctx[from].holder),b=adventurer(ctx[from==='left'?'right':'left'].holder);
+ const index=a.bag.indexOf(code);if(index<0||b.bag.includes(code))return false;
+ a.bag.splice(index,1);
+ for(const slot of Object.keys(a.gear))if(a.gear[slot]===code)delete a.gear[slot];
+ b.bag.push(code);return true;
+}
+function renderRelicExchange(ctx){
+ const section=$('relicExchange'),list=$('relicExchangeList');
+ section.hidden=exchangeSession.mode!=='hero';list.replaceChildren();if(section.hidden)return;
+ for(const from of ['left','right']){
+  const side=ctx[from],other=ctx[from==='left'?'right':'left'],p=adventurer(side.holder),q=adventurer(other.holder),col=document.createElement('div'),heading=document.createElement('strong');
+  heading.textContent=side.name;col.append(heading);
+  if(!p.bag.length){const empty=document.createElement('small');empty.textContent='Нет артефактов';col.append(empty)}
+  for(const code of p.bag){
+   if(!relics[code])continue;
+   const equipped=Object.values(p.gear).includes(code),duplicate=q.bag.includes(code);
+   townButton(col,relics[code][0]+(equipped?' · надет':'')+(duplicate?' · уже есть':from==='left'?' →':' ←'),()=>{
+    if(!exchangeRelic(exchangeSession.id,from,code))return;
+    log('Артефакт передан: '+relics[code][0]+' → '+other.name);
+    render();renderExchange();$('exchangeStatus').textContent='Передано: '+relics[code][0];
+   },duplicate||!ctx.allowed);
+  }
+  list.append(col);
+ }
+}
 function renderExchange(){
  const ctx=currentExchange();if(!ctx){$('exchangeDialog').close();return}
  $('exchangeTitle').textContent=exchangeSession.mode==='city'?'Армия и гарнизон':'Обмен между героями';
@@ -2711,7 +2836,7 @@ function renderExchange(){
   reserve.replaceChildren();reserve.hidden=stacks.length<=7;
   for(const stack of stacks.slice(7))reserve.append(drawSlot(stack));
  }
- updateExchangeControls(ctx);
+ updateExchangeControls(ctx);renderRelicExchange(ctx);
 }
 function exchangeDrop(key,e){
  if(!exchangeSelection||key===exchangeSelection.side||!currentExchange()?.allowed)return;
@@ -2859,12 +2984,12 @@ const mapResourceSlots={gold:0,wood:1,crystal:2,chest:3,artifact:4,ruins:5,villa
 const mapWorldSlots={portal:0,port:1,quest:2,forest:3,mountain:4,snow:5,swamp:6,road:7,cave:8};
 const mapColors={plain:'#68764b',road:'#68764b',forest:'#344c35',mountain:'#70685c',water:'#305963',swamp:'#4b5943',snow:'#b5bfc0',cave:'#464b51'};
 const terrainMaterialSlots={plain:0,forest:1,mountain:2,water:3,swamp:4,snow:5,road:6,cave:7,shore:8};
-let landscapeAtlas=null,materialAtlas=null,groundAtlas=null,storyLandscapeAtlas=null;
+let landscapeAtlas=null,materialAtlas=null,groundAtlas=null,storyLandscapeAtlas=null,reliefAtlas=null;
 function refreshMapArt(){if(state){$('atlas').dataset.key='';paintMapAtlas()}}
 if(typeof Image!=='undefined'){
- for(const [name,path] of [['legacy','assets/map-world.webp?v=3.5'],['materials','assets/terrain-materials.webp?v=3.7'],['ground','assets/terrain-wilderness.webp?v=3.7'],['story','assets/terrain-campaign.webp?v=4.1']]){
+ for(const [name,path] of [['legacy','assets/map-world.webp?v=3.5'],['materials','assets/terrain-materials.webp?v=3.7'],['ground','assets/terrain-wilderness.webp?v=3.7'],['story','assets/terrain-campaign.webp?v=4.1'],['relief','assets/terrain-relief.webp?v=4.3.1']]){
   const art=new Image();art.onload=refreshMapArt;art.src=path;
-  if(name==='legacy')landscapeAtlas=art;else if(name==='materials')materialAtlas=art;else if(name==='ground')groundAtlas=art;else storyLandscapeAtlas=art;
+  if(name==='legacy')landscapeAtlas=art;else if(name==='materials')materialAtlas=art;else if(name==='ground')groundAtlas=art;else if(name==='story')storyLandscapeAtlas=art;else reliefAtlas=art;
  }
 }
 const atlasReady=art=>!!art?.complete&&art.naturalWidth>0;
@@ -2916,9 +3041,19 @@ function renderMapObject(n,icon){
  }
  return !!spec||!!art;
 }
+// The geographical palette changes with the scenario; terrain costs and cells stay intact.
+const mapThemes={
+ forest:{palette:{plain:'#849052',forest:'#324a31',mountain:'#898574',water:'#305d69',swamp:'#506747',road:'#bca47a',snow:'#dce3db',cave:'#55576b'},grade:'#243d2110',water:'#b2d8d1',trees:[0,1,2]},
+ frost:{palette:{plain:'#929a98',forest:'#4c6669',mountain:'#6c8190',water:'#426076',swamp:'#6d8481',road:'#bbad98',snow:'#dce8e7',cave:'#687888'},grade:'#658aab11',water:'#d0edf3',trees:[1,5,1]},
+ islands:{palette:{plain:'#8f9b59',forest:'#426443',mountain:'#91826b',water:'#225b70',swamp:'#668d65',road:'#dcbb87',snow:'#d9e8e2',cave:'#616b6c'},grade:'#467f8a11',water:'#c2e8e4',trees:[0,2,0]},
+ marsh:{palette:{plain:'#8f9165',forest:'#45594a',mountain:'#74776b',water:'#384f50',swamp:'#54634c',road:'#b4aa7e',snow:'#c9cebf',cave:'#555e63'},grade:'#77958a12',water:'#bacfc0',trees:[6,0,6]},
+ depths:{palette:{plain:'#796e6b',forest:'#4f6154',mountain:'#635e76',water:'#3b4168',swamp:'#5d6669',road:'#b1977c',snow:'#b5bfc9',cave:'#484765'},grade:'#48374e16',water:'#d5b3e8',trees:[1,0,1]},
+ ridge:{palette:{plain:'#879154',forest:'#435938',mountain:'#837b6b',water:'#365f70',swamp:'#526147',road:'#bd9d71',snow:'#d3e2e0',cave:'#515467'},grade:'#273b2910',water:'#b9d1cc',trees:[0,1,2]}
+};
+function mapVisualTheme(){return currentStoryMap()||mapThemes[worldSettings.scenario]||mapThemes.ridge}
 function paintMapAtlas(){
- const theme=currentStoryMap(),canvas=$('atlas'),ready=atlasReady(landscapeAtlas),materials=atlasReady(materialAtlas),wilderness=atlasReady(groundAtlas),storyArt=atlasReady(storyLandscapeAtlas);
- const key=[WORLD_W,WORLD_H,mapTerrain.join(','),currentMapName,theme?.name,ready,materials,wilderness,storyArt].join('/');
+ const storyTheme=currentStoryMap(),theme=mapVisualTheme(),canvas=$('atlas'),ready=atlasReady(landscapeAtlas),materials=atlasReady(materialAtlas),wilderness=atlasReady(groundAtlas),storyArt=atlasReady(storyLandscapeAtlas),relief=atlasReady(reliefAtlas);
+ const key=[WORLD_W,WORLD_H,mapTerrain.join(','),currentMapName,storyTheme?.name,worldSettings.scenario,ready,materials,wilderness,storyArt,relief].join('/');
  if(canvas.dataset.key===key)return;canvas.dataset.key=key;
  const w=WORLD_W,h=WORLD_H,scale=Math.max(1,Math.ceil(Math.max(w,h)/3200));
  canvas.width=Math.ceil(w/scale);canvas.height=Math.ceil(h/scale);
@@ -2927,10 +3062,10 @@ function paintMapAtlas(){
  const rand=mapRand;
  function oval(x,y,a,b,color){ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(x,y,a,b,0,0,Math.PI*2);ctx.fill()}
  function sprite(slot,old,x,y,size,flip=false,storySlot=-1){
-  const special=theme&&storyArt&&storySlot>=0;
-  const art=special?storyLandscapeAtlas:wilderness?groundAtlas:ready?landscapeAtlas:null;
+  const special=storyTheme&&storyArt&&storySlot>=0;
+  const art=special?storyLandscapeAtlas:relief?reliefAtlas:wilderness?groundAtlas:ready?landscapeAtlas:null;
   if(!art)return false;
-  const i=special?storySlot:wilderness?slot:old,unit=art.naturalWidth/3;
+  const i=special?storySlot:relief||wilderness?slot:old,unit=art.naturalWidth/3;
   ctx.save();ctx.translate(x+(flip?size:0),y);if(flip)ctx.scale(-1,1);
   ctx.drawImage(art,(i%3)*unit,Math.floor(i/3)*unit,unit,unit,0,0,size,size);ctx.restore();return true;
  }
@@ -2975,17 +3110,18 @@ function paintMapAtlas(){
  }
  for(const kind of ['forest','mountain','swamp','snow','cave'])if(biomes[kind])paintBiome(kind,biomes[kind]);
  if(biomes.water)paintBiome('water',biomes.water);
+ if(layer){layer.width=1;layer.height=1;layer=null;}
  if(theme){
   // Colorize the actual biome polygons without covering the painted materials.
   // Broad physical features remain identical to the movement grid.
-  ctx.save();ctx.globalCompositeOperation='color';ctx.globalAlpha=.48;
+  ctx.save();ctx.globalCompositeOperation='color';ctx.globalAlpha=.62;
   for(const [kind,path] of Object.entries(biomes)){ctx.fillStyle=theme.palette[kind]||mapColors[kind];ctx.fill(path);}
   ctx.restore();
   if(biomes.water){
    ctx.save();ctx.clip(biomes.water);ctx.lineCap='round';
    for(let y=28;y<h;y+=58)for(let x=28;x<w;x+=105){
     const i=Math.floor(x/105)+Math.floor(y/58)*89,r=rand(i,181),u=x+(r-.5)*68,v=y+(rand(i,182)-.5)*35;
-    ctx.strokeStyle=theme.water;ctx.globalAlpha=.08+r*.15;ctx.lineWidth=1.6+r*1.6;
+    ctx.strokeStyle=theme.water;ctx.globalAlpha=.05+r*.14;ctx.lineWidth=1.6+r*1.6;
     ctx.beginPath();ctx.moveTo(u-13-r*20,v);ctx.quadraticCurveTo(u,v-5,u+19+r*30,v);ctx.stroke();
    }
    ctx.restore();
@@ -2993,7 +3129,7 @@ function paintMapAtlas(){
  }
  ctx.lineCap='round';ctx.lineJoin='round';
  if(biomes.water){
-  for(const [width,color] of [[13,'#6d6a53'],[7,theme?.palette.road||'#a69b73'],[2,theme?.water||'#8ba69d']]){ctx.lineWidth=width;ctx.strokeStyle=color;ctx.stroke(shore);}
+  for(const [width,color] of [[30,'#102d3455'],[18,'#81aeb044'],[9,'#817957'],[4,theme?.palette.road||'#a69b73'],[1.4,theme?.water||'#8ba69d']]){ctx.lineWidth=width;ctx.strokeStyle=color;ctx.stroke(shore);}
  }
  // Low-frequency tonal changes give broad hills and valleys rather than individual tinted squares.
  for(let y=0;y<h;y+=380)for(let x=0;x<w;x+=380){
@@ -3002,7 +3138,21 @@ function paintMapAtlas(){
   g.addColorStop(0,rand(seed,7)>.5?'#e6d3a616':'#0d231f20');g.addColorStop(1,'#00000000');
   ctx.fillStyle=g;ctx.fillRect(rx-380,ry-380,760,760);
  }
- const objects=new Set(NODES.map(square)),roadPoint=i=>{
+ const objects=new Set(NODES.map(square));
+ // Subtle contour marks and small ground details add scale without changing movement.
+ ctx.save();ctx.lineCap='round';
+ for(let i=0;i<mapTerrain.length;i++){
+  const kind=mapTerrain[i];if(objects.has(i)||!['plain','snow','cave','swamp'].includes(kind))continue;
+  const x=col(i)*100,y=row(i)*100;
+  for(let j=0;j<3;j++){
+   const u=x+10+rand(i,210+j)*80,v=y+10+rand(i,220+j)*80;
+   const shade=rand(i,230+j);ctx.lineWidth=1+shade*1.1;
+   ctx.strokeStyle=kind==='snow'?'#6a85912e':kind==='cave'?'#b8a2cc25':kind==='swamp'?'#b6b98c35':'#d8c89635';
+   ctx.beginPath();ctx.moveTo(u-5-shade*10,v);ctx.quadraticCurveTo(u,v-3-shade*3,u+9+shade*12,v-1);ctx.stroke();
+  }
+ }
+ ctx.restore();
+ const roadPoint=i=>{
   const x=col(i)*100+50,y=row(i)*100+50;
   if(objects.has(i)||wet[i])return [x,y];
   return [x+(rand(i,77)-.5)*25,y+(rand(i,87)-.5)*25];
@@ -3029,16 +3179,16 @@ function paintMapAtlas(){
  for(let i=0;i<mapTerrain.length;i++){
   const kind=mapTerrain[i],x=col(i)*100,y=row(i)*100,r=rand(i,17);
   let slot=-1,old=-1,size=0;
-  if(kind==='forest'){slot=Math.floor(r*3);old=3;size=113+rand(i,12)*33;}
-  else if(kind==='mountain'){slot=3+Math.floor(r*2);old=4;size=125+rand(i,12)*30;}
-  else if(kind==='snow'&&r>.79){slot=5;old=5;size=100+rand(i,12)*20;}
+  if(kind==='forest'){slot=theme.trees?.[Math.floor(r*3)]??Math.floor(r*3);old=3;size=(relief?148:113)+rand(i,12)*43;}
+  else if(kind==='mountain'){slot=worldSettings.scenario==='frost'?4:3+Number(r>.8);old=4;size=(relief?161:125)+rand(i,12)*45;}
+  else if(kind==='snow'&&r>.86){slot=5;old=5;size=100+rand(i,12)*30;}
   else if(kind==='swamp'){slot=6;old=6;size=104+rand(i,12)*24;}
   else if(kind==='cave'){slot=8;old=8;size=98+rand(i,12)*24;}
-  else if(kind==='plain'&&r>.87){slot=7;old=7;size=38+rand(i,12)*20;}
+  else if(kind==='plain'&&!objects.has(i)&&r>.9){slot=7;old=7;size=55+rand(i,12)*30;}
   if(slot<0)continue;
   const px=x+(100-size)/2+(rand(i,50)-.5)*26,py=y+(100-size)/2+(rand(i,51)-.5)*23;
   let storySlot=-1;
-  if(theme&&storyArt){
+  if(storyTheme&&storyArt){
    const id=worldSettings.storyMap;
    if(id==='valley')storySlot=kind==='forest'?0:kind==='mountain'?1:kind==='plain'?2:-1;
    else if(id==='pass')storySlot=kind==='forest'?3:kind==='mountain'?4:kind==='snow'?5:-1;
@@ -3047,7 +3197,7 @@ function paintMapAtlas(){
    if(storySlot>=0){size*=kind==='plain'?1.1:1.13;}
   }
   plants.push({slot,old,x:px,y:py,size,flip:rand(i,61)>.5,kind,cx:x,cy:y,storySlot});
-  if(kind==='forest'&&wilderness&&scale<=2&&rand(i,93)>.48){
+  if(kind==='forest'&&(relief||wilderness)&&scale<=2&&rand(i,93)>.72){
    const s=55+rand(i,94)*22;plants.push({slot:(slot+1)%3,old:3,x:x+rand(i,95)*43-7,y:y+rand(i,96)*38+16,size:s,flip:rand(i,97)>.5,kind,cx:x,cy:y,storySlot});
   }
  }
@@ -3058,7 +3208,7 @@ function paintMapAtlas(){
  if(theme){
   // Restrained geographic names help the player navigate rather than repeat
   // decorative UI labels; they sit below the fog and interactive pins.
-  for(const [name,x,y,angle] of theme.labels){
+  for(const [name,x,y,angle] of theme.labels||[]){
    ctx.save();ctx.translate((x+.5)*100,(y+.5)*100);ctx.rotate(angle);
    ctx.font='italic 600 42px Georgia, serif';ctx.textAlign='center';ctx.textBaseline='middle';
    ctx.lineJoin='round';ctx.lineWidth=5;ctx.strokeStyle='#17211eb0';ctx.strokeText(name,0,0);

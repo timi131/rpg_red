@@ -2,7 +2,7 @@
 const SITES={
  elite:{name:'Святилище',x:145,y:432,prices:[],text:''},
  hall:{name:'Ратуша',x:500,y:211,prices:[[180,2,0],[420,4,2]],text:'Доход города за день по уровням — 50, 100 и 200 золота.'},
- inn:{name:'Таверна',x:155,y:305,prices:[],text:'Новый герой с четырьмя бойцами стоит 250 золота. Можно нанять до трёх героев вместе со стартовым.'},
+ inn:{name:'Таверна',x:155,y:305,prices:[],text:'Найми местного или странствующего героя с четырьмя бойцами. В державе может быть до четырёх героев.'},
  barracks:{name:'Казармы',x:789,y:284,prices:[[150,2,0]],text:'Готовят пехоту. Улучшение увеличивает еженедельный набор с 6 до 10 бойцов.'},
  archery:{name:'Стрельбище',x:304,y:213,prices:[[90,2,0]],needs:['barracks',1],text:'Открывает наём следопытов. Каждую неделю приходят 4 стрелка.'},
  guild:{name:'Башня рун',x:889,y:176,prices:[[230,2,2]],needs:['hall',2],text:'Посетивший башню герой навсегда усиливает своё заклинание на 10 урона. Повторное обучение не складывается.'},
@@ -118,7 +118,7 @@ function showTown(){
  }
  if(!lvl)return;
  const buy=(label,cost,fn)=>townButton(panel,label+' · '+priceLabel(cost),()=>townTransaction(cost,fn,label),!afford(cost));
- if(id==='inn'){updateHireOptions();$('hireHeroBtn').disabled||=state.gold<250}
+ if(id==='inn'){updateHireOptions();}
  if(dwellings.includes(id)){
   const tier=dwellings.indexOf(id),each=ppl.fee[tier];
   const stock=document.createElement('strong');
@@ -151,7 +151,7 @@ $('closeCity').onclick=closeCity;
 $('cityRoute').onclick=routeToManagedCity;
 $('capitalOpen').onclick=()=>{const n=ownedTown(state.playerCapitalId)||NODES.find(n=>ownedTown(n.id));if(n)openCity(n.id)};
 $('cityDay').onclick=()=>{if(!managedTown())return;if(state.seats){closeCity();endDay();return}endDay();if(!battle&&managedTown()&&!state.lost&&!state.won){showTown();$('townNotice').textContent=(state.day-1)%7?'Начался новый день.':'Новая неделя. Запас бойцов пополнен.'}else closeCity()};
-$('hireHeroBtn').onclick=()=>{hireHero();if(!battle&&managedTown())showTown()};
+$('hireHeroBtn').onclick=hireHero;
 $('townSave').onclick=saveGame;
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('cityModal').classList.contains('open')&&!$('exchangeDialog').open&&!$('muster').open&&!$('tree').open)closeCity()});
 

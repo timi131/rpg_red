@@ -3,12 +3,12 @@ const mapResourceSlots={gold:0,wood:1,crystal:2,chest:3,artifact:4,ruins:5,villa
 const mapWorldSlots={portal:0,port:1,quest:2,forest:3,mountain:4,snow:5,swamp:6,road:7,cave:8};
 const mapColors={plain:'#68764b',road:'#68764b',forest:'#344c35',mountain:'#70685c',water:'#305963',swamp:'#4b5943',snow:'#b5bfc0',cave:'#464b51'};
 const terrainMaterialSlots={plain:0,forest:1,mountain:2,water:3,swamp:4,snow:5,road:6,cave:7,shore:8};
-let landscapeAtlas=null,materialAtlas=null,groundAtlas=null,storyLandscapeAtlas=null;
+let landscapeAtlas=null,materialAtlas=null,groundAtlas=null,storyLandscapeAtlas=null,reliefAtlas=null;
 function refreshMapArt(){if(state){$('atlas').dataset.key='';paintMapAtlas()}}
 if(typeof Image!=='undefined'){
- for(const [name,path] of [['legacy','assets/map-world.webp?v=3.5'],['materials','assets/terrain-materials.webp?v=3.7'],['ground','assets/terrain-wilderness.webp?v=3.7'],['story','assets/terrain-campaign.webp?v=4.1']]){
+ for(const [name,path] of [['legacy','assets/map-world.webp?v=3.5'],['materials','assets/terrain-materials.webp?v=3.7'],['ground','assets/terrain-wilderness.webp?v=3.7'],['story','assets/terrain-campaign.webp?v=4.1'],['relief','assets/terrain-relief.webp?v=4.3.1']]){
   const art=new Image();art.onload=refreshMapArt;art.src=path;
-  if(name==='legacy')landscapeAtlas=art;else if(name==='materials')materialAtlas=art;else if(name==='ground')groundAtlas=art;else storyLandscapeAtlas=art;
+  if(name==='legacy')landscapeAtlas=art;else if(name==='materials')materialAtlas=art;else if(name==='ground')groundAtlas=art;else if(name==='story')storyLandscapeAtlas=art;else reliefAtlas=art;
  }
 }
 const atlasReady=art=>!!art?.complete&&art.naturalWidth>0;
@@ -60,9 +60,19 @@ function renderMapObject(n,icon){
  }
  return !!spec||!!art;
 }
+// The geographical palette changes with the scenario; terrain costs and cells stay intact.
+const mapThemes={
+ forest:{palette:{plain:'#849052',forest:'#324a31',mountain:'#898574',water:'#305d69',swamp:'#506747',road:'#bca47a',snow:'#dce3db',cave:'#55576b'},grade:'#243d2110',water:'#b2d8d1',trees:[0,1,2]},
+ frost:{palette:{plain:'#929a98',forest:'#4c6669',mountain:'#6c8190',water:'#426076',swamp:'#6d8481',road:'#bbad98',snow:'#dce8e7',cave:'#687888'},grade:'#658aab11',water:'#d0edf3',trees:[1,5,1]},
+ islands:{palette:{plain:'#8f9b59',forest:'#426443',mountain:'#91826b',water:'#225b70',swamp:'#668d65',road:'#dcbb87',snow:'#d9e8e2',cave:'#616b6c'},grade:'#467f8a11',water:'#c2e8e4',trees:[0,2,0]},
+ marsh:{palette:{plain:'#8f9165',forest:'#45594a',mountain:'#74776b',water:'#384f50',swamp:'#54634c',road:'#b4aa7e',snow:'#c9cebf',cave:'#555e63'},grade:'#77958a12',water:'#bacfc0',trees:[6,0,6]},
+ depths:{palette:{plain:'#796e6b',forest:'#4f6154',mountain:'#635e76',water:'#3b4168',swamp:'#5d6669',road:'#b1977c',snow:'#b5bfc9',cave:'#484765'},grade:'#48374e16',water:'#d5b3e8',trees:[1,0,1]},
+ ridge:{palette:{plain:'#879154',forest:'#435938',mountain:'#837b6b',water:'#365f70',swamp:'#526147',road:'#bd9d71',snow:'#d3e2e0',cave:'#515467'},grade:'#273b2910',water:'#b9d1cc',trees:[0,1,2]}
+};
+function mapVisualTheme(){return currentStoryMap()||mapThemes[worldSettings.scenario]||mapThemes.ridge}
 function paintMapAtlas(){
- const theme=currentStoryMap(),canvas=$('atlas'),ready=atlasReady(landscapeAtlas),materials=atlasReady(materialAtlas),wilderness=atlasReady(groundAtlas),storyArt=atlasReady(storyLandscapeAtlas);
- const key=[WORLD_W,WORLD_H,mapTerrain.join(','),currentMapName,theme?.name,ready,materials,wilderness,storyArt].join('/');
+ const storyTheme=currentStoryMap(),theme=mapVisualTheme(),canvas=$('atlas'),ready=atlasReady(landscapeAtlas),materials=atlasReady(materialAtlas),wilderness=atlasReady(groundAtlas),storyArt=atlasReady(storyLandscapeAtlas),relief=atlasReady(reliefAtlas);
+ const key=[WORLD_W,WORLD_H,mapTerrain.join(','),currentMapName,storyTheme?.name,worldSettings.scenario,ready,materials,wilderness,storyArt,relief].join('/');
  if(canvas.dataset.key===key)return;canvas.dataset.key=key;
  const w=WORLD_W,h=WORLD_H,scale=Math.max(1,Math.ceil(Math.max(w,h)/3200));
  canvas.width=Math.ceil(w/scale);canvas.height=Math.ceil(h/scale);
@@ -71,10 +81,10 @@ function paintMapAtlas(){
  const rand=mapRand;
  function oval(x,y,a,b,color){ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(x,y,a,b,0,0,Math.PI*2);ctx.fill()}
  function sprite(slot,old,x,y,size,flip=false,storySlot=-1){
-  const special=theme&&storyArt&&storySlot>=0;
-  const art=special?storyLandscapeAtlas:wilderness?groundAtlas:ready?landscapeAtlas:null;
+  const special=storyTheme&&storyArt&&storySlot>=0;
+  const art=special?storyLandscapeAtlas:relief?reliefAtlas:wilderness?groundAtlas:ready?landscapeAtlas:null;
   if(!art)return false;
-  const i=special?storySlot:wilderness?slot:old,unit=art.naturalWidth/3;
+  const i=special?storySlot:relief||wilderness?slot:old,unit=art.naturalWidth/3;
   ctx.save();ctx.translate(x+(flip?size:0),y);if(flip)ctx.scale(-1,1);
   ctx.drawImage(art,(i%3)*unit,Math.floor(i/3)*unit,unit,unit,0,0,size,size);ctx.restore();return true;
  }
@@ -119,17 +129,18 @@ function paintMapAtlas(){
  }
  for(const kind of ['forest','mountain','swamp','snow','cave'])if(biomes[kind])paintBiome(kind,biomes[kind]);
  if(biomes.water)paintBiome('water',biomes.water);
+ if(layer){layer.width=1;layer.height=1;layer=null;}
  if(theme){
   // Colorize the actual biome polygons without covering the painted materials.
   // Broad physical features remain identical to the movement grid.
-  ctx.save();ctx.globalCompositeOperation='color';ctx.globalAlpha=.48;
+  ctx.save();ctx.globalCompositeOperation='color';ctx.globalAlpha=.62;
   for(const [kind,path] of Object.entries(biomes)){ctx.fillStyle=theme.palette[kind]||mapColors[kind];ctx.fill(path);}
   ctx.restore();
   if(biomes.water){
    ctx.save();ctx.clip(biomes.water);ctx.lineCap='round';
    for(let y=28;y<h;y+=58)for(let x=28;x<w;x+=105){
     const i=Math.floor(x/105)+Math.floor(y/58)*89,r=rand(i,181),u=x+(r-.5)*68,v=y+(rand(i,182)-.5)*35;
-    ctx.strokeStyle=theme.water;ctx.globalAlpha=.08+r*.15;ctx.lineWidth=1.6+r*1.6;
+    ctx.strokeStyle=theme.water;ctx.globalAlpha=.05+r*.14;ctx.lineWidth=1.6+r*1.6;
     ctx.beginPath();ctx.moveTo(u-13-r*20,v);ctx.quadraticCurveTo(u,v-5,u+19+r*30,v);ctx.stroke();
    }
    ctx.restore();
@@ -137,7 +148,7 @@ function paintMapAtlas(){
  }
  ctx.lineCap='round';ctx.lineJoin='round';
  if(biomes.water){
-  for(const [width,color] of [[13,'#6d6a53'],[7,theme?.palette.road||'#a69b73'],[2,theme?.water||'#8ba69d']]){ctx.lineWidth=width;ctx.strokeStyle=color;ctx.stroke(shore);}
+  for(const [width,color] of [[30,'#102d3455'],[18,'#81aeb044'],[9,'#817957'],[4,theme?.palette.road||'#a69b73'],[1.4,theme?.water||'#8ba69d']]){ctx.lineWidth=width;ctx.strokeStyle=color;ctx.stroke(shore);}
  }
  // Low-frequency tonal changes give broad hills and valleys rather than individual tinted squares.
  for(let y=0;y<h;y+=380)for(let x=0;x<w;x+=380){
@@ -146,7 +157,21 @@ function paintMapAtlas(){
   g.addColorStop(0,rand(seed,7)>.5?'#e6d3a616':'#0d231f20');g.addColorStop(1,'#00000000');
   ctx.fillStyle=g;ctx.fillRect(rx-380,ry-380,760,760);
  }
- const objects=new Set(NODES.map(square)),roadPoint=i=>{
+ const objects=new Set(NODES.map(square));
+ // Subtle contour marks and small ground details add scale without changing movement.
+ ctx.save();ctx.lineCap='round';
+ for(let i=0;i<mapTerrain.length;i++){
+  const kind=mapTerrain[i];if(objects.has(i)||!['plain','snow','cave','swamp'].includes(kind))continue;
+  const x=col(i)*100,y=row(i)*100;
+  for(let j=0;j<3;j++){
+   const u=x+10+rand(i,210+j)*80,v=y+10+rand(i,220+j)*80;
+   const shade=rand(i,230+j);ctx.lineWidth=1+shade*1.1;
+   ctx.strokeStyle=kind==='snow'?'#6a85912e':kind==='cave'?'#b8a2cc25':kind==='swamp'?'#b6b98c35':'#d8c89635';
+   ctx.beginPath();ctx.moveTo(u-5-shade*10,v);ctx.quadraticCurveTo(u,v-3-shade*3,u+9+shade*12,v-1);ctx.stroke();
+  }
+ }
+ ctx.restore();
+ const roadPoint=i=>{
   const x=col(i)*100+50,y=row(i)*100+50;
   if(objects.has(i)||wet[i])return [x,y];
   return [x+(rand(i,77)-.5)*25,y+(rand(i,87)-.5)*25];
@@ -173,16 +198,16 @@ function paintMapAtlas(){
  for(let i=0;i<mapTerrain.length;i++){
   const kind=mapTerrain[i],x=col(i)*100,y=row(i)*100,r=rand(i,17);
   let slot=-1,old=-1,size=0;
-  if(kind==='forest'){slot=Math.floor(r*3);old=3;size=113+rand(i,12)*33;}
-  else if(kind==='mountain'){slot=3+Math.floor(r*2);old=4;size=125+rand(i,12)*30;}
-  else if(kind==='snow'&&r>.79){slot=5;old=5;size=100+rand(i,12)*20;}
+  if(kind==='forest'){slot=theme.trees?.[Math.floor(r*3)]??Math.floor(r*3);old=3;size=(relief?148:113)+rand(i,12)*43;}
+  else if(kind==='mountain'){slot=worldSettings.scenario==='frost'?4:3+Number(r>.8);old=4;size=(relief?161:125)+rand(i,12)*45;}
+  else if(kind==='snow'&&r>.86){slot=5;old=5;size=100+rand(i,12)*30;}
   else if(kind==='swamp'){slot=6;old=6;size=104+rand(i,12)*24;}
   else if(kind==='cave'){slot=8;old=8;size=98+rand(i,12)*24;}
-  else if(kind==='plain'&&r>.87){slot=7;old=7;size=38+rand(i,12)*20;}
+  else if(kind==='plain'&&!objects.has(i)&&r>.9){slot=7;old=7;size=55+rand(i,12)*30;}
   if(slot<0)continue;
   const px=x+(100-size)/2+(rand(i,50)-.5)*26,py=y+(100-size)/2+(rand(i,51)-.5)*23;
   let storySlot=-1;
-  if(theme&&storyArt){
+  if(storyTheme&&storyArt){
    const id=worldSettings.storyMap;
    if(id==='valley')storySlot=kind==='forest'?0:kind==='mountain'?1:kind==='plain'?2:-1;
    else if(id==='pass')storySlot=kind==='forest'?3:kind==='mountain'?4:kind==='snow'?5:-1;
@@ -191,7 +216,7 @@ function paintMapAtlas(){
    if(storySlot>=0){size*=kind==='plain'?1.1:1.13;}
   }
   plants.push({slot,old,x:px,y:py,size,flip:rand(i,61)>.5,kind,cx:x,cy:y,storySlot});
-  if(kind==='forest'&&wilderness&&scale<=2&&rand(i,93)>.48){
+  if(kind==='forest'&&(relief||wilderness)&&scale<=2&&rand(i,93)>.72){
    const s=55+rand(i,94)*22;plants.push({slot:(slot+1)%3,old:3,x:x+rand(i,95)*43-7,y:y+rand(i,96)*38+16,size:s,flip:rand(i,97)>.5,kind,cx:x,cy:y,storySlot});
   }
  }
@@ -202,7 +227,7 @@ function paintMapAtlas(){
  if(theme){
   // Restrained geographic names help the player navigate rather than repeat
   // decorative UI labels; they sit below the fog and interactive pins.
-  for(const [name,x,y,angle] of theme.labels){
+  for(const [name,x,y,angle] of theme.labels||[]){
    ctx.save();ctx.translate((x+.5)*100,(y+.5)*100);ctx.rotate(angle);
    ctx.font='italic 600 42px Georgia, serif';ctx.textAlign='center';ctx.textBaseline='middle';
    ctx.lineJoin='round';ctx.lineWidth=5;ctx.strokeStyle='#17211eb0';ctx.strokeText(name,0,0);

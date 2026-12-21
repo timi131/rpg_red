@@ -901,3 +901,145 @@ body:has(#cityModal.open){overflow:hidden}
 }
 .kingdom-doctrine{font:12px/1.35 system-ui;color:#d9c9a7;border-top:1px solid #8e77553d;padding-top:6px;margin-top:6px}
 .kingdom-report{display:block;color:#a6c4ac;font:11px/1.35 system-ui;margin-top:4px}
+
+/* Menu illustrations are embedded in index.html for restrictive mobile webviews. */
+.start-banner{background-image:linear-gradient(90deg,#0b1c17 2%,#0b1c17e8 34%,#0b1c1770 62%,#09191122),var(--cover-art);background-color:#203528}
+.mode-card:not(.compact){isolation:isolate;display:flex;align-items:center;padding:20px;min-height:145px;background:#172b23}
+.mode-card:not(.compact)>span{position:relative;z-index:2;max-width:68%;gap:5px}
+.mode-card:not(.compact) .mode-art{position:absolute;inset:0 0 0 auto;width:65%;height:100%;object-fit:cover;object-position:center 42%;filter:saturate(.88);z-index:0}
+.mode-card:not(.compact)::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#14251f 22%,#14251fec 41%,#14251f70 68%,#14251f06);z-index:1;pointer-events:none}
+.mode-card.story-mode:not(.compact){min-height:170px;background:#242821}
+.mode-card.story-mode:not(.compact)::after{background:linear-gradient(90deg,#262a25 15%,#262a25ef 38%,#262a2555 72%,#262a2500)}
+.mode-card.story-mode:not(.compact) .mode-art{width:75%;object-position:center 42%}
+.mode-card.recommended:not(.compact){border-color:#b89a56}
+.mode-card:not(.compact) strong{text-shadow:0 2px 6px #000a}
+@media(max-width:760px), (max-width:1000px) and (pointer:coarse){
+ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+ body:has(#heroSelect.active) header{display:none}
+ body:has(#heroSelect.active) main{padding:0}
+ #heroSelect{margin:0;border:0;border-radius:0;box-shadow:none;overflow:clip;min-height:100svh;min-width:0}
+ .start-banner{min-height:184px;padding:20px 16px;align-items:flex-end;background-size:100% 100%,cover;background-position:center,center 40%;background-image:linear-gradient(90deg,#0a1718de 5%,#0a171864 68%,#0a171833),linear-gradient(0deg,#0b1c17 0%,transparent 42%),var(--cover-art);background-size:100%,100%,cover;background-position:center,center,center 45%}
+ .start-banner h1{font-size:clamp(34px,10vw,50px)}
+ .start-banner p{font-size:17px;margin:6px 0}
+ .start-banner-copy>div{max-width:290px;font:12px/1.35 system-ui;margin-top:8px}
+ .start-content{padding:13px 10px 18px}
+ #startMenu>h2{font-size:19px;margin:0 0 10px}
+ .mode-grid{gap:7px;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .mode-card:not(.compact),.mode-card.story-mode:not(.compact){grid-column:1/-1;min-height:106px;padding:11px 12px;border-radius:8px}
+ .mode-card:not(.compact)>span{max-width:72%;gap:4px}
+ .mode-card:not(.compact) .mode-art{width:59%;object-position:center 40%}
+ .mode-card:not(.compact)::after,.mode-card.story-mode:not(.compact)::after{background:linear-gradient(90deg,#14251f 17%,#14251fe6 47%,#14251f66 75%,#14251f16)}
+ .mode-card strong{font:600 clamp(17px,4.7vw,21px)/1.12 Georgia,serif}
+ .mode-card small{font-size:11px;line-height:1.2}
+ .mode-card span span{font-size:11px;line-height:1.3}
+ .mode-card.compact{min-height:62px;padding:9px 10px;gap:4px;overflow-wrap:anywhere;grid-column:auto}
+ .mode-card.compact strong{font-size:15px}
+ #modeEditor{grid-column:1/-1;min-height:52px;flex-direction:row;align-items:center;justify-content:space-between}
+ #modeEditor small{max-width:51%;text-align:right}
+ .menu-actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:7px;margin-top:12px;padding-top:10px}
+ .menu-actions button{margin:0!important;min-height:44px;padding:7px 5px;font:13px/1.25 system-ui;overflow-wrap:anywhere}
+ #resumeStory,#saveAvailability{grid-column:1/-1}
+ #saveAvailability{font-size:11px;text-align:center}
+ #heroSelect:has(#startSetup:not([hidden])) .start-banner,#heroSelect.setup-active .start-banner{display:none}
+ #startSetup{min-width:0}
+ .setup-heading{gap:7px;margin:0 0 9px;display:grid;grid-template-columns:auto minmax(0,1fr)}
+ #setupBack{min-height:44px;padding:7px 10px}
+ #setupModeTitle{font-size:16px;overflow-wrap:anywhere}
+ #setupStep{grid-column:1/-1;font-size:12px}
+ .setup-progress{margin-bottom:14px}
+ #heroSelect .race-grid,#heroSelect .heroes{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ #heroSelect .race-card,#heroSelect .hero-card{grid-template-rows:clamp(90px,24vw,145px) minmax(48px,auto)}
+ .hero-card-copy,.race-copy{padding:6px 8px}
+ #heroSelect .hero-card b,.race-card b{font-size:15px;overflow-wrap:anywhere}
+ #heroSelect .hero-card small,.race-card small{font-size:11px;overflow-wrap:anywhere}
+ .scenario-preview{padding:9px;gap:9px}
+ .start-footer{position:sticky;bottom:0;z-index:4;background:#0d211d;padding:9px 0 calc(8px + env(safe-area-inset-bottom));display:grid;gap:7px;grid-template-columns:minmax(0,1fr);box-shadow:0 -4px 14px #06120d8c}
+ .start-footer label{margin:0;width:100%;justify-content:space-between;font-size:14px}
+ .start-footer select,.start-map-choice select{font-size:16px;min-height:44px}
+ .start-buttons,.start-buttons button,#heroSelect #startGame{width:100%;min-width:0;min-height:46px;font-size:15px!important}
+ #startGame{white-space:normal}
+ #gameScreen #mapPanel{scroll-margin-top:94px}
+ #gameScreen #mapTop{grid-template-columns:minmax(0,1fr) auto}
+ #mapCanvas{height:clamp(240px,calc(100dvh - 255px),640px)}
+ #mapPanel #actionBox{border-color:#8e7950}
+ #mobileDock:not([hidden]){padding-left:calc(5px + env(safe-area-inset-left));padding-right:calc(5px + env(safe-area-inset-right));grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+ #mobileDock button{min-height:51px;line-height:1.15}
+ #mobileDock #endDay::after{content:'Ход'}
+ #mobileQuick:not([hidden]){grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(100px,48%);gap:7px;align-items:center;padding:4px 3px;border-bottom:1px solid #816c47}
+ #mobileQuickTitle{font:13px/1.2 system-ui;color:#e3d3a9;overflow-wrap:anywhere;max-height:34px;overflow:hidden}
+ #mobileQuick #mobileQuickAction{font:600 13px/1.2 system-ui;min-height:43px;display:block;padding:5px}
+ body:has(#gameScreen.active #mobileQuick:not([hidden])){padding-bottom:calc(120px + env(safe-area-inset-bottom))}
+ body:has(#gameScreen.active #mobileQuick:not([hidden])) #toast{bottom:calc(120px + env(safe-area-inset-bottom))}
+ #gameScreen :is(button,summary){-webkit-tap-highlight-color:#d6bb6d33}
+ header #resources{overflow-x:auto;scrollbar-width:none;justify-content:space-between}
+ header #resources::-webkit-scrollbar{display:none}
+ #kingdomDialog,#profile,#armyDialog,#exchangeDialog,#muster,#book{width:calc(100vw - 12px);max-width:calc(100vw - 12px);padding:10px;overscroll-behavior:contain}
+ #kingdomPanel{grid-template-columns:minmax(0,1fr)}
+ .cityFrame .townTop{position:sticky;top:0}
+ .cityFrame .townFoot{position:static}
+ .battle-actions{padding-bottom:calc(6px + env(safe-area-inset-bottom))}
+}
+@media(max-height:500px) and (orientation:landscape) and (pointer:coarse){#mapCanvas{height:58dvh;min-height:180px}.start-banner{min-height:135px}.mode-card:not(.compact){min-height:90px}}
+
+/* 4.4 — recruit and command independent heroes. */
+.hero-portrait-image{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;object-position:center 25%}
+.roster-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.roster-item{min-width:0;display:flex;align-items:center;text-align:left;gap:7px;padding:5px;min-height:60px}
+.roster-avatar,.tavern-avatar{position:relative;display:block;flex:0 0 42px;height:48px;overflow:hidden;border:1px solid #806944;border-radius:4px;background:#10261e}
+.roster-avatar svg,.tavern-avatar svg{width:100%;height:100%}
+.roster-info{min-width:0;display:flex;flex-direction:column;gap:2px;line-height:1.2}
+.roster-info strong{font:600 13px/1.2 Georgia,serif;color:#f8dca8;overflow-wrap:anywhere}
+.roster-info small{font-size:10px;color:#c5c6b7;overflow-wrap:anywhere}
+#rosterCount{font:12px system-ui;color:#d4bd87}
+#mapWorld #nodes .allied-hero{width:72px;height:72px;background:none;border:0;box-shadow:none;z-index:8;filter:drop-shadow(0 3px 3px #162414cc)}
+#mapWorld #nodes .allied-hero.stacked-hero{transform:translate(-50%,-50%) scale(var(--pin)) translate(var(--hero-offset),9px)}
+.allied-hero .kingdom-flag{position:absolute;right:0;top:3%;z-index:5;width:22px;height:24px}
+.allied-label{position:absolute;top:88%;left:50%;transform:translateX(-50%);white-space:nowrap;display:block;border:1px solid #c1a06b;border-radius:3px;background:#12271fee;color:#ffe1ad;font:600 10px/1.2 system-ui;padding:2px 4px;pointer-events:none}
+#mapWorld.mini #nodes .allied-hero{width:52px;height:52px}
+#tavern{display:grid;gap:10px;margin-top:8px}
+#tavern[hidden],#relicExchange[hidden],#mobileRoster[hidden]{display:none!important}
+#tavernHeader{color:#d8bf88;font-size:12px;line-height:1.4}
+.tavern-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.tavern-card{display:flex;align-items:center;text-align:left;gap:8px;padding:5px;min-width:0;min-height:76px;background:#122820;border:1px solid #766347}
+.tavern-avatar{flex-basis:54px;height:64px}
+.tavern-card>span:last-child{display:flex;flex-direction:column;gap:4px;min-width:0}
+.tavern-card strong{font:600 15px/1.1 Georgia,serif;color:#ffe0a2;overflow-wrap:anywhere}
+.tavern-card small{font-size:11px;line-height:1.15;overflow-wrap:anywhere}
+.tavern-card[aria-pressed=true]{border-color:#f2d394;box-shadow:inset 0 0 0 1px #e8c67b;background:#314333}
+.hire-selection{display:flex;flex-wrap:wrap;gap:5px;align-items:center;font-size:12px}
+.hire-selection select{min-width:0;max-width:100%;flex:1}
+#hireDetail{font-size:12px;line-height:1.4;color:#d5c9ad}
+#relicExchange{margin:12px 0;padding:10px;border:1px solid #745d37;border-radius:7px}
+#relicExchange h3{margin:0 0 8px}
+#relicExchangeList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#relicExchangeList>div{display:flex;flex-direction:column;gap:6px;min-width:0}
+#relicExchangeList button{font-size:12px;white-space:normal;overflow-wrap:anywhere;min-height:44px}
+#mobileRoster{display:none}
+@media(max-width:760px),(max-width:1000px) and (pointer:coarse){
+ #mobileRoster:not([hidden]){display:flex;grid-column:1/-1;gap:4px;align-items:stretch;overflow-x:auto;scrollbar-width:thin;order:-3}
+ #mobileDock #mobileRoster button{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;min-width:95px;flex:1;width:auto;min-height:44px;text-align:left;padding:3px;gap:4px}
+ #mobileRoster .roster-avatar{flex-basis:30px;height:35px}
+ #mobileRoster .roster-info strong{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:80px}
+ #mobileRoster .roster-info small{font-size:9px;white-space:nowrap}
+ #mobileQuick{order:-2}
+ body:has(#mobileRoster:not([hidden])) #gameScreen{padding-bottom:160px}
+ .tavern-card{min-height:76px}
+ .tavern-avatar{flex-basis:44px;height:58px}
+ .tavern-card strong{font-size:14px}
+}
+@media(max-width:360px){.tavern-cards{grid-template-columns:1fr}}
+@media(max-height:500px) and (orientation:landscape) and (pointer:coarse){
+ #gameScreen #mapPanel{scroll-margin-top:0}
+ #gameScreen #mapTop{grid-template-columns:minmax(0,1fr) auto minmax(235px,1fr);align-items:center}
+ #mapTop .map-controls{grid-column:auto;grid-template-columns:44px minmax(32px,1fr) 44px auto}
+ #mapCanvas{height:clamp(150px,calc(100dvh - 166px),300px)}
+ #mobileDock button{min-height:44px}
+ #mobileDock #mobileRoster button{min-height:42px}
+ #mobileQuick:not([hidden]){padding:1px 3px}
+ #mobileQuick #mobileQuickAction{min-height:38px}
+}
+@media(max-width:760px),(max-width:1000px) and (pointer:coarse){
+ body:has(#gameScreen.active #mobileRoster:not([hidden])) #toast{bottom:calc(116px + env(safe-area-inset-bottom))}
+ body:has(#gameScreen.active #mobileRoster:not([hidden])):has(#gameScreen.active #mobileQuick:not([hidden])) #toast{bottom:calc(164px + env(safe-area-inset-bottom))}
+}

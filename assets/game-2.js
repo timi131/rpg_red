@@ -204,7 +204,7 @@ function render(){
  $('mapCanvas').classList.toggle('editor',editorMode);
  if(!Number.isInteger(active.goal))plan=null;
  renderTerrain();drawRoutes();
- $('nodes').innerHTML='';
+ $('nodes').replaceChildren();
  NODES.forEach(n=>{
   if(!editorMode&&!state.explored[square(n)])return;
   const d=state.nodes[n.id]||(state.nodes[n.id]={owner:null,guard:n.guard||0,garrison:0,found:false}),b=document.createElement('button');b.className='map-node';b.dataset.nodeId=n.id;b.style.left=n.x+'%';b.style.top=n.y+'%';
@@ -225,7 +225,7 @@ function render(){
  });
  const p=getNode(state.playerPos)||getNode('town')||NODES[0];$('heroToken').style.left=p.x+'%';$('heroToken').style.top=p.y+'%';riderSprite($('heroToken'),riderRace(),active.facing||'se',h.id);placeKingdomFlag($('heroToken'),playerKingdom());
  const e=getNode(state.enemyPos)||getNode('enemycamp')||NODES[NODES.length-1];$('enemyToken').style.left=e.x+'%';$('enemyToken').style.top=e.y+'%';
- drawEnemyHeroes();
+ drawEnemyHeroes();drawAlliedHeroes();
  $('heroToken').classList.toggle('traveller',!landmark(here()));
  layoutAtlas();
  $('endDay').disabled=state.won||state.lost;

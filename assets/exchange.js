@@ -10,7 +10,7 @@ function exchangeContext(mode,id){
   townData(n);const d=state.nodes[n.id];
   return {left,right:{kind:'city',holder:d,ranks:d.reserve,name:n.name,minimum:0},allowed:heroInTown(n),city:n};
  }
- const other=state.roster.find(r=>r.id===id&&r!==hero&&r.pos===state.playerPos);
+ const other=state.roster.find(r=>r.id===id&&r!==hero&&square(getNode(r.pos))===here());
  if(!other)return null;
  return {left,right:{kind:'hero',holder:other,ranks:maintainRanks(other),name:heroById(other.id).name,minimum:1},allowed:true};
 }
@@ -99,6 +99,36 @@ function updateExchangeControls(ctx){
  $('exchangeChoice').textContent=chosen?species(chosen.stack.code).name+' ×'+chosen.stack.count:'Выбери отряд';
  $('exchangeHint').textContent=!ctx.allowed?'Герой вне города. Гарнизон доступен для просмотра.':chosen?'Можно передать до '+max+' бойцов.':'Выбери отряд и количество или перетащи отряд в другую армию.';
 }
+// Treasures move between co-located heroes; equipped items are removed
+// from the source slot and never duplicated. Funds are realm-wide.
+function exchangeRelic(id,from,code){
+ const ctx=exchangeContext('hero',id);
+ if(!ctx?.allowed||!['left','right'].includes(from)||!Number.isInteger(code)||!relics[code])return false;
+ const a=adventurer(ctx[from].holder),b=adventurer(ctx[from==='left'?'right':'left'].holder);
+ const index=a.bag.indexOf(code);if(index<0||b.bag.includes(code))return false;
+ a.bag.splice(index,1);
+ for(const slot of Object.keys(a.gear))if(a.gear[slot]===code)delete a.gear[slot];
+ b.bag.push(code);return true;
+}
+function renderRelicExchange(ctx){
+ const section=$('relicExchange'),list=$('relicExchangeList');
+ section.hidden=exchangeSession.mode!=='hero';list.replaceChildren();if(section.hidden)return;
+ for(const from of ['left','right']){
+  const side=ctx[from],other=ctx[from==='left'?'right':'left'],p=adventurer(side.holder),q=adventurer(other.holder),col=document.createElement('div'),heading=document.createElement('strong');
+  heading.textContent=side.name;col.append(heading);
+  if(!p.bag.length){const empty=document.createElement('small');empty.textContent='Нет артефактов';col.append(empty)}
+  for(const code of p.bag){
+   if(!relics[code])continue;
+   const equipped=Object.values(p.gear).includes(code),duplicate=q.bag.includes(code);
+   townButton(col,relics[code][0]+(equipped?' · надет':'')+(duplicate?' · уже есть':from==='left'?' →':' ←'),()=>{
+    if(!exchangeRelic(exchangeSession.id,from,code))return;
+    log('Артефакт передан: '+relics[code][0]+' → '+other.name);
+    render();renderExchange();$('exchangeStatus').textContent='Передано: '+relics[code][0];
+   },duplicate||!ctx.allowed);
+  }
+  list.append(col);
+ }
+}
 function renderExchange(){
  const ctx=currentExchange();if(!ctx){$('exchangeDialog').close();return}
  $('exchangeTitle').textContent=exchangeSession.mode==='city'?'Армия и гарнизон':'Обмен между героями';
@@ -130,7 +160,7 @@ function renderExchange(){
   reserve.replaceChildren();reserve.hidden=stacks.length<=7;
   for(const stack of stacks.slice(7))reserve.append(drawSlot(stack));
  }
- updateExchangeControls(ctx);
+ updateExchangeControls(ctx);renderRelicExchange(ctx);
 }
 function exchangeDrop(key,e){
  if(!exchangeSelection||key===exchangeSelection.side||!currentExchange()?.allowed)return;

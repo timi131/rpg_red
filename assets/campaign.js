@@ -155,7 +155,8 @@ function aiChoose(k,h,doc,routes){
  const from=enemyCell(h),{dist,blocked}=routes,capital=getNode(k.capitalId),home=square(capital),strength=aiStrength(h);
  const towns=aiOwnedTowns(k).filter(n=>dist.has(square(n))).sort((a,b)=>dist.get(square(a))-dist.get(square(b)));
  const closest=towns[0],weak=h.army<5||strength<7;
- const threats=[{i:here(),power:state.troops+3},...state.kingdoms.filter(x=>x.ai&&x.alive&&x!==k).flatMap(x=>aiCommanders(x).map(r=>({i:enemyCell(r),power:aiStrength(r)})))].filter(t=>k.scouted[t.i]&&aiDistance(t.i,from)<=4&&t.power>strength*1.25);
+ const humans=state.roster.map((r,i)=>({i:square(rosterPosition(r,i)),power:r.troops+3}));
+ const threats=[...humans,...state.kingdoms.filter(x=>x.ai&&x.alive&&x!==k).flatMap(x=>aiCommanders(x).map(r=>({i:enemyCell(r),power:aiStrength(r)})))].filter(t=>k.scouted[t.i]&&aiDistance(t.i,from)<=4&&t.power>strength*1.25);
  if(threats.length&&closest&&from!==square(closest)&&aiDistance(square(closest),threats[0].i)>aiDistance(from,threats[0].i))return {i:square(closest),mission:'Отход от превосходящей армии'};
  if(threats.length&&from!==home){
   const threat=threats[0],safe=[...dist].filter(([i,d])=>d>0&&d<=8&&!blocked.has(i)&&aiDistance(i,threat.i)>aiDistance(from,threat.i)).sort((a,b)=>aiDistance(b[0],threat.i)-aiDistance(a[0],threat.i)||a[1]-b[1])[0];
@@ -163,15 +164,17 @@ function aiChoose(k,h,doc,routes){
  }
  if(closest&&(weak||h.army<25&&state.day%4===0&&dist.get(square(closest))<=14&&state.nodes[closest.id].garrison>=(k.doctrine==='guardian'?14:9)))return {i:square(closest),mission:'Пополнение армии'};
  if(k.scouted[home]&&dist.has(home)&&aiDistance(from,home)>2){
-  const threat=[...state.kingdoms.filter(x=>x.ai&&x.alive&&x!==k).flatMap(x=>aiCommanders(x).map(enemyCell)),here()].some(i=>k.scouted[i]&&aiDistance(i,home)<=3);
+  const threat=[...state.kingdoms.filter(x=>x.ai&&x.alive&&x!==k).flatMap(x=>aiCommanders(x).map(enemyCell)),...humans.map(h=>h.i)].some(i=>k.scouted[i]&&aiDistance(i,home)<=3);
   if(threat&&k.doctrine==='guardian')return {i:home,mission:'Защита столицы'};
  }
  const targets=NODES.map(n=>({n,i:square(n),score:aiTargetScore(k,h,n,doc,dist.get(square(n)))})).filter(t=>Number.isFinite(t.score)).sort((a,b)=>b.score-a.score||a.i-b.i);
  let best=targets[0];
- const player=here(),pdist=dist.get(player);
- if(k.scouted[player]&&Number.isFinite(pdist)&&player!==from&&strength>=(state.troops+3)*doc.risk){
-  const score=(k.doctrine==='conqueror'?23:k.doctrine==='guardian'&&aiDistance(player,home)<=5?26:9)-pdist*.45;
-  if(!best||score>best.score)best={i:player,score,attack:true};
+ for(const {i:player,power} of humans){
+  const pdist=dist.get(player);
+  if(k.scouted[player]&&Number.isFinite(pdist)&&player!==from&&strength>=power*doc.risk){
+   const score=(k.doctrine==='conqueror'?23:k.doctrine==='guardian'&&aiDistance(player,home)<=5?26:9)-pdist*.45;
+   if(!best||score>best.score)best={i:player,score,attack:true};
+  }
  }
  // Frontier is a known safe cell adjacent to unrevealed ground, not a
  // preselected destination in unexplored territory.
@@ -266,9 +269,14 @@ function drawEnemyHeroes(){
   }
  }
 }
-function encounterEnemy(){
+function encounterEnemy(all=false){
  if(battle||editorMode||state.lost||state.won||storyGrace()||tutorialActive())return false;
- const e=aiCommanderAt(here());if(!e)return false;
+ let e=aiCommanderAt(here());
+ if(!e&&all){
+  const index=state.roster.findIndex((r,i)=>i!==state.activeIndex&&aiCommanderAt(square(getNode(r.pos))));
+  if(index>=0){switchHero(index,{quiet:true,encounter:false});e=aiCommanderAt(here());}
+ }
+ if(!e)return false;
  if($('cityModal').classList.contains('open'))closeCity();
  state.enemyStrength=Math.max(3,Math.ceil(aiStrength(e.h)*.50));
  startBattle(state.playerPos,{enemyHero:true,kingdom:e.k.id,commander:e.h===e.k?'main':'deputy'});return true;
