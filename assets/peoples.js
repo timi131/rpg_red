@@ -115,7 +115,7 @@ function previewPeople(){
  const pick=racePick(),p=PEOPLES[pick];if(!raceButtons.length)renderRaceCards();
  raceButtons.forEach((b,i)=>{b.classList.toggle('selected',i===pick);b.setAttribute('aria-pressed',String(i===pick))});
  $('lineage').style.setProperty('--race-accent',p.color);
- $('lineage').innerHTML='<div class="race-description"><strong>'+p.theme+'</strong><span>'+raceTraits[pick]+'</span></div><div class="race-units">'+p.names.map((name,i)=>'<span>'+creature(pick*3+i)+'<span>'+name+'</span></span>').join('')+'</div>';
+ $('lineage').innerHTML='<div class="race-description"><strong>'+p.theme+'</strong><span>'+raceTraits[pick]+'</span><span class="race-heritage">'+heroHeritage[pick][0]+': +'+heroHeritage[pick][2]+' '+bonusLabel[heroHeritage[pick][1]]+'</span></div><div class="race-units">'+p.names.map((name,i)=>'<span>'+creature(pick*3+i)+'<span>'+name+'</span></span>').join('')+'</div>';
 }
 PEOPLES.forEach((p,i)=>{
  const o=document.createElement('option');o.value=i;o.textContent=p.name+' · '+KINGDOM_TEMPLATES[i].capital;$('peopleChoice').append(o);const t=document.createElement('option');t.textContent=p.name;t.value=i;$('townRace').append(t);

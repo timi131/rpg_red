@@ -767,3 +767,49 @@ body:has(#cityModal.open){overflow:hidden}
 .story-overview li strong{font:600 15px/1.2 Georgia,serif;color:#f0d7a0}
 .story-overview li small{font:11px/1.3 system-ui;color:#c3bda5}
 @media(max-width:720px){.story-overview ol{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Character dossier, talent trees and magical specialization. */
+#profile{width:min(96vw,1120px);max-height:92svh;padding:20px;background:#10231f;color:#e5ddc8}
+#profile .profileTop{display:grid;grid-template-columns:104px minmax(0,1fr) auto;align-items:center;gap:16px;top:-20px;background:#10231f;z-index:3}
+#profileFace{width:104px;height:104px;position:relative;overflow:hidden;border:1px solid #ab9466;border-radius:6px;background:#20372c}
+#profileFace .start-illustration{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top}
+#profileTitle{margin:0;color:#edd6a0;font:600 24px Georgia,serif}
+#profileClass{margin:5px 0;font:12px/1.4 system-ui;color:#c9c4ad}
+#profileXP{font:600 13px system-ui;color:#e7ca83}
+.hero-stats{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:7px;margin:12px 0}
+.hero-stats>div{display:grid;gap:3px;text-align:center;padding:9px 3px;border:1px solid #8e815245;background:#182e25;border-radius:4px}
+.hero-stats strong{font:600 19px Georgia,serif;color:#f0d7a1}
+.hero-stats small{font:11px system-ui;color:#b9c3aa}
+.profile-tabs{display:flex;gap:8px;flex-wrap:wrap;border-bottom:1px solid #96845e66;margin:16px 0;padding-bottom:10px}
+.profile-tabs button[aria-pressed="true"]{background:#a78a4e;color:#13271e;border-color:#e1c47b;font-weight:700}
+#heroSpecialty{border:1px solid #ac925a99;border-radius:6px;padding:12px;background:linear-gradient(125deg,#2c3b2b,#16261e);margin-bottom:20px}
+#heroSpecialty h3,#profile h3{margin:0 0 7px;font:600 20px Georgia,serif;color:#eed8a6}
+#heroSpecialty p{font-size:13px;margin:0 0 12px;color:#cbd1bd}
+.specialty-nodes{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+#skillGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
+#skillGrid section{display:flex;flex-direction:column;gap:7px;min-width:0;background:#0e1e18;border:1px solid #81745655;border-radius:6px;text-align:left;padding:11px}
+#skillGrid h4,#schoolGrid h4{margin:0;font:600 17px Georgia,serif;color:#e7d09b}
+.talent-node{position:relative;background:#1a2c23;border:1px solid #786e5266;padding:10px;display:grid;gap:6px;border-radius:5px;text-align:left}
+.talent-node+.talent-node{margin-top:5px}
+.talent-node+.talent-node:before{content:'';position:absolute;top:-13px;left:50%;width:2px;height:12px;background:#9c9062}
+.talent-node strong{font:600 14px/1.3 Georgia,serif;color:#e7dcc1}
+.talent-node small{font:11px/1.35 system-ui;color:#c6ccb6}
+.talent-node .talent-requirement{color:#c5b27d}
+.talent-node.invested{border-color:#9bb479;background:#233b28}
+.talent-node.locked{background:#17251f;border-color:#635c494d}
+.talent-node button{font:12px system-ui;padding:7px 5px}
+.talent-ranks{display:flex;gap:4px}
+.talent-ranks span{width:19px;height:5px;border-radius:2px;background:#69705a55;border:1px solid #8c80524f}
+.talent-ranks span.filled{background:#c9b36b;border-color:#ebd39a}
+#gearSlots,#schoolGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin-bottom:16px}
+#gearSlots>div,#schoolGrid>section{min-width:0;background:#192e25;border:1px solid #7e755450;border-radius:6px;padding:12px;display:grid;gap:8px}
+#gearSlots small,#schoolGrid small{color:#c6b789;font-size:12px}
+#gearSlots strong{font:600 16px Georgia,serif;color:#edd4a1}
+#schoolGrid p{font:13px/1.4 system-ui;color:#ddd5bf;margin:0}
+#schoolGrid>section{min-height:145px}#schoolGrid button{align-self:end}
+@media(max-width:720px){#profile{padding:10px}.profileTop{grid-template-columns:1fr auto!important;top:-10px!important}#profileFace{display:none}.hero-stats{grid-template-columns:repeat(4,1fr)}#skillGrid{grid-template-columns:1fr 1fr}.specialty-nodes{gap:7px}.talent-node{padding:7px}#profileTitle{font-size:19px}}
+@media(max-width:440px){#skillGrid,.specialty-nodes{grid-template-columns:1fr}}
+
+.profile-heritage{border-left:3px solid #ac925a;padding:6px 10px;margin:6px 0;color:#e5ca8d;font-size:12px;background:#1a3327}
+
+.race-heritage{color:#e6c987!important;font-weight:600}

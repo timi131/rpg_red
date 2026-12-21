@@ -1,10 +1,10 @@
 
 const HEROES=[
- {id:'shoroh',name:'Шорох',title:'Хранитель подземных троп',face:'🐈',skill:'Тайные тропы: +3 к силе в бою и 2 дополнительных очка движения в день.',power:13,spell:'Сумеречный выпад',spellDamage:34},
- {id:'eivel',name:'Эйвель',title:'Последняя весна',face:'🏹',skill:'Дыхание весны: восстанавливает 25 здоровья после первого удара.',power:12,spell:'Корни земли',spellDamage:29},
- {id:'adelin',name:'Аделин Вейр',title:'Железная корона',face:'👑',skill:'Королевский приказ: +4 к силе армии и усиленный гарнизон.',power:15,spell:'Королевский гром',spellDamage:32},
- {id:'morveina',name:'Морвейна',title:'Мать безмолвных',face:'🦇',skill:'Последний зов: после победы возвращает часть потерянных сил.',power:11,spell:'Прах и тени',spellDamage:38},
- {id:'torvald',name:'Торвальд',title:'Кузнец последнего солнца',face:'🔨',skill:'Рунная броня: получает меньше урона от ответных атак.',power:14,spell:'Рунная лавина',spellDamage:30}
+ {id:'shoroh',role:'Следопыт',name:'Шорох',title:'Хранитель подземных троп',face:'🐈',skill:'Тайные тропы: +3 к силе в бою и 2 дополнительных очка движения в день.',power:13,spell:'Сумеречный выпад',spellDamage:34},
+ {id:'eivel',role:'Хранительница',name:'Эйвель',title:'Последняя весна',face:'🏹',skill:'Дыхание весны: восстанавливает 25 здоровья после первого удара.',power:12,spell:'Корни земли',spellDamage:29},
+ {id:'adelin',role:'Властительница',name:'Аделин Вейр',title:'Железная корона',face:'👑',skill:'Королевский приказ: +4 к силе армии и усиленный гарнизон.',power:15,spell:'Королевский гром',spellDamage:32},
+ {id:'morveina',role:'Ведьма сумерек',name:'Морвейна',title:'Мать безмолвных',face:'🦇',skill:'Последний зов: после победы возвращает часть потерянных сил.',power:11,spell:'Прах и тени',spellDamage:38},
+ {id:'torvald',role:'Рунный кузнец',name:'Торвальд',title:'Кузнец последнего солнца',face:'🔨',skill:'Рунная броня: получает меньше урона от ответных атак.',power:14,spell:'Рунная лавина',spellDamage:30}
 ];
 let NODES=[
  {id:'town',name:'Львиный Престол',icon:'🏰',x:12,y:68,type:'town',links:['gold','wood','ruins'],desc:'Твоя столица. Здесь можно пополнить армию.'},
@@ -39,11 +39,11 @@ function renderHeroCards(){
    button.classList.toggle('selected',h.id===selectedHero.id);
    button.setAttribute('aria-pressed',String(h.id===selectedHero.id));
   }
-  $('heroChoiceSummary').textContent=selectedHero.skill;
+  $('heroChoiceSummary').textContent=selectedHero.role+' · '+selectedHero.skill;
  }
  HEROES.forEach(h=>{
   const b=document.createElement('button');b.type='button';b.className='hero-card';
-  b.innerHTML='<span class="hero-visual">'+figure(h.id)+'<img alt="" src="assets/start-'+h.id+'.webp?v=3.5" class="start-illustration"></span><span class="hero-card-copy"><b>'+h.name+'</b><small>'+h.title+'</small></span>';
+  b.innerHTML='<span class="hero-visual">'+figure(h.id)+'<img alt="" src="assets/start-'+h.id+'.webp?v=3.5" class="start-illustration"></span><span class="hero-card-copy"><b>'+h.name+'</b><small>'+h.role+' · '+h.title+'</small></span>';
   b.title=h.skill;
   b.onclick=()=>{selectedHero=h;refresh()};
   buttons.push([b,h]);container.append(b);

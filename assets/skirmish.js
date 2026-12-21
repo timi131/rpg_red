@@ -125,8 +125,8 @@ async function strike(u,v,spell){
   if(Math.random()<.05)amount*=2;
   else if(Math.random()<.15)amount*=1.2;
  }
- if(v.stone)amount*=.5;
- if(u.gust)amount*=1.4;
+ if(v.stone)amount*=typeof v.stone==='number'?v.stone:.5;
+ if(u.gust)amount*=typeof u.gust==='number'?u.gust:1.4;
  if(v.guard)amount*=.5;
  if(u.enemy&&h.id==='torvald')amount*=.68;
  amount=Math.max(1,Math.round(amount));v.hp=Math.max(0,v.hp-amount);

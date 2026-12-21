@@ -4,6 +4,7 @@ function finishBattle(win){
   if(!battle.enemyHero&&!state.nodes[id].awarded){
    state.nodes[id].awarded=true;
    gainXP(60+8*battle.enemyPower);
+   const spoils=modifiers(state.roster[state.activeIndex]).spoils;if(spoils){state.gold+=spoils;log('Трофеи героя: +'+spoils+' золота.');}
    if(['ruins','town','tower','mountain','forest'].includes(n.type))findRelic();
   }
   const d=state.nodes[id]||{},oldOwner=battle.targetOwner;state.playerHp=100;const roster=state.roster[state.activeIndex];
@@ -56,6 +57,7 @@ function kingdomIncome(k){
   if(n.type==='wood')income.wood+=n.rate||2;
   if(n.type==='crystal')income.crystal+=n.rate||1;
  });
+ income.gold+=realmTalentIncome(k);
  k.gold+=income.gold;k.wood+=income.wood;k.crystal+=income.crystal;
  return income;
 }

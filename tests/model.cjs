@@ -131,6 +131,25 @@ assert.deepEqual(state.kingdoms.filter(k=>k.ai).map(enemyCell),enemyPositions);
 saveGame();loadGame();assert.equal(state.tutorial.complete,true);
 openSetup('solo');assert.equal($('scenarioChoice').disabled,false);newGame();assert.equal(tutorialActive(),false);
 console.log('PASS menu wizard, eight tutorial milestones based on real mechanics, safe AI, saved progress, normal game');
+// Expanded talents: existing progress, dependency gates, culture, real modifiers.
+raceButtons[0].onclick();$('heroCards').children[2].onclick();openSetup('solo');newGame();
+const tr=state.roster[0],tp=adventurer(tr);assert.equal(tp.points,1);assert.equal(modifiers(tr).income,10);
+const startIncome=realmTalentIncome(playerKingdom());assert.equal(learn(22),true);assert.equal(tp.points,0);assert.equal(realmTalentIncome(playerKingdom()),startIncome+25);
+const beforeIncome=kingdomIncome(playerKingdom());assert.equal(beforeIncome.gold,85);
+assert.equal(learn(0),false);gainXP(100);assert.equal(tp.level,2);assert.equal(skillAllowed(23,tp,tr),false);assert.equal(skillAllowed(18,tp,tr),false);
+assert.equal(learn(2),true);gainXP(150);assert.equal(tp.level,3);assert.equal(learnSchool('Огонь'),true);assert.equal(spellCost(tr,0),5);assert.equal(spellMasteryAllowed('Вода',tr),false);
+assert.equal(learnSchool('Огонь'),false);
+const fireTarget=NODES.find(n=>n.type==='gold');startBattle(fireTarget.id);
+const foe=battle.units.find(u=>u.enemy),hpBefore=foe.hp,manaBefore=mana(tr);
+enchant(0,foe);assert.equal(mana(tr),manaBefore-5);assert.equal(foe.hp,Math.max(0,hpBefore-18-modifiers(tr).magic-4));battle=null;
+gainXP(200);assert.equal(learn(23),true);assert.equal(modifiers(tr).power,tp.level-1+5);
+const oldProgress={level:3,xp:20,points:2,skills:[2,0,1],bag:[0],gear:{'Рука':0}};tr.progress=oldProgress;
+assert.equal(adventurer(tr).points,3);assert.equal(adventurer(tr).points,3);assert.equal(modifiers(tr).power,2+4+2);
+assert.equal(learn(4),true);assert.equal(skillAllowed(10,oldProgress,tr),false);
+const oldSight=state.explored.filter(Boolean).length;assert.equal(learn(9),true);assert.ok(state.explored.filter(Boolean).length>oldSight);
+saveGame();loadGame();assert.equal(adventurer().skills[4],1);assert.equal(adventurer().skills[9],1);
+const rt=state.roster[0];assert.equal(rt.originRace,0);assert.equal(adventurer().talentVersion,2);
+console.log('PASS talent migration, real income, skill prerequisites and hero restrictions, spell cost, sight and persistence');
 // Story progression and independent saves.
 saveGame();const ordinary=localStorage.getItem('georgrand10');
 openSetup('story');raceButtons[4].onclick();$('setupNext').onclick();$('heroCards').children[2].onclick();$('setupNext').onclick();
@@ -160,10 +179,10 @@ for(let i=0;i<storyChapters.length;i++){
  }
  assert.equal(state.story.result,'won');assert.equal(state.won,true);assert.equal(storySaveData().state.story.result,'won');assert.equal(state.story.cleared.length,i+1);
  loadGame();assert.equal(state.story.result,'won');
- if(i<storyChapters.length-1){storyAdvance();assert.equal(state.won,false);assert.equal(currentMapName,storyMaps[storyChapters[i+1].map].name);}
+ if(i<storyChapters.length-1){const heroBefore=JSON.stringify(adventurer(state.roster.find(r=>r.id===state.story.hero)));storyAdvance();assert.equal(JSON.stringify(adventurer()),heroBefore);assert.equal(state.won,false);assert.equal(currentMapName,storyMaps[storyChapters[i+1].map].name);}
 }
 assert.equal($('storyFinish').hidden,false);assert.equal(localStorage.getItem('georgrand10'),ordinary);
-storyStart(1,{hero:'adelin',race:4,difficulty:1,cleared:[0]});state.lost=true;render();assert.equal(state.story.result,'lost');storyRetry();assert.equal(state.story.result,null);assert.equal(state.story.chapter,1);assert.equal(state.lost,false);assert.deepEqual(state.story.cleared,[0]);
+storyStart(1,{hero:'adelin',race:4,difficulty:1,cleared:[0]});const entryLevel=adventurer().level;gainXP(100);assert.equal(adventurer().level,entryLevel+1);state.lost=true;render();assert.equal(state.story.result,'lost');storyRetry();assert.equal(state.story.result,null);assert.equal(state.story.chapter,1);assert.equal(state.lost,false);assert.equal(adventurer().level,entryLevel);assert.deepEqual(state.story.cleared,[0]);
 assert.equal(new Set(Object.values(storyMaps).map(c=>c.name)).size,4);
 assert.ok(Object.keys(storyMaps).every(k=>!scenarios[k]));
 assert.equal($('storyUpgrade').hidden,true);

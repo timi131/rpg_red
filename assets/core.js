@@ -1,11 +1,11 @@
 // assets/game-1.js
 
 const HEROES=[
- {id:'shoroh',name:'Шорох',title:'Хранитель подземных троп',face:'🐈',skill:'Тайные тропы: +3 к силе в бою и 2 дополнительных очка движения в день.',power:13,spell:'Сумеречный выпад',spellDamage:34},
- {id:'eivel',name:'Эйвель',title:'Последняя весна',face:'🏹',skill:'Дыхание весны: восстанавливает 25 здоровья после первого удара.',power:12,spell:'Корни земли',spellDamage:29},
- {id:'adelin',name:'Аделин Вейр',title:'Железная корона',face:'👑',skill:'Королевский приказ: +4 к силе армии и усиленный гарнизон.',power:15,spell:'Королевский гром',spellDamage:32},
- {id:'morveina',name:'Морвейна',title:'Мать безмолвных',face:'🦇',skill:'Последний зов: после победы возвращает часть потерянных сил.',power:11,spell:'Прах и тени',spellDamage:38},
- {id:'torvald',name:'Торвальд',title:'Кузнец последнего солнца',face:'🔨',skill:'Рунная броня: получает меньше урона от ответных атак.',power:14,spell:'Рунная лавина',spellDamage:30}
+ {id:'shoroh',role:'Следопыт',name:'Шорох',title:'Хранитель подземных троп',face:'🐈',skill:'Тайные тропы: +3 к силе в бою и 2 дополнительных очка движения в день.',power:13,spell:'Сумеречный выпад',spellDamage:34},
+ {id:'eivel',role:'Хранительница',name:'Эйвель',title:'Последняя весна',face:'🏹',skill:'Дыхание весны: восстанавливает 25 здоровья после первого удара.',power:12,spell:'Корни земли',spellDamage:29},
+ {id:'adelin',role:'Властительница',name:'Аделин Вейр',title:'Железная корона',face:'👑',skill:'Королевский приказ: +4 к силе армии и усиленный гарнизон.',power:15,spell:'Королевский гром',spellDamage:32},
+ {id:'morveina',role:'Ведьма сумерек',name:'Морвейна',title:'Мать безмолвных',face:'🦇',skill:'Последний зов: после победы возвращает часть потерянных сил.',power:11,spell:'Прах и тени',spellDamage:38},
+ {id:'torvald',role:'Рунный кузнец',name:'Торвальд',title:'Кузнец последнего солнца',face:'🔨',skill:'Рунная броня: получает меньше урона от ответных атак.',power:14,spell:'Рунная лавина',spellDamage:30}
 ];
 let NODES=[
  {id:'town',name:'Львиный Престол',icon:'🏰',x:12,y:68,type:'town',links:['gold','wood','ruins'],desc:'Твоя столица. Здесь можно пополнить армию.'},
@@ -40,11 +40,11 @@ function renderHeroCards(){
    button.classList.toggle('selected',h.id===selectedHero.id);
    button.setAttribute('aria-pressed',String(h.id===selectedHero.id));
   }
-  $('heroChoiceSummary').textContent=selectedHero.skill;
+  $('heroChoiceSummary').textContent=selectedHero.role+' · '+selectedHero.skill;
  }
  HEROES.forEach(h=>{
   const b=document.createElement('button');b.type='button';b.className='hero-card';
-  b.innerHTML='<span class="hero-visual">'+figure(h.id)+'<img alt="" src="assets/start-'+h.id+'.webp?v=3.5" class="start-illustration"></span><span class="hero-card-copy"><b>'+h.name+'</b><small>'+h.title+'</small></span>';
+  b.innerHTML='<span class="hero-visual">'+figure(h.id)+'<img alt="" src="assets/start-'+h.id+'.webp?v=3.5" class="start-illustration"></span><span class="hero-card-copy"><b>'+h.name+'</b><small>'+h.role+' · '+h.title+'</small></span>';
   b.title=h.skill;
   b.onclick=()=>{selectedHero=h;refresh()};
   buttons.push([b,h]);container.append(b);
@@ -414,7 +414,7 @@ function render(){
  plan=null;
  const active=state.roster[state.activeIndex];
  active.pos=state.playerPos;active.points=state.moves;
- if(!editorMode)for(const r of state.roster)uncover(square(getNode(r.pos)));
+ if(!editorMode)for(const r of state.roster)uncover(square(getNode(r.pos)),r);
  
  const h=heroById(state.hero);$('heroFace').innerHTML=figure(h.id);$('heroName').textContent=h.name;$('heroSkill').textContent=h.skill;
  $('gold').textContent=state.gold;$('wood').textContent=state.wood;$('crystal').textContent=state.crystal;$('troops').textContent=state.troops;$('day').textContent=state.day;
@@ -532,7 +532,7 @@ function hireHero(){
  if(state.roster.length>=3){showToast('В отряде может быть не больше трёх героев.');return}
  if(!id){showToast('В таверне больше нет свободных героев.');return}
  if(state.gold<250){showToast('Нужно 250 золота для найма героя.');return}
- state.gold-=250;const k=nation(n)*3;state.roster.push({id,ranks:[k,k,k,k+1],pos:n.id,troops:4,hp:100,artifacts:[]});syncPlayerKingdom();
+ state.gold-=250;const k=nation(n)*3;state.roster.push({id,originRace:nation(n),ranks:[k,k,k,k+1],pos:n.id,troops:4,hp:100,artifacts:[]});syncPlayerKingdom();
  log(`В таверне нанят герой ${heroById(id).name}. Он ожидает в столице с четырьмя бойцами.`);
  updateHireOptions();render();showToast('Новый герой присоединился к походу.');
 }
@@ -729,8 +729,8 @@ async function strike(u,v,spell){
   if(Math.random()<.05)amount*=2;
   else if(Math.random()<.15)amount*=1.2;
  }
- if(v.stone)amount*=.5;
- if(u.gust)amount*=1.4;
+ if(v.stone)amount*=typeof v.stone==='number'?v.stone:.5;
+ if(u.gust)amount*=typeof u.gust==='number'?u.gust:1.4;
  if(v.guard)amount*=.5;
  if(u.enemy&&h.id==='torvald')amount*=.68;
  amount=Math.max(1,Math.round(amount));v.hp=Math.max(0,v.hp-amount);
@@ -791,6 +791,7 @@ function finishBattle(win){
   if(!battle.enemyHero&&!state.nodes[id].awarded){
    state.nodes[id].awarded=true;
    gainXP(60+8*battle.enemyPower);
+   const spoils=modifiers(state.roster[state.activeIndex]).spoils;if(spoils){state.gold+=spoils;log('Трофеи героя: +'+spoils+' золота.');}
    if(['ruins','town','tower','mountain','forest'].includes(n.type))findRelic();
   }
   const d=state.nodes[id]||{},oldOwner=battle.targetOwner;state.playerHp=100;const roster=state.roster[state.activeIndex];
@@ -843,6 +844,7 @@ function kingdomIncome(k){
   if(n.type==='wood')income.wood+=n.rate||2;
   if(n.type==='crystal')income.crystal+=n.rate||1;
  });
+ income.gold+=realmTalentIncome(k);
  k.gold+=income.gold;k.wood+=income.wood;k.crystal+=income.crystal;
  return income;
 }
@@ -1018,10 +1020,11 @@ function startJourney(fresh){
   state.moves=daily(state.hero);
  }
 }
-function uncover(i){
- for(let y=-8;y<=8;y++)for(let x=-8;x<=8;x++){
+function uncover(i,r=state.roster[state.activeIndex]){
+ const radius=8+modifiers(r).sight;
+ for(let y=-radius;y<=radius;y++)for(let x=-radius;x<=radius;x++){
   const j=cellAt(col(i)+x,row(i)+y);
-  if(j>=0&&x*x+y*y<=64)state.explored[j]=true;
+  if(j>=0&&x*x+y*y<=radius*radius)state.explored[j]=true;
  }
 }
 // Dijkstra with diagonal corner checks and terrain-dependent entry costs.
@@ -1502,7 +1505,7 @@ function backdrop(race){
 
 
 // assets/progress.js
-// Personal progression stays with the roster entry, including when heroes switch.
+// Hero progression: stable talent IDs preserve existing saves.
 const relics=[
  ['Знамя караула','Рука','power',2,'Караул'],
  ['Плащ заставы','Плечи','ward',6,'Караул'],
@@ -1514,11 +1517,39 @@ const relics=[
  ['Печать следопыта','Кольцо','power',1,''],
  ['Осколок короны','Голова','power',3,'']
 ];
+// [name, stat, bonus/rank, prerequisite ID, required rank, max rank, hero ID, min level]
 const traits=[
- ['Тактика','power',2],['Стойкость','ward',6],['Чародейство','magic',5],['Поход','stride',1],
- ['Военное дело','power',4,0],['Стальная воля','ward',10,1],['Рунопись','magic',10,2],['Лёгкий шаг','stride',2,3]
+ ['Тактика','power',2,null,0,3],['Стойкость','ward',6,null,0,3],['Чародейство','magic',5,null,0,3],['Поход','stride',1,null,0,3],
+ ['Военное дело','power',4,0,2,1],['Стальная воля','ward',10,1,2,1],['Рунопись','magic',10,2,2,1],['Лёгкий шаг','stride',2,3,2,1],
+ ['Управление','income',15,null,0,3],['Разведка','sight',1,null,0,3],
+ ['Полководец','power',6,4,1,1,null,5],['Несокрушимый строй','ward',14,5,1,1,null,5],['Источник маны','mana',15,6,1,1,null,5],['Дальний марш','stride',3,7,1,1,null,5],
+ ['Казначей','income',30,8,2,1],['Хранитель державы','income',50,14,1,1,null,5],['Знаток троп','sight',2,9,2,1],['Глаз сокола','sight',2,16,1,1,null,5],
+ ['Тени подземелий','sight',2,null,0,1,'shoroh'],['Невидимый маршрут','stride',3,18,1,1,'shoroh',3],
+ ['Живое дыхание','regen',4,null,0,1,'eivel'],['Щит древней рощи','ward',12,20,1,1,'eivel',3],
+ ['Королевский сбор','income',25,null,0,1,'adelin'],['Клятва короны','power',5,22,1,1,'adelin',3],
+ ['Сбор трофеев','spoils',40,null,0,1,'morveina'],['Прах и пламя','magic',12,24,1,1,'morveina',3],
+ ['Рунная сталь','ward',9,null,0,1,'torvald'],['Молот Солнца','power',5,26,1,1,'torvald',3]
 ];
-const bonusLabel={power:'к силе армии',ward:'% защиты',magic:'к урону магией',stride:'к движению со следующего дня'};
+const talentBranches=[
+ {name:'Война',desc:'Командование отрядами',ids:[0,4,10]},
+ {name:'Защита',desc:'Защита до 60%',ids:[1,5,11]},
+ {name:'Магия',desc:'Сила заклинаний и запас маны',ids:[2,6,12]},
+ {name:'Логистика',desc:'Дальние переходы',ids:[3,7,13]},
+ {name:'Управление',desc:'Лучший управляющий даёт доход',ids:[8,14,15]},
+ {name:'Разведка',desc:'Раскрытие тумана войны',ids:[9,16,17]}
+];
+const heroClass={
+ shoroh:{name:'Следопыт',desc:'Разведчик дальних земель и тайных дорог.',ids:[18,19]},
+ eivel:{name:'Хранительница',desc:'Поддержка войск и восстановление магии.',ids:[20,21]},
+ adelin:{name:'Властительница',desc:'Развитие экономики и командование армией.',ids:[22,23]},
+ morveina:{name:'Ведьма сумерек',desc:'Трофеи с побеждённых стражей и разрушительная магия.',ids:[24,25]},
+ torvald:{name:'Рунный кузнец',desc:'Крепкая оборона и мощные удары.',ids:[26,27]}
+};
+const heroHeritage=[
+ ['Торговые гильдии','income',10],['Лунная кровь','mana',5],['Зрение леса','sight',1],
+ ['Каменная выучка','ward',4],['Пламя крови','magic',3],['Попутный ветер','stride',1]
+];
+const bonusLabel={power:'к силе армии',ward:'п.п. защиты',magic:'к силе заклинаний',stride:'очк. движения в следующий день',income:'золота в день',sight:'кл. радиуса разведки',mana:'к запасу маны',regen:'маны при смене дня',spoils:'золота за первую победу над стражей объекта'};
 const xpGoal=l=>100+50*(l-1);
 function adventurer(r=state.roster[state.activeIndex]){
  if(!r.progress){
@@ -1528,20 +1559,32 @@ function adventurer(r=state.roster[state.activeIndex]){
    if(id>=0){p.bag.push(id);p.gear[relics[id][1]]=id}
   }
  }
- return r.progress;
+ const p=r.progress;
+ if(!Number.isInteger(r.originRace))r.originRace=homeRace();
+ p.skills??=[];p.bag??=[];p.gear??={};p.level??=1;p.xp??=0;p.points??=0;
+ if(p.talentVersion!==2){p.points++;p.talentVersion=2;}
+ p.schools??={};
+ return p;
 }
 function modifiers(r){
- const p=adventurer(r),a={power:p.level-1,ward:0,magic:0,stride:0};
- for(const [i,rank] of p.skills.entries())if(rank)a[traits[i][1]]+=traits[i][2]*rank;
+ const p=adventurer(r),a={power:p.level-1,ward:0,magic:0,stride:0,income:0,sight:0,mana:0,regen:0,spoils:0};
+ const heritage=heroHeritage[r.originRace];if(heritage)a[heritage[1]]+=heritage[2];
+ for(const [i,rank] of p.skills.entries()){
+  const t=traits[i];if(rank&&t&&(!t[6]||t[6]===r.id))a[t[1]]+=t[2]*Math.min(rank,t[5]);
+ }
  const sets={};
  for(const code of Object.values(p.gear)){
-  const [,,stat,bonus,set]=relics[code];
-  a[stat]+=bonus;if(set)sets[set]=(sets[set]||0)+1;
+  if(!relics[code]||!p.bag.includes(code))continue;
+  const [,,stat,bonus,set]=relics[code];a[stat]+=bonus;if(set)sets[set]=(sets[set]||0)+1;
  }
  if(sets['Караул']===3)a.power+=5;
  if(sets['Рассвет']===3)a.magic+=14;
- a.ward=Math.min(60,a.ward);a.sets=sets;
- return a;
+ a.ward=Math.min(60,a.ward);a.sight=Math.min(10,a.sight);a.sets=sets;return a;
+}
+function realmTalentIncome(k){
+ if(!k||k.ai||!state)return 0;
+ const roster=state.seats?state.seats.find(s=>s.playerKingdomId===k.id)?.roster:k.id===state.playerKingdomId?state.roster:null;
+ return Math.max(0,...(roster||[]).map(r=>{if(!Number.isInteger(r.originRace))r.originRace=nation(getNode(k.capitalId));return modifiers(r).income})); // best steward; no stacking
 }
 function gainXP(amount){
  const p=adventurer();p.xp+=amount;
@@ -1552,66 +1595,116 @@ function gainXP(amount){
  }
 }
 function findRelic(){
- const p=adventurer();
- const id=relics.findIndex((x,i)=>!p.bag.includes(i));
+ const p=adventurer(),id=relics.findIndex((x,i)=>!p.bag.includes(i));
  if(id<0){state.gold+=70;log('Все реликвии собраны. Получено 70 золота.');return '70 золота'}
- p.bag.push(id);const [name,slot]=relics[id];
- p.gear[slot]??=id;
+ p.bag.push(id);const [name,slot]=relics[id];p.gear[slot]??=id;
  log('Найден предмет «'+name+'».');return name;
 }
-function skillAllowed(i,p){
- const parent=traits[i][3];
- return (p.skills[i]||0)<(parent===undefined?3:1)&&(parent===undefined||p.skills[parent]>=2);
+function skillAllowed(i,p,r=state.roster[state.activeIndex]){
+ const t=traits[i];if(!t)return false;
+ const [,,,parent,required,max,hero,minLevel]=t;
+ return (!hero||hero===r.id)&&p.level>=(minLevel||1)&&(p.skills[i]||0)<max&&(parent==null||(p.skills[parent]||0)>=required);
+}
+function profileEditable(){return !!state&&!battle&&!marching&&!editorMode&&!state.won&&!state.lost&&(!online||!networkBusy&&state.seat===online.seat)}
+function progressChanged(){
+ render();drawProfile();
+ if(storyActive())storyCheckpoint();
 }
 function learn(i){
  const p=adventurer();
- if(p.points<=0||!skillAllowed(i,p))return;
+ if(!profileEditable()||p.points<=0||!skillAllowed(i,p))return false;
  p.points--;p.skills[i]=(p.skills[i]||0)+1;
- log('Изучен навык «'+traits[i][0]+'».');render();drawProfile();
+ log('Изучен талант «'+traits[i][0]+'».');progressChanged();return true;
+}
+function spellMasteryAllowed(kind,r=state.roster[state.activeIndex]){
+ const p=adventurer(r);
+ return ['Огонь','Вода','Земля','Воздух'].includes(kind)&&!!p.skills[2]&&(!p.masterSchool||p.masterSchool===kind)&&(p.schools[kind]||0)<3;
+}
+function learnSchool(kind){
+ const r=state.roster[state.activeIndex],p=adventurer(r);
+ if(!profileEditable()||!p.points||!spellMasteryAllowed(kind,r))return false;
+ p.points--;p.masterSchool=kind;p.schools[kind]=(p.schools[kind]||0)+1;
+ log('Мастерство школы «'+kind+'» · '+p.schools[kind]+'/3');progressChanged();return true;
 }
 function profileSummary(){
  const p=adventurer();
- $('profileOpen').textContent='Герой · Ур. '+p.level+(p.points?'  ✦ +'+p.points:'  ·  '+p.xp+' / '+xpGoal(p.level)+' опыта');
+ $('profileOpen').textContent='Герой · Ур. '+p.level+(p.points?'  ✦ '+p.points+' очк.':'  ·  '+p.xp+' / '+xpGoal(p.level)+' опыта');
  $('profileOpen').classList.toggle('primary',p.points>0);
 }
-function drawProfile(){
- const r=state.roster[state.activeIndex],p=adventurer(r),a=modifiers(r),hero=heroById(r.id);
- $('profileTitle').textContent=hero.name+' · Уровень '+p.level;
- $('profileFace').innerHTML=figure(r.id);
- $('profileXP').textContent='Опыт '+p.xp+' / '+xpGoal(p.level)+'   ·   Очки навыков '+p.points;
- $('xpMeter').max=xpGoal(p.level);$('xpMeter').value=p.xp;
- $('bonuses').textContent='Сила +'+a.power+'   ·   Защита '+a.ward+'%   ·   Магия +'+a.magic+'   ·   Движение +'+a.stride;
- const skills=$('skillGrid');skills.replaceChildren();
- for(let i=0;i<4;i++){
-  const branch=document.createElement('section');
-  for(const j of [i,i+4]){
-   const [name,key,amt]=traits[j],rank=p.skills[j]||0;
-   const b=townButton(branch,name+'  '+rank+'/'+(j<4?3:1),()=>learn(j),!p.points||!skillAllowed(j,p));
-   b.className=rank?'learned':'';
-   const detail=document.createElement('small');
-   detail.textContent='+'+amt+' '+bonusLabel[key]+(j>=4&&!(p.skills[i]>=2)?' · нужен ранг 2':'');
-   branch.append(detail);
-  }
-  skills.append(branch);
+let profileTab='talents';
+function selectProfileTab(tab){
+ profileTab=tab;
+ for(const [key,id] of [['talents','profileTalents'],['gear','profileGear'],['magic','profileMagic']]){
+  $(id).hidden=key!==tab;$('tab'+key[0].toUpperCase()+key.slice(1)).setAttribute('aria-pressed',String(key===tab));
  }
- const inv=$('inventory');inv.replaceChildren();
+}
+function talentCard(i,r,p){
+ const [name,key,amt,parent,required,max,,minLevel]=traits[i],rank=p.skills[i]||0;
+ const box=document.createElement('div');box.className='talent-node'+(rank?' invested':'')+(!skillAllowed(i,p,r)&&rank<max?' locked':'');
+ const title=document.createElement('strong');title.textContent=name;box.append(title);
+ const detail=document.createElement('small');detail.textContent='+'+amt+' '+bonusLabel[key]+' за ранг';box.append(detail);
+ const ranks=document.createElement('div');ranks.className='talent-ranks';
+ for(let j=0;j<max;j++){const mark=document.createElement('span');mark.className=j<rank?'filled':'';ranks.append(mark)}box.append(ranks);
+ const note=document.createElement('small');note.className='talent-requirement';
+ const blocks=[];
+ if(parent!=null&&(p.skills[parent]||0)<required)blocks.push(traits[parent][0]+' '+required+' ур.');
+ if(p.level<(minLevel||1))blocks.push('Герой '+minLevel+' ур.');
+ note.textContent=rank>=max?'Изучено':blocks.length?'Нужно: '+blocks.join(' · '):'Ранг '+rank+'/'+max;box.append(note);
+ const button=townButton(box,rank>=max?'Освоено':'Изучить · 1 очко',()=>learn(i),!profileEditable()||!p.points||!skillAllowed(i,p,r),!rank&&skillAllowed(i,p,r)&&p.points>0);
+ button.setAttribute('aria-label',name+' · '+button.textContent);
+ return box;
+}
+function drawProfile(){
+ const r=state.roster[state.activeIndex],p=adventurer(r),a=modifiers(r),hero=heroById(r.id),cls=heroClass[r.id];
+ $('profileTitle').textContent=hero.name+' · Уровень '+p.level;
+ $('profileFace').innerHTML=figure(r.id)+'<img alt="" class="start-illustration" src="assets/start-'+r.id+'.webp?v=3.5">';
+ $('profileClass').textContent=cls.name+' · '+hero.skill;
+ const heritage=heroHeritage[r.originRace];$('profileHeritage').textContent=heritage?PEOPLES[r.originRace].name+' · '+heritage[0]+': +'+heritage[2]+' '+bonusLabel[heritage[1]]:'';
+ $('profileXP').textContent='Опыт '+p.xp+' / '+xpGoal(p.level)+' · Очки навыков: '+p.points;
+ $('xpMeter').max=xpGoal(p.level);$('xpMeter').value=p.xp;
+ $('bonuses').replaceChildren();
+ for(const [label,value] of [['Сила армии','+'+a.power],['Защита',a.ward+'%'],['Магия','+'+a.magic],['Ход за день',daily(r.id)],['Разведка',8+a.sight+' кл.'],['Мана',mana(r)+'/'+maxMana(r)],['Доход','+'+a.income],['Трофеи','+'+a.spoils]]){
+  const box=document.createElement('div'),b=document.createElement('strong'),small=document.createElement('small');b.textContent=value;small.textContent=label;box.append(b);box.append(small);$('bonuses').append(box);
+ }
+ $('heroSpecialty').replaceChildren();
+ const specialTitle=document.createElement('h3');specialTitle.textContent=cls.name;const desc=document.createElement('p');desc.textContent=cls.desc;
+ $('heroSpecialty').append(specialTitle);$('heroSpecialty').append(desc);
+ const unique=document.createElement('div');unique.className='specialty-nodes';for(const id of cls.ids)unique.append(talentCard(id,r,p));$('heroSpecialty').append(unique);
+ const skills=$('skillGrid');skills.replaceChildren();
+ for(const branch of talentBranches){
+  const section=document.createElement('section'),title=document.createElement('h4'),sub=document.createElement('small');
+  title.textContent=branch.name;sub.textContent=branch.desc;section.append(title);section.append(sub);
+  for(const id of branch.ids)section.append(talentCard(id,r,p));skills.append(section);
+ }
+ const inv=$('inventory');inv.replaceChildren();$('gearSlots').replaceChildren();
+ for(const slot of ['Голова','Плечи','Рука','Кольцо','Ноги']){
+  const box=document.createElement('div'),title=document.createElement('small'),name=document.createElement('strong');title.textContent=slot;name.textContent=relics[p.gear[slot]]?.[0]||'Пусто';box.append(title);box.append(name);$('gearSlots').append(box);
+ }
  if(!p.bag.length)inv.textContent='Пока пусто. Ищи сундуки, алтари и охраняемые руины.';
  for(const id of p.bag){
-  const [name,slot,key,amt,set]=relics[id],on=p.gear[slot]===id;
-  const row=document.createElement('div'),desc=document.createElement('span');
-  desc.textContent=name+' · '+slot+' · +'+amt+' '+bonusLabel[key]+(set?' · '+set:'');
-  row.append(desc);
+  if(!relics[id])continue;
+  const [name,slot,key,amt,set]=relics[id],on=p.gear[slot]===id,row=document.createElement('div'),desc=document.createElement('span');
+  desc.textContent=name+' · '+slot+' · +'+amt+' '+bonusLabel[key]+(set?' · '+set:'');row.append(desc);
   townButton(row,on?'Снять':'Надеть',()=>{
-   if(on)delete p.gear[slot];else p.gear[slot]=id;
-   render();drawProfile();
-  },false,on);
-  inv.append(row);
+   if(!profileEditable())return;
+   if(on)delete p.gear[slot];else p.gear[slot]=id;progressChanged();
+  },!profileEditable(),on);inv.append(row);
  }
  $('setBonus').textContent='Караул '+(a.sets['Караул']||0)+'/3 · +5 силы за комплект. Рассвет '+(a.sets['Рассвет']||0)+'/3 · +14 к магии.';
+ const schoolGrid=$('schoolGrid');schoolGrid.replaceChildren();
+ const descriptions={'Огонь':'Дополнительный урон огнём.','Вода':'Дополнительное лечение.','Земля':'Сильнее гранитный щит и ядовитые шипы.','Воздух':'Сильнее шквал и благословение атаки.'};
+ for(const kind of Object.keys(descriptions)){
+  const box=document.createElement('section'),title=document.createElement('h4'),detail=document.createElement('p'),rank=p.schools[kind]||0;
+  title.textContent=kind+' · '+rank+'/3';detail.textContent=descriptions[kind]+' За ранг: −1 маны; '+(kind==='Земля'?'+4 урона шипами и +7,5 п.п. защиты щита.':kind==='Воздух'?'+4 урона шквалом и +10 п.п. атаки от благословения.':'+4 к эффекту заклинания.');box.append(title);box.append(detail);
+  const note=document.createElement('small');note.textContent=!p.skills[2]?'Нужен талант «Чародейство»':p.masterSchool&&p.masterSchool!==kind?'Выбрана школа '+p.masterSchool:rank===3?'Мастерство достигнуто':'Можно выбрать специализацию';box.append(note);
+  townButton(box,rank?'Усилить · 1 очко':'Выбрать · 1 очко',()=>learnSchool(kind),!profileEditable()||!p.points||!spellMasteryAllowed(kind,r));schoolGrid.append(box);
+ }
+ $('schoolStatus').textContent=p.masterSchool?'Твоя школа: '+p.masterSchool:'Можно выбрать одну школу после первого ранга «Чародейства».';
+ selectProfileTab(profileTab);
 }
-$('profileOpen').onclick=()=>{drawProfile();$('profile').showModal()};
+$('profileOpen').onclick=()=>{profileTab='talents';drawProfile();$('profile').showModal()};
 $('profileClose').onclick=()=>$('profile').close();
-
+$('tabTalents').onclick=()=>selectProfileTab('talents');$('tabGear').onclick=()=>selectProfileTab('gear');$('tabMagic').onclick=()=>selectProfileTab('magic');
 
 // assets/army.js
 // Legacy slots 0–17 keep their meaning. 18–41 extend each culture. 42–83 are veterans.
@@ -1874,7 +1967,7 @@ function previewPeople(){
  const pick=racePick(),p=PEOPLES[pick];if(!raceButtons.length)renderRaceCards();
  raceButtons.forEach((b,i)=>{b.classList.toggle('selected',i===pick);b.setAttribute('aria-pressed',String(i===pick))});
  $('lineage').style.setProperty('--race-accent',p.color);
- $('lineage').innerHTML='<div class="race-description"><strong>'+p.theme+'</strong><span>'+raceTraits[pick]+'</span></div><div class="race-units">'+p.names.map((name,i)=>'<span>'+creature(pick*3+i)+'<span>'+name+'</span></span>').join('')+'</div>';
+ $('lineage').innerHTML='<div class="race-description"><strong>'+p.theme+'</strong><span>'+raceTraits[pick]+'</span><span class="race-heritage">'+heroHeritage[pick][0]+': +'+heroHeritage[pick][2]+' '+bonusLabel[heroHeritage[pick][1]]+'</span></div><div class="race-units">'+p.names.map((name,i)=>'<span>'+creature(pick*3+i)+'<span>'+name+'</span></span>').join('')+'</div>';
 }
 PEOPLES.forEach((p,i)=>{
  const o=document.createElement('option');o.value=i;o.textContent=p.name+' · '+KINGDOM_TEMPLATES[i].capital;$('peopleChoice').append(o);const t=document.createElement('option');t.textContent=p.name;t.value=i;$('townRace').append(t);
@@ -1885,9 +1978,9 @@ $('treeClose').onclick=()=>$('tree').close();
 
 
 // assets/magic.js
-function maxMana(r){return 20+5*adventurer(r).level+(r.runes?10:0)}
+function maxMana(r){return 20+5*adventurer(r).level+(r.runes?10:0)+modifiers(r).mana}
 function mana(r){return r.mana??=maxMana(r)}
-function restMana(r){r.mana=Math.min(maxMana(r),mana(r)+6)}
+function restMana(r){r.mana=Math.min(maxMana(r),mana(r)+6+modifiers(r).regen)}
 const schools=[
  ['Огонь','Угольная стрела',6,'18 урона одной цели'],
  ['Вода','Живой источник',5,'Восстанавливает 18 здоровья союзнику',true],
@@ -1898,14 +1991,17 @@ const schools=[
  ['Земля','Ядовитые шипы',8,'14 урона и яд на три хода'],
  ['Воздух','Ветер победы',9,'Усиливает атаку отряда на 40% до конца боя',true]
 ];
+const schoolRank=(r,id)=>adventurer(r).schools[schools[id][0]]||0;
+const spellCost=(r,id)=>Math.max(1,schools[id][2]-schoolRank(r,id));
 function openBook(){
  const r=state.roster[state.activeIndex];
  $('bookTitle').textContent='Книга заклинаний · '+mana(r)+' / '+maxMana(r);
  const box=$('spells');box.replaceChildren();
- schools.forEach(([kind,title,cost,desc,ally],id)=>{
+ schools.forEach(([kind,title,baseCost,desc,ally],id)=>{
+  const cost=spellCost(r,id),rank=schoolRank(r,id);
   const locked=id>=4&&!r.runes;
   const row=document.createElement('div');
-  row.textContent=kind+' · '+desc;
+  row.textContent=kind+' · '+desc+(rank?' · Мастерство '+rank+'/3':'');
   townButton(row,title+' · '+cost+(locked?' · Башня рун':''),()=>{
    battle.chant=id;$('book').close();
    $('battleLog').textContent=title+' · Выбери '+(ally?'союзника':'врага')+'. Повторно открой книгу для отмены.';
@@ -1917,18 +2013,19 @@ function openBook(){
 }
 async function enchant(id,target){
  combatSound(true);
- const r=state.roster[state.activeIndex],bonus=modifiers(r).magic;
- const [kind,title,cost]=schools[id];
+ const r=state.roster[state.activeIndex],rank=schoolRank(r,id),bonus=modifiers(r).magic+rank*4;
+ const [kind,title]=schools[id],cost=spellCost(r,id);
+ if(mana(r)<cost||id>=4&&!r.runes)return;
  r.mana=mana(r)-cost;battle.magicRound=battle.round;battle.chant=null;
  const heal=(v,value)=>v.hp=Math.min(v.max,v.hp+value+bonus);
  for(const v of living()){
   if(id===3&&v.enemy)v.hp=Math.max(0,v.hp-12-bonus);
   if(id===5&&!v.enemy)heal(v,16);
-  if(id===4&&v.enemy&&neighbours(target.at).includes(v.at))v.hp=Math.max(0,v.hp-12);
+  if(id===4&&v.enemy&&neighbours(target.at).includes(v.at))v.hp=Math.max(0,v.hp-12-rank*4);
  }
  if(id===1)heal(target,18);
- if(id===2)target.stone=true;
- if(id===7)target.gust=true;
+ if(id===2)target.stone=.5-rank*.075;
+ if(id===7)target.gust=1.4+rank*.1;
  if(id===6)target.poison=3;
  if([0,4,6].includes(id))target.hp=Math.max(0,target.hp-([18,0,0,0,30,0,14][id]+bonus));
  $('battleLog').textContent=kind+' · '+title+' → '+target.name;
@@ -2087,7 +2184,7 @@ function setupSeats(){
  if(factions.length<2){showToast('Нужны две столицы.');return false}
  state.seat=0;state.seats=[{},{}];saveSeat();
  const k=factions[1],h=HEROES.find(h=>h.id!==state.hero);k.ai=false;k.army=8;k.gold=150;k.wood=3;k.crystal=2;
- state.seats[1]={hero:h.id,roster:[{id:h.id,pos:k.capitalId,troops:8,hp:100,artifacts:[]}],activeIndex:0,playerPos:k.capitalId,playerHp:100,moves:14,troops:8,explored:mapTerrain.map(()=>false),playerKingdomId:k.id,playerCapitalId:k.capitalId};
+ state.seats[1]={hero:h.id,roster:[{id:h.id,originRace:nation(getNode(k.capitalId)),pos:k.capitalId,troops:8,hp:100,artifacts:[]}],activeIndex:0,playerPos:k.capitalId,playerHp:100,moves:14,troops:8,explored:mapTerrain.map(()=>false),playerKingdomId:k.id,playerCapitalId:k.capitalId};
  state.kingdoms[0].ai=false;
  return true;
 }
@@ -2961,9 +3058,11 @@ function storyInit(opts){
   const n=getNode(storyMaps[c.map].targets[goal]||'missing')||nearest(n=>goal==='free'?n.type==='town'&&n.free:n.type===goal);
   if(n)targets[goal]=n.id;
  }
- state.story={chapter:opts.chapter,hero:opts.hero,race:opts.race,difficulty:opts.difficulty,targets,cleared:[...(opts.cleared||[])],result:null};
+ state.story={chapter:opts.chapter,hero:opts.hero,race:opts.race,difficulty:opts.difficulty,targets,cleared:[...(opts.cleared||[])],result:null,entryHero:opts.entryHero?copyData(opts.entryHero):null};
  state.gold=c.gold;state.wood=c.wood;state.crystal=c.crystal;state.troops=c.troops;
  const r=state.roster[0];r.troops=c.troops;delete r.ranks;
+ if(opts.entryHero){r.progress=copyData(opts.entryHero.progress);r.originRace=opts.entryHero.originRace??opts.race;r.runes=!!opts.entryHero.runes;r.tempered=!!opts.entryHero.tempered;r.mana=maxMana(r);r.points=state.moves=daily(r.id);}
+ state.story.entryHero=heroLegacy(r);
  const d=state.nodes[home.id];d.garrison=4;d.reserve=Array(4).fill(nation(home)*3);
  if(opts.chapter===0)for(const id of Object.values(targets))state.nodes[id].guard=2;
  syncPlayerKingdom();
@@ -2999,10 +3098,12 @@ function storyCheckpoint(){
  if(!storyActive())return false;
  try{writeGameSave(STORY_SAVE);return true}catch(e){showToast('Не удалось записать кампанию. Проверь свободное место в браузере.');return false}
 }
+function heroLegacy(r){return {progress:copyData(adventurer(r)),originRace:r.originRace,runes:!!r.runes,tempered:!!r.tempered}}
 function storyStart(chapter,config){
  if(!storyChapters[chapter]||online||battle||marching)return;
  closeCity();
- const opts={chapter,hero:config.hero,race:config.race,difficulty:config.difficulty,cleared:config.cleared||[]};
+ const entryHero=storyActive()&&chapter>state.story.chapter?heroLegacy(state.roster.find(r=>r.id===state.story.hero)||state.roster[0]):config.chapter===chapter?config.entryHero:null;
+ const opts={chapter,hero:config.hero,race:config.race,difficulty:config.difficulty,cleared:config.cleared||[],entryHero};
  selectedHero=heroById(opts.hero);renderHeroCards();choosePeople(opts.race);
  $('difficulty').value=String(opts.difficulty);
  newGame({story:opts});storyCheckpoint();

@@ -23,9 +23,11 @@ function storyInit(opts){
   const n=getNode(storyMaps[c.map].targets[goal]||'missing')||nearest(n=>goal==='free'?n.type==='town'&&n.free:n.type===goal);
   if(n)targets[goal]=n.id;
  }
- state.story={chapter:opts.chapter,hero:opts.hero,race:opts.race,difficulty:opts.difficulty,targets,cleared:[...(opts.cleared||[])],result:null};
+ state.story={chapter:opts.chapter,hero:opts.hero,race:opts.race,difficulty:opts.difficulty,targets,cleared:[...(opts.cleared||[])],result:null,entryHero:opts.entryHero?copyData(opts.entryHero):null};
  state.gold=c.gold;state.wood=c.wood;state.crystal=c.crystal;state.troops=c.troops;
  const r=state.roster[0];r.troops=c.troops;delete r.ranks;
+ if(opts.entryHero){r.progress=copyData(opts.entryHero.progress);r.originRace=opts.entryHero.originRace??opts.race;r.runes=!!opts.entryHero.runes;r.tempered=!!opts.entryHero.tempered;r.mana=maxMana(r);r.points=state.moves=daily(r.id);}
+ state.story.entryHero=heroLegacy(r);
  const d=state.nodes[home.id];d.garrison=4;d.reserve=Array(4).fill(nation(home)*3);
  if(opts.chapter===0)for(const id of Object.values(targets))state.nodes[id].guard=2;
  syncPlayerKingdom();
@@ -61,10 +63,12 @@ function storyCheckpoint(){
  if(!storyActive())return false;
  try{writeGameSave(STORY_SAVE);return true}catch(e){showToast('Не удалось записать кампанию. Проверь свободное место в браузере.');return false}
 }
+function heroLegacy(r){return {progress:copyData(adventurer(r)),originRace:r.originRace,runes:!!r.runes,tempered:!!r.tempered}}
 function storyStart(chapter,config){
  if(!storyChapters[chapter]||online||battle||marching)return;
  closeCity();
- const opts={chapter,hero:config.hero,race:config.race,difficulty:config.difficulty,cleared:config.cleared||[]};
+ const entryHero=storyActive()&&chapter>state.story.chapter?heroLegacy(state.roster.find(r=>r.id===state.story.hero)||state.roster[0]):config.chapter===chapter?config.entryHero:null;
+ const opts={chapter,hero:config.hero,race:config.race,difficulty:config.difficulty,cleared:config.cleared||[],entryHero};
  selectedHero=heroById(opts.hero);renderHeroCards();choosePeople(opts.race);
  $('difficulty').value=String(opts.difficulty);
  newGame({story:opts});storyCheckpoint();

@@ -70,10 +70,11 @@ function startJourney(fresh){
   state.moves=daily(state.hero);
  }
 }
-function uncover(i){
- for(let y=-8;y<=8;y++)for(let x=-8;x<=8;x++){
+function uncover(i,r=state.roster[state.activeIndex]){
+ const radius=8+modifiers(r).sight;
+ for(let y=-radius;y<=radius;y++)for(let x=-radius;x<=radius;x++){
   const j=cellAt(col(i)+x,row(i)+y);
-  if(j>=0&&x*x+y*y<=64)state.explored[j]=true;
+  if(j>=0&&x*x+y*y<=radius*radius)state.explored[j]=true;
  }
 }
 // Dijkstra with diagonal corner checks and terrain-dependent entry costs.

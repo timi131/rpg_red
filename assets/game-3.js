@@ -72,7 +72,7 @@ function hireHero(){
  if(state.roster.length>=3){showToast('В отряде может быть не больше трёх героев.');return}
  if(!id){showToast('В таверне больше нет свободных героев.');return}
  if(state.gold<250){showToast('Нужно 250 золота для найма героя.');return}
- state.gold-=250;const k=nation(n)*3;state.roster.push({id,ranks:[k,k,k,k+1],pos:n.id,troops:4,hp:100,artifacts:[]});syncPlayerKingdom();
+ state.gold-=250;const k=nation(n)*3;state.roster.push({id,originRace:nation(n),ranks:[k,k,k,k+1],pos:n.id,troops:4,hp:100,artifacts:[]});syncPlayerKingdom();
  log(`В таверне нанят герой ${heroById(id).name}. Он ожидает в столице с четырьмя бойцами.`);
  updateHireOptions();render();showToast('Новый герой присоединился к походу.');
 }
