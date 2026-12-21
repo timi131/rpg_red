@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Георгранд — По ту сторону короны · 3.8</title>
-<link rel="stylesheet" href="assets/style.css?v=3.8">
+<title>Георгранд — По ту сторону короны · 4.0</title>
+<link rel="stylesheet" href="assets/style.css?v=4.0">
 </head>
 <body>
 <header>
- <div><div class="brand">ГЕОРГРАНД</div><div class="subtitle">По ту сторону короны · версия 3.8</div></div>
+ <div><div class="brand">ГЕОРГРАНД</div><div class="subtitle">По ту сторону короны · версия 4.0</div></div>
  <div id="resources" hidden>
   <span class="resource" title="Золото">🪙 <b id="gold">150</b></span>
   <span class="resource" title="Древесина">🪵 <b id="wood">3</b></span>
@@ -33,13 +33,13 @@
   <div id="startMenu">
    <h2>Начать путешествие</h2>
    <div class="mode-grid">
-    <button class="mode-card recommended" id="modeTutorial"><img src="assets/start-cover.webp?v=3.3" alt=""><span><strong>Первый поход</strong><small>Обучение · начнём с самого простого</small><span>Город, армия, движение и первый бой. Соперники не атакуют до завершения уроков.</span></span></button>
+    <button class="mode-card story-mode" id="modeStory"><img src="assets/start-noctari.webp?v=3.5" alt=""><span><strong>Сюжетная кампания</strong><small>Расколотая корона · 4 главы</small><span>От спасения столицы до объединения держав. Отдельная история и сохранение.</span></span></button><button class="mode-card recommended" id="modeTutorial"><img src="assets/start-cover.webp?v=3.3" alt=""><span><strong>Первый поход</strong><small>Обучение · начнём с самого простого</small><span>Город, армия, движение и первый бой. Соперники не атакуют до завершения уроков.</span></span></button>
     <button class="mode-card" id="modeSolo"><img src="assets/start-adelin.webp?v=3.5" alt=""><span><strong>Одиночная игра</strong><small>Свободная стратегия</small><span>Выбери народ, героя и карту. Победи другие королевства.</span></span></button>
     <button class="mode-card compact" id="modeHotseat"><strong>Игра вдвоём</strong><small>Два игрока за одним устройством</small></button>
     <button class="mode-card compact" id="modeOnline"><strong>Создать онлайн-комнату</strong><small>Нужен сервер Георгранда</small></button>
     <button class="mode-card compact" id="modeEditor"><strong>Редактор карт</strong><small>Создай и сохрани собственный мир</small></button>
    </div>
-   <div class="menu-actions"><button id="resume">Загрузить сохранение</button><button id="onlineJoin">Войти в онлайн-комнату</button><span id="saveAvailability"></span></div>
+   <div class="menu-actions"><button id="resumeStory" class="primary" hidden>Продолжить кампанию</button><button id="resume">Загрузить сохранение</button><button id="onlineJoin">Войти в онлайн-комнату</button><span id="saveAvailability"></span></div>
   </div>
   <div id="startSetup" hidden>
    <div class="setup-heading"><button id="setupBack" type="button">← Назад</button><div id="setupModeTitle"></div><span id="setupStep"></span></div>
@@ -56,7 +56,7 @@
   </section>
   <div id="setupMap" class="setup-map" hidden><div class="start-map-choice"><label for="scenarioChoice">Карта похода</label><select id="scenarioChoice"><option value="auto" selected>Последняя карта / Белый Кряж</option><option value="ridge">Белый Кряж</option><option value="forest">Изумрудный рубеж</option><option value="frost">Морозные вершины</option><option value="islands">Серебряный архипелаг</option><option value="marsh">Туманные топи</option><option value="depths">Кристальные глубины</option></select><small id="scenarioInfo"></small></div>
    <div class="scenario-preview"><canvas id="scenarioPreview" width="420" height="250" aria-label="Схема выбранной карты"></canvas><div><h3 id="scenarioPreviewTitle"></h3><p id="scenarioPreviewDetails"></p><p id="scenarioGoal"></p><small>Схема местности и столиц; отдельные объекты видны уже в походе.</small></div></div>
-   <div class="setup-summary" id="setupSummary"></div>
+   <div id="storyOverview" class="story-overview" hidden><h3>Расколотая корона</h3><p>Одна история, четыре карты. Народ и главный герой останутся с тобой; в каждой главе новые войска, казна и развитие.</p><ol id="storyChapters"></ol><p>Кампания сохраняется отдельно от обычной игры.</p></div><div class="setup-summary" id="setupSummary"></div>
   </div>
   <div class="start-footer">
    <label id="setupDifficulty">Сложность <select id="difficulty"><option value="0.75">Лёгкая</option><option value="1" selected>Обычная</option><option value="1.5">Сложная</option></select></label>
@@ -122,7 +122,7 @@
     <h3 id="tutorialTitle" aria-live="polite"></h3><p id="tutorialText"></p><button id="tutorialAction" class="primary" type="button"></button>
     <details><summary>Все задания</summary><ol id="tutorialList"></ol></details><button id="tutorialSkip" class="tutorial-skip" type="button">Пропустить обучение</button>
    </section>
-   <section id="campaignObjective" class="campaign-objective"><strong>Цель похода</strong><span id="objectiveText">Захвати столицы соперников.</span></section><canvas id="miniMap" width="280" height="180" aria-label="Мини-карта, нажми для обзора"></canvas>
+   <section id="storyPanel" class="tutorial-panel story-panel" hidden aria-labelledby="storyTitle"><div class="tutorial-top"><strong>Расколотая корона</strong><span id="storyNumber"></span></div><h3 id="storyTitle"></h3><p id="storyText"></p><strong id="storyStatus" aria-live="polite"></strong><progress id="storyProgress" max="3" value="0"></progress><ul id="storyList"></ul><p id="storyHint" hidden></p><button id="storyLocate" type="button">Показать цель</button><button id="storyContinue" class="primary" hidden>Следующая глава →</button><button id="storyRetry" class="primary" hidden>Повторить главу</button><button id="storyFinish" class="primary" hidden>Главное меню</button></section><section id="campaignObjective" class="campaign-objective"><strong>Цель похода</strong><span id="objectiveText">Захвати столицы соперников.</span></section><canvas id="miniMap" width="280" height="180" aria-label="Мини-карта, нажми для обзора"></canvas>
    <button id="armyOpen">Строй армии</button><button id="profileOpen">Герой</button><div id="heroSummary"><div class="portrait" id="heroFace">🧭</div><div><h2 id="heroName" style="margin:0">Герой</h2><small id="heroSkill"></small></div></div>
    <details class="roster"><summary>Отряд героев</summary><div id="rosterList" class="roster-list"></div><div class="roster-tools"><select id="transferTarget" aria-label="Кому передать бойцов"></select><button id="transferBtn">Обмен войсками</button></div><small id="rosterHint">Передача возможна, если герои находятся в одной точке.</small></details>
    <div id="actionBox"><h3 id="actionTitle">Карта Белого Кряжа</h3><p id="actionText">Выбери соседнюю точку на карте, чтобы переместить героя. Ресурсные объекты охраняются нейтральными отрядами.</p><div id="actionButtons"></div></div>
@@ -174,4 +174,4 @@
 <dialog id="bestiaryDialog" aria-labelledby="bestiaryTitle"><div class="bestiary-header"><div><h2 id="bestiaryTitle">Бестиарий Георгранда</h2><p id="bestiaryTheme"></p></div><button id="bestiaryClose">Закрыть ×</button></div><div class="bestiary-tools"><label>Раса <select id="bestiaryRace"></select></label><label><input id="bestiaryVeteran" type="checkbox"> Ветераны</label></div><div id="bestiaryGrid"></div></dialog><dialog id="muster"><button id="musterClose">В город</button><h2>Семь уровней войск</h2><p id="musterFunds"></p><div id="musterList"></div></dialog><dialog id="profile" aria-labelledby="profileTitle"><div class="profileTop"><div id="profileFace"></div><div><h2 id="profileTitle"></h2><div id="profileXP"></div><progress id="xpMeter"></progress></div><button id="profileClose">К карте</button></div>
 <button id="bookInfo">Книга заклинаний</button><p id="bonuses"></p><h3>Навыки</h3><p>За уровень герой получает +1 к силе и очко навыков. Нажми на навык, чтобы вложить очко. Второй ранг открывает нижнюю ветвь.</p>
 <div id="skillGrid"></div><h3>Снаряжение</h3><div id="inventory"></div><p id="setBonus"></p></dialog><dialog id="book"><button id="bookClose">Назад</button><h2 id="bookTitle"></h2><p>Один раз в раунд вместо действия отряда. Восстановление за день +6. Изучи руны в городе, чтобы открыть вторые заклинания каждой школы. Врождённая способность героя не требует маны.</p><div id="spells"></div></dialog><div id="toast"></div>
-<script src="assets/illustrations-humans.js?v=3.5"></script><script src="assets/illustrations-noctari.js?v=3.5"></script><script src="assets/illustrations-elves.js?v=3.5"></script><script src="assets/illustrations-dwarves.js?v=3.5"></script><script src="assets/illustrations-ignars.js?v=3.5"></script><script src="assets/illustrations-marids.js?v=3.5"></script><script src="assets/core.js?v=3.8"></script></body></html>
+<script src="assets/illustrations-humans.js?v=3.5"></script><script src="assets/illustrations-noctari.js?v=3.5"></script><script src="assets/illustrations-elves.js?v=3.5"></script><script src="assets/illustrations-dwarves.js?v=3.5"></script><script src="assets/illustrations-ignars.js?v=3.5"></script><script src="assets/illustrations-marids.js?v=3.5"></script><script src="assets/core.js?v=4.0"></script></body></html>

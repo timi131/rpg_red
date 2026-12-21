@@ -12,6 +12,7 @@ function activateSeat(i){
  state.lost=!k.alive;state.won=false;
 }
 function setupSeats(){
+ if(storyActive()){showToast('Сюжетная кампания рассчитана на одного игрока.');return false}
  const factions=state.kingdoms.filter(k=>getNode(k.capitalId)?.type==='town');
  if(factions.length<2){showToast('Нужны две столицы.');return false}
  state.seat=0;state.seats=[{},{}];saveSeat();

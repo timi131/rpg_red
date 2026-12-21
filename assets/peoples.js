@@ -22,7 +22,9 @@ const PEOPLES=[
 const dwellings=['barracks','archery','elite'];
 const nation=n=>Number.isInteger(n?.people)&&PEOPLES[n.people]?n.people:0;
 const homeRace=()=>nation(getNode(state.playerCapitalId||'town'));
-const racePick=()=>Number($('peopleChoice').value)||0;
+let chosenPeople=0;
+const racePick=()=>chosenPeople;
+function choosePeople(i){chosenPeople=PEOPLES[Number(i)]?Number(i):0;$('peopleChoice').value=String(chosenPeople);previewPeople();}
 function assignPeoples(){
  const towns=NODES.filter(n=>n.type==='town');
  const pick=racePick();
@@ -105,7 +107,7 @@ function renderRaceCards(){
   const b=document.createElement('button');b.className='race-card';b.type='button';
   b.style.setProperty('--race-accent',p.color);
   b.innerHTML='<span class="race-visual"><span class="race-symbol">♜</span><img alt="" class="start-illustration" src="assets/start-'+raceArt[i]+'.webp?v=3.5"></span><span class="race-copy"><b>'+p.name+'</b><small>'+KINGDOM_TEMPLATES[i].capital+'</small></span>';
-  b.onclick=()=>{$('peopleChoice').value=String(i);previewPeople()};
+  b.onclick=()=>choosePeople(i);
   raceButtons.push(b);box.append(b);
  });
 }
@@ -118,7 +120,7 @@ function previewPeople(){
 PEOPLES.forEach((p,i)=>{
  const o=document.createElement('option');o.value=i;o.textContent=p.name+' · '+KINGDOM_TEMPLATES[i].capital;$('peopleChoice').append(o);const t=document.createElement('option');t.textContent=p.name;t.value=i;$('townRace').append(t);
 });
-$('peopleChoice').onchange=previewPeople;previewPeople();
+$('peopleChoice').onchange=()=>choosePeople($('peopleChoice').value);choosePeople(0);
 $('treeOpen').onclick=treeView;
 $('treeClose').onclick=()=>$('tree').close();
 

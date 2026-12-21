@@ -1,15 +1,16 @@
 // The main menu keeps modes separate from the actual saved campaign.
 let setupMode='solo',setupStage=0;
-const setupNames={tutorial:'Первый поход · обучение',solo:'Одиночная игра',hotseat:'Игра вдвоём',online:'Новая онлайн-комната',editor:'Редактор карт'};
+const setupNames={story:'Кампания · Расколотая корона',tutorial:'Первый поход · обучение',solo:'Одиночная игра',hotseat:'Игра вдвоём',online:'Новая онлайн-комната',editor:'Редактор карт'};
 function mainMenu(){
  $('startMenu').hidden=false;$('startSetup').hidden=true;
+ refreshStoryMenu();
  let saved=false;try{saved=!!localStorage.getItem('georgrand10')}catch(e){}
  $('resume').disabled=!saved;$('saveAvailability').textContent=saved?'Есть сохранённая партия.':'Сохранений пока нет.';
 }
 function openSetup(mode){
- setupMode=mode;setupStage=0;
+ setupMode=mode;setupStage=0;previewPeople();renderHeroCards();
  $('startMenu').hidden=true;$('startSetup').hidden=false;
- $('scenarioChoice').disabled=mode==='tutorial';
+ $('scenarioChoice').disabled=mode==='tutorial'||mode==='story';
  $('difficulty').disabled=mode==='tutorial';
  $('scenarioChoice').value=mode==='editor'?'auto':'forest';
  $('difficulty').value=mode==='tutorial'?'0.75':'1';
@@ -22,8 +23,8 @@ function showSetupStage(){
  $('setupPeople').hidden=setupStage!==0;$('setupHero').hidden=setupStage!==1;$('setupMap').hidden=setupStage!==2;
  $('setupDifficulty').hidden=setupStage!==2;$('setupNext').hidden=setupStage===2;$('startGame').hidden=setupStage!==2;
  $('setupNext').textContent=setupStage===0?'Выбрать героя →':'Выбрать карту →';
- $('startGame').textContent=setupMode==='tutorial'?'Начать обучение':setupMode==='editor'?'Открыть редактор':setupMode==='online'?'Создать комнату':'Начать поход';
- if(setupStage===2)renderScenarioPreview();
+ $('startGame').textContent=setupMode==='story'?'Начать кампанию':setupMode==='tutorial'?'Начать обучение':setupMode==='editor'?'Открыть редактор':setupMode==='online'?'Создать комнату':'Начать поход';
+ if(setupStage===2){renderScenarioPreview();storyOverview();}
  window.scrollTo?.({top:0,behavior:'instant'});
 }
 function renderScenarioPreview(){
@@ -44,18 +45,19 @@ function renderScenarioPreview(){
  for(const [i,p] of (capitals||[]).entries()){ctx.fillStyle=i===0?'#f4d18c':'#d7c8b3';ctx.beginPath();ctx.arc((p[0]+.5)*dx,(p[1]+.5)*dy,5,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#282921';ctx.lineWidth=1.5;ctx.stroke()}
  $('scenarioPreviewTitle').textContent=name;
  $('scenarioPreviewDetails').textContent=cols+' × '+rows+' клеток · '+count+' королевств';
- $('scenarioGoal').textContent=setupMode==='tutorial'?'Восемь учебных заданий, затем обычный поход.':setupMode==='editor'?'Измени местность и объекты, затем сохрани карту.':'Цель: захватить столицы остальных королевств.';
- $('setupSummary').textContent='Народ: '+PEOPLES[racePick()].name+' · Герой: '+selectedHero.name+' · Армия: 8 бойцов';
+ $('scenarioGoal').textContent=setupMode==='story'?'Глава 1: восстанови экономику и захвати ресурсы.':setupMode==='tutorial'?'Восемь учебных заданий, затем обычный поход.':setupMode==='editor'?'Измени местность и объекты, затем сохрани карту.':'Цель: захватить столицы остальных королевств.';
+ $('setupSummary').textContent='Народ: '+PEOPLES[racePick()].name+' · Герой: '+selectedHero.name+' · Армия: '+(setupMode==='story'?storyChapters[0].troops:8)+' бойцов';
 }
 function startSelectedMode(){
  const mode=setupMode;
+ if(mode==='story'){if(storySaveData()&&!confirm('Начать новую кампанию? Предыдущее сохранение кампании будет заменено.'))return;storyStart(0,{hero:selectedHero.id,race:racePick(),difficulty:Number($('difficulty').value)||1,cleared:[]});return;}
  newGame({tutorial:mode==='tutorial'});
  if(!state)return;
  if(mode==='editor')toggleEditor();
  if(mode==='hotseat'&&setupSeats())render();
  if(mode==='online')createRoom();
 }
-$('modeTutorial').onclick=()=>openSetup('tutorial');$('modeSolo').onclick=()=>openSetup('solo');
+$('modeStory').onclick=()=>openSetup('story');$('modeTutorial').onclick=()=>openSetup('tutorial');$('modeSolo').onclick=()=>openSetup('solo');
 $('modeHotseat').onclick=()=>openSetup('hotseat');$('modeOnline').onclick=()=>openSetup('online');$('modeEditor').onclick=()=>openSetup('editor');
 $('setupNext').onclick=()=>{setupStage=Math.min(2,setupStage+1);showSetupStage()};
 $('setupBack').onclick=()=>{if(setupStage===0)mainMenu();else{setupStage--;showSetupStage()}};
@@ -63,7 +65,8 @@ $('scenarioChoice').onchange=renderScenarioPreview;
 $('startGame').onclick=startSelectedMode;
 $('returnMenu').onclick=()=>{
  if(online||battle||marching)return showToast('Сначала заверши текущее действие.');
- if(!confirm('Вернуться в главное меню? Несохранённые изменения будут потеряны.'))return;
+ if(!confirm(storyActive()?'Сохранить кампанию и вернуться в главное меню?':'Вернуться в главное меню? Несохранённые изменения будут потеряны.'))return;
+ if(storyActive()&&!storyCheckpoint())return;
  if(editorMode)toggleEditor();
  closeCity();state=null;plan=null;
  $('gameScreen').classList.remove('active');$('heroSelect').classList.add('active');

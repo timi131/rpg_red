@@ -127,7 +127,7 @@ function newGame(options={}){
  state={hero:selectedHero.id,day:1,gold:150,wood:3,crystal:2,troops:8,playerPos:startNode.id,enemyPos:enemyNode.id,enemyStrength:9,moves:2,enemyMoves:1,wall:false,won:false,lost:false,spellUsed:false,enemyTarget:null,activeIndex:0,
   roster:[{id:selectedHero.id,pos:startNode.id,troops:8,hp:100,artifacts:[]}],
   nodes:Object.fromEntries(NODES.map(n=>[n.id,{owner:null,guard:n.guard||0,garrison:0,found:false}])),playerHp:100,terrain:[...mapTerrain]};
- setupKingdoms();state.difficulty=Number($('difficulty').value)||1;startJourney(true);if(options.tutorial)initTutorial();
+ setupKingdoms();state.difficulty=Number($('difficulty').value)||1;startJourney(true);if(options.tutorial)initTutorial();if(options.story)storyInit(options.story);
  $('heroSelect').classList.remove('active');$('gameScreen').classList.add('active');$('resources').hidden=false;$('gameTools').hidden=false;
  $('log').innerHTML='';log(`${heroById(state.hero).name} начинает путь через ${currentMapName}.`);
  render();setMapDimensions(GRID_COLS,GRID_ROWS);requestAnimationFrame(centerHero);
@@ -201,6 +201,7 @@ function zoomAt(factor,cx,cy){
 }
 function setEditorStatus(message){$('editorStatus').textContent=message}
 function toggleEditor(){
+ if(storyActive()){showToast('Редактор недоступен в сюжетной кампании.');return}
  if(state.seats){showToast('Редактор доступен в одиночной игре.');return}
  editorMode=!editorMode;$('editorPanel').hidden=!editorMode;
  if(editorMode){$('worldSize').value=worldSettings.size||'medium';$('worldType').value=worldSettings.type||'continent';$('kingdomCount').value=String(worldSettings.kingdoms||3);$('playerCount').value=String(worldSettings.players||2)}

@@ -190,6 +190,7 @@ function clearMap(){
  requestAnimationFrame(fitMap);selectedEditorNode=null;setEditorStatus('Создана чистая карта. Нарисуй местность и добавь объекты.');render();
 }
 function render(){
+ storyCheck();
  plan=null;
  const active=state.roster[state.activeIndex];
  active.pos=state.playerPos;active.points=state.moves;
@@ -232,6 +233,6 @@ function render(){
  if(!editorMode&&Number.isInteger(active.goal))inspectCell(active.goal,false);
  else if(actionNode&&getNode(actionNode)&&actionNode===state.playerPos)showNodeAction(actionNode);
  else defaultAction();
- refreshTutorial();statusOnline();if(online)onlineLock();
+ refreshTutorial();refreshStory();statusOnline();if(online)onlineLock();
 }
 

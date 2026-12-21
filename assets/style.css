@@ -746,3 +746,15 @@ body:has(#cityModal.open){overflow:hidden}
 #mapWorld #nodes .map-node.tutorial-target{outline:2px solid #e8c879;outline-offset:3px;border-radius:12px;box-shadow:0 0 0 4px #b79e5944}
 #mapWorld #nodes .map-node.tutorial-target .place{border-color:#e8c879;background:#473e25;color:#fae3ae}
 @media(prefers-reduced-motion:no-preference){#mapWorld #nodes .map-node.tutorial-target{animation:tutorial-target 1.8s ease-in-out infinite alternate}@keyframes tutorial-target{to{outline-offset:6px;box-shadow:0 0 15px #e6c77e66}}}
+
+/* Story campaign, mission journal and goal markers. */
+.mode-card.story-mode{grid-column:span 6;grid-template-columns:180px 1fr;border-color:#b7a16b;background:linear-gradient(110deg,#3b342b,#172821)}
+.mode-card.story-mode img{width:180px;object-position:center 35%}
+.story-overview{padding:14px 16px;margin-top:12px;border:1px solid #8a795766;border-radius:7px;background:#1a2a22;color:#e3d6b7;font:13px/1.5 system-ui}
+.story-overview h3{margin:0;color:#f0d7a0;font:600 19px Georgia,serif}
+.story-overview p{margin:8px 0}.story-overview ol{margin:9px 0;padding-left:22px;list-style:none}
+.story-panel{border-color:#b6a075;background:linear-gradient(150deg,#302c24,#17261f)}
+.story-panel ul{list-style:none;padding:0;margin:0}.story-panel li{padding:5px 0;border-bottom:1px solid #bba77526}.story-panel li.completed{color:#a6c59a;text-decoration:none}
+#storyStatus{font:600 12px system-ui;color:#ecd3a0}
+#mapWorld #nodes .story-target{outline:2px solid #e8c879;outline-offset:3px;border-radius:12px;box-shadow:0 0 0 4px #b79e5944}
+@media(max-width:720px){.mode-card.story-mode{grid-column:span 2;grid-template-columns:100px 1fr}.mode-card.story-mode img{width:100px}}

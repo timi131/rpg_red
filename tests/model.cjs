@@ -131,6 +131,34 @@ assert.deepEqual(state.kingdoms.filter(k=>k.ai).map(enemyCell),enemyPositions);
 saveGame();loadGame();assert.equal(state.tutorial.complete,true);
 openSetup('solo');assert.equal($('scenarioChoice').disabled,false);newGame();assert.equal(tutorialActive(),false);
 console.log('PASS menu wizard, eight tutorial milestones based on real mechanics, safe AI, saved progress, normal game');
+// Story progression and independent saves.
+saveGame();const ordinary=localStorage.getItem('georgrand10');
+openSetup('story');raceButtons[4].onclick();$('setupNext').onclick();$('heroCards').children[2].onclick();$('setupNext').onclick();
+assert.equal(racePick(),4);assert.ok($('setupSummary').textContent.includes('Игнары'));assert.ok($('setupSummary').textContent.includes('12 бойцов'));
+startSelectedMode();assert.equal(storyActive(),true);assert.equal(homeRace(),4);assert.equal(state.hero,'adelin');assert.equal(state.troops,12);
+assert.equal(storyGoals().length,3);assert.equal(state.story.result,null);assert.equal(storySaveData().state.story.chapter,0);assert.equal(localStorage.getItem('georgrand10'),ordinary);
+assert.equal(setupSeats(),false);toggleEditor();assert.equal(editorMode,false);
+const storyRivals=state.kingdoms.filter(k=>k.ai).map(enemyCell);endDay();assert.deepEqual(state.kingdoms.filter(k=>k.ai).map(enemyCell),storyRivals);
+assert.equal(storySaveData().state.day,2);
+openCity(state.playerCapitalId);chooseSite('market');$('siteActions').children.find(b=>b.textContent?.startsWith('Построить')).onclick();closeCity();
+assert.equal(storyGoals()[0].done,true);
+assert.equal(state.won,false);saveGame();loadGame();assert.equal(storyGoals()[0].done,true);
+function winStoryNode(id){state.playerPos=id;render();startBattle(id);finishBattle(true);}
+for(let i=0;i<storyChapters.length;i++){
+ assert.equal(state.story.chapter,i);assert.equal(homeRace(),4);assert.equal(state.hero,'adelin');assert.equal(state.story.result,null);
+ for(const g of storyGoals()){
+  if(g.key==='market'||g.done)continue;
+  if(g.key==='capitals'){for(const k of state.kingdoms.filter(k=>k.id!==state.playerKingdomId))winStoryNode(k.capitalId);}
+  else{assert.ok(findPath(here(),square(getNode(g.target)),false));winStoryNode(g.target);if(g.key==='artifact')collectArtifact(g.target);}
+ }
+ assert.equal(state.story.result,'won');assert.equal(state.won,true);assert.equal(storySaveData().state.story.result,'won');assert.equal(state.story.cleared.length,i+1);
+ loadGame();assert.equal(state.story.result,'won');
+ if(i<storyChapters.length-1){storyAdvance();assert.equal(state.won,false);assert.equal(currentMapName,scenarios[storyChapters[i+1].map].name);}
+}
+assert.equal($('storyFinish').hidden,false);assert.equal(localStorage.getItem('georgrand10'),ordinary);
+storyStart(1,{hero:'adelin',race:4,difficulty:1,cleared:[0]});state.lost=true;render();assert.equal(state.story.result,'lost');storyRetry();assert.equal(state.story.result,null);assert.equal(state.story.chapter,1);assert.equal(state.lost,false);assert.deepEqual(state.story.cleared,[0]);
+console.log('PASS four story chapters, real construction/battle/collection objectives, independent saves, grace, advance, retry, race continuity');
+state=null;loadGame();assert.equal(storyActive(),false);assert.equal($('storyPanel').hidden,true);
 $('scenarioChoice').value='auto';newGame();setupSeats();console.log('SNAPSHOT_READY');`,ctx);
 fs.writeFileSync('/tmp/georgrand-snapshot.json',vm.runInContext('JSON.stringify(snapshot())',ctx));
 console.log('PASS model checks');

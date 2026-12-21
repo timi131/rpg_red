@@ -128,7 +128,7 @@ function newGame(options={}){
  state={hero:selectedHero.id,day:1,gold:150,wood:3,crystal:2,troops:8,playerPos:startNode.id,enemyPos:enemyNode.id,enemyStrength:9,moves:2,enemyMoves:1,wall:false,won:false,lost:false,spellUsed:false,enemyTarget:null,activeIndex:0,
   roster:[{id:selectedHero.id,pos:startNode.id,troops:8,hp:100,artifacts:[]}],
   nodes:Object.fromEntries(NODES.map(n=>[n.id,{owner:null,guard:n.guard||0,garrison:0,found:false}])),playerHp:100,terrain:[...mapTerrain]};
- setupKingdoms();state.difficulty=Number($('difficulty').value)||1;startJourney(true);if(options.tutorial)initTutorial();
+ setupKingdoms();state.difficulty=Number($('difficulty').value)||1;startJourney(true);if(options.tutorial)initTutorial();if(options.story)storyInit(options.story);
  $('heroSelect').classList.remove('active');$('gameScreen').classList.add('active');$('resources').hidden=false;$('gameTools').hidden=false;
  $('log').innerHTML='';log(`${heroById(state.hero).name} начинает путь через ${currentMapName}.`);
  render();setMapDimensions(GRID_COLS,GRID_ROWS);requestAnimationFrame(centerHero);
@@ -202,6 +202,7 @@ function zoomAt(factor,cx,cy){
 }
 function setEditorStatus(message){$('editorStatus').textContent=message}
 function toggleEditor(){
+ if(storyActive()){showToast('Редактор недоступен в сюжетной кампании.');return}
  if(state.seats){showToast('Редактор доступен в одиночной игре.');return}
  editorMode=!editorMode;$('editorPanel').hidden=!editorMode;
  if(editorMode){$('worldSize').value=worldSettings.size||'medium';$('worldType').value=worldSettings.type||'continent';$('kingdomCount').value=String(worldSettings.kingdoms||3);$('playerCount').value=String(worldSettings.players||2)}
@@ -409,6 +410,7 @@ function clearMap(){
  requestAnimationFrame(fitMap);selectedEditorNode=null;setEditorStatus('Создана чистая карта. Нарисуй местность и добавь объекты.');render();
 }
 function render(){
+ storyCheck();
  plan=null;
  const active=state.roster[state.activeIndex];
  active.pos=state.playerPos;active.points=state.moves;
@@ -451,7 +453,7 @@ function render(){
  if(!editorMode&&Number.isInteger(active.goal))inspectCell(active.goal,false);
  else if(actionNode&&getNode(actionNode)&&actionNode===state.playerPos)showNodeAction(actionNode);
  else defaultAction();
- refreshTutorial();statusOnline();if(online)onlineLock();
+ refreshTutorial();refreshStory();statusOnline();if(online)onlineLock();
 }
 
 
@@ -864,13 +866,14 @@ function endDay(){
  (state.kingdoms||[]).filter(k=>k.ai&&k.alive).forEach(k=>{
   const income=kingdomIncome(k);
   if(income.gold+income.wood+income.crystal>0)log(`Королевство «${k.name}» получило доход: +${income.gold} золота, +${income.wood} древесины, +${income.crystal} кристаллов.`);
-  if(!tutorialActive())runKingdomAI(k);
+  if(!tutorialActive()&&!storyGrace())runKingdomAI(k);
  });
- if(!tutorialActive()){randomEvent();adventureDay();}syncPlayerKingdom();state.day++;weeklyMuster();for(const r of state.roster){r.points=daily(r.id);restMana(r)}state.moves=daily(state.hero);state.roster[state.activeIndex].pos=state.playerPos;state.roster[state.activeIndex].troops=state.troops;state.roster[state.activeIndex].hp=state.playerHp;actionNode=null;render();encounterEnemy();
+ if(!tutorialActive()&&!storyGrace()){randomEvent();adventureDay();}syncPlayerKingdom();state.day++;weeklyMuster();for(const r of state.roster){r.points=daily(r.id);restMana(r)}state.moves=daily(state.hero);state.roster[state.activeIndex].pos=state.playerPos;state.roster[state.activeIndex].troops=state.troops;state.roster[state.activeIndex].hp=state.playerHp;actionNode=null;render();if(storyActive())storyCheckpoint();if(!storyGrace())encounterEnemy();
 }
-function saveGame(){if(state.roster?.[state.activeIndex]){state.roster[state.activeIndex].pos=state.playerPos;state.roster[state.activeIndex].troops=state.troops;state.roster[state.activeIndex].hp=state.playerHp}syncPlayerKingdom();state.terrain=[...mapTerrain];localStorage.setItem('georgrand10',JSON.stringify({state,map:mapData()}));showToast('Сохранение записано в этом браузере.')}
+function writeGameSave(key){if(state.roster?.[state.activeIndex]){state.roster[state.activeIndex].pos=state.playerPos;state.roster[state.activeIndex].troops=state.troops;state.roster[state.activeIndex].hp=state.playerHp}syncPlayerKingdom();state.terrain=[...mapTerrain];localStorage.setItem(key,JSON.stringify({state,map:mapData()}));}
+function saveGame(){try{writeGameSave(storyActive()?STORY_SAVE:'georgrand10');showToast('Сохранение записано в этом браузере.')}catch(e){showToast('Не удалось записать сохранение.')}}
 function loadGame(remoteSave=null){
- const raw=remoteSave&&typeof remoteSave==='object'&&remoteSave.state?JSON.stringify(remoteSave):localStorage.getItem('georgrand10');if(!raw){showToast('Сохранение не найдено.');return}
+ const raw=remoteSave&&typeof remoteSave==='object'&&remoteSave.state?JSON.stringify(remoteSave):localStorage.getItem(storyActive()?STORY_SAVE:'georgrand10');if(!raw){showToast('Сохранение не найдено.');return}
  try{const saved=JSON.parse(raw);state=saved.state||saved;if(saved.map){const data=validateMapData(saved.map);NODES=JSON.parse(JSON.stringify(data.nodes));NODES.filter(n=>n.type==='town').forEach((n,i)=>{if(!PEOPLES[n.people])n.people=i%6});setMapDimensions(data.grid?.columns||14,data.grid?.rows||9);mapTerrain=Array.isArray(data.terrain)&&data.terrain.length===GRID_COLS*GRID_ROWS?[...data.terrain]:Array(GRID_COLS*GRID_ROWS).fill('plain');worldSettings={...worldSettings,...(data.settings||{})};currentMapName=data.name||'Моя карта'}else{currentMapName='Моя карта';if(Array.isArray(state.terrain)&&state.terrain.length===126)mapTerrain=[...state.terrain]}$('mapNameInput').value=currentMapName;selectedHero=heroById(state.hero);state.roster=state.roster||[{id:state.hero,pos:state.playerPos,troops:state.troops,hp:state.playerHp,artifacts:[]}];state.activeIndex=state.activeIndex||0;
  if(!state.kingdoms||!state.kingdoms.length){setupKingdoms()}else{state.playerKingdomId=state.playerKingdomId||state.kingdoms[0].id;state.playerCapitalId=state.playerCapitalId||state.kingdoms[0].capitalId;const pk=playerKingdom();if(pk){state.gold=pk.gold;state.wood=pk.wood;state.crystal=pk.crystal}}
  $('heroSelect').classList.remove('active');$('gameScreen').classList.add('active');$('resources').hidden=false;$('gameTools').hidden=false;actionNode=null;settleMap();startJourney(false);log('Сохранение загружено.');render();requestAnimationFrame(centerHero);showToast('Партия восстановлена.')}catch(e){showToast('Не удалось загрузить сохранение.')}
@@ -1778,7 +1781,9 @@ const PEOPLES=[
 const dwellings=['barracks','archery','elite'];
 const nation=n=>Number.isInteger(n?.people)&&PEOPLES[n.people]?n.people:0;
 const homeRace=()=>nation(getNode(state.playerCapitalId||'town'));
-const racePick=()=>Number($('peopleChoice').value)||0;
+let chosenPeople=0;
+const racePick=()=>chosenPeople;
+function choosePeople(i){chosenPeople=PEOPLES[Number(i)]?Number(i):0;$('peopleChoice').value=String(chosenPeople);previewPeople();}
 function assignPeoples(){
  const towns=NODES.filter(n=>n.type==='town');
  const pick=racePick();
@@ -1861,7 +1866,7 @@ function renderRaceCards(){
   const b=document.createElement('button');b.className='race-card';b.type='button';
   b.style.setProperty('--race-accent',p.color);
   b.innerHTML='<span class="race-visual"><span class="race-symbol">♜</span><img alt="" class="start-illustration" src="assets/start-'+raceArt[i]+'.webp?v=3.5"></span><span class="race-copy"><b>'+p.name+'</b><small>'+KINGDOM_TEMPLATES[i].capital+'</small></span>';
-  b.onclick=()=>{$('peopleChoice').value=String(i);previewPeople()};
+  b.onclick=()=>choosePeople(i);
   raceButtons.push(b);box.append(b);
  });
 }
@@ -1874,7 +1879,7 @@ function previewPeople(){
 PEOPLES.forEach((p,i)=>{
  const o=document.createElement('option');o.value=i;o.textContent=p.name+' · '+KINGDOM_TEMPLATES[i].capital;$('peopleChoice').append(o);const t=document.createElement('option');t.textContent=p.name;t.value=i;$('townRace').append(t);
 });
-$('peopleChoice').onchange=previewPeople;previewPeople();
+$('peopleChoice').onchange=()=>choosePeople($('peopleChoice').value);choosePeople(0);
 $('treeOpen').onclick=treeView;
 $('treeClose').onclick=()=>$('tree').close();
 
@@ -1987,7 +1992,7 @@ function drawEnemyHeroes(){
  }
 }
 function encounterEnemy(){
- if(battle||editorMode||state.lost||state.won)return false;
+ if(battle||editorMode||state.lost||state.won||storyGrace())return false;
  const k=state.kingdoms.find(k=>k.ai&&k.alive&&enemyCell(k)===here());
  if(!k)return false;
  if($('cityModal').classList.contains('open'))closeCity();
@@ -1995,6 +2000,7 @@ function encounterEnemy(){
  startBattle(state.playerPos,{enemyHero:true,kingdom:k.id});return true;
 }
 function campaignResult(){
+ if(storyActive()){storyCheck();return;}
  if(state.seats){const rivals=state.seats.filter(s=>s.playerKingdomId!==state.playerKingdomId);if(rivals.every(s=>!kingdomById(s.playerKingdomId)?.alive)){state.won=true;showToast('Победа над соперником!')}return;}
  if(state.kingdoms.every(k=>!k.ai||!k.alive)){state.won=true;showToast('Победа! Все вражеские столицы взяты.')}
 }
@@ -2076,6 +2082,7 @@ function activateSeat(i){
  state.lost=!k.alive;state.won=false;
 }
 function setupSeats(){
+ if(storyActive()){showToast('Сюжетная кампания рассчитана на одного игрока.');return false}
  const factions=state.kingdoms.filter(k=>getNode(k.capitalId)?.type==='town');
  if(factions.length<2){showToast('Нужны две столицы.');return false}
  state.seat=0;state.seats=[{},{}];saveSeat();
@@ -2736,19 +2743,147 @@ function placeKingdomFlag(container,owner){
 // The same standards are shown when selecting a people, before the world is created.
 raceButtons.forEach((b,i)=>b.append(makeHeraldicFlag(HERALDRY[i],PEOPLES[i].name)));
 
+// assets/story.js
+// Story campaign: objectives are evaluated against the actual game state.
+const STORY_SAVE='georgrandStory1';
+const storyChapters=[
+ {name:'Последний оплот',map:'forest',art:'humans',intro:'После падения Великой Короны уцелевшая столица осталась без снабжения. Верни караванам безопасные дороги и восстанови казну.',outro:'Караваны снова идут по дорогам. В старых путевых книгах обнаружена запись о пропавшей печати Короны.',gold:420,wood:8,crystal:3,troops:12,grace:3,goals:['market','gold','wood']},
+ {name:'Следы под снегом',map:'frost',art:'dwarves',intro:'След печати ведёт через Морозные вершины. Займи сторожевую башню и исследуй руины древнего союза, пока соперники не добрались до них.',outro:'Под снегом найдена карта древнего пути. Он ведёт к затопленному городу, где хранится второй ключ.',gold:450,wood:8,crystal:3,troops:17,grace:2,goals:['tower','ruins']},
+ {name:'Город в тумане',map:'marsh',art:'elves',intro:'В туманном краю нейтральный город ждёт избавления от стражи. Освободи его и забери реликвию с алтаря расколотой короны.',outro:'Хранители города раскрыли тайну реликвии. Последняя часть Короны скрывается в Кристальных глубинах.',gold:500,wood:9,crystal:4,troops:22,grace:2,goals:['free','artifact']},
+ {name:'Расколотая корона',map:'depths',art:'noctari',intro:'Подземные державы объявили себя наследниками Короны. Объедини их земли под своим знаменем и удержи родную столицу.',outro:'Расколотая Корона собрана. Шесть народов получили шанс начать новую эпоху — твоё королевство стало её основой.',gold:600,wood:12,crystal:6,troops:27,grace:1,goals:['capitals']}
+];
+const storyGoalNames={market:'Построить рынок в столице',gold:'Захватить ближайшую золотую шахту',wood:'Захватить ближайшую лесопилку',tower:'Захватить ближайшую сторожевую башню',ruins:'Очистить руины древнего союза',free:'Захватить вольный город',artifact:'Забрать реликвию с алтаря',capitals:'Подчинить все вражеские столицы'};
+function storySaveData(){
+ try{const x=JSON.parse(localStorage.getItem(STORY_SAVE)||'null');return x?.state?.story&&storyChapters[x.state.story.chapter]&&x.map?x:null}catch(e){return null}
+}
+function storyChapter(){return storyChapters[state?.story?.chapter]}
+function storyActive(){return !!storyChapter()&&!!state.story&&!state.seats}
+function storyGrace(){return storyActive()&&!state.story.result&&state.day<=storyChapter().grace}
+function storyOwned(id){return !!id&&isPlayerOwner(state.nodes[id]?.owner)}
+function storyInit(opts){
+ const c=storyChapters[opts.chapter],home=getNode(state.playerCapitalId),from=square(home);
+ const nearest=filter=>NODES.filter(filter).map(n=>({n,p:findPath(from,square(n),false)})).filter(x=>x.p).sort((a,b)=>(a.p.at(-1)?.total||0)-(b.p.at(-1)?.total||0))[0]?.n;
+ const targets={};
+ for(const goal of c.goals){
+  if(goal==='market'||goal==='capitals')continue;
+  const n=nearest(n=>goal==='free'?n.type==='town'&&n.free:n.type===goal);
+  if(n)targets[goal]=n.id;
+ }
+ state.story={chapter:opts.chapter,hero:opts.hero,race:opts.race,difficulty:opts.difficulty,targets,cleared:[...(opts.cleared||[])],result:null};
+ state.gold=c.gold;state.wood=c.wood;state.crystal=c.crystal;state.troops=c.troops;
+ const r=state.roster[0];r.troops=c.troops;delete r.ranks;
+ const d=state.nodes[home.id];d.garrison=4;d.reserve=Array(4).fill(nation(home)*3);
+ if(opts.chapter===0)for(const id of Object.values(targets))state.nodes[id].guard=2;
+ syncPlayerKingdom();
+}
+function storyGoals(){
+ const c=storyChapter(),s=state.story;
+ if(!c)return [];
+ return c.goals.map(key=>{
+  const id=s.targets[key];
+  let done=false,detail='',target=id;
+  if(key==='market'){target=state.playerCapitalId;done=!!state.nodes[target]?.city?.level?.market;}
+  else if(key==='artifact')done=!!state.nodes[id]?.found;
+  else if(key==='capitals'){
+   const rivals=state.kingdoms.filter(k=>k.id!==state.playerKingdomId);
+   const captured=rivals.filter(k=>storyOwned(k.capitalId)).length;done=rivals.length>0&&captured===rivals.length;
+   detail=' · '+captured+'/'+rivals.length;target=rivals.find(k=>!storyOwned(k.capitalId))?.capitalId;
+  }else done=storyOwned(id);
+  return {key,title:storyGoalNames[key],done,detail,target};
+ });
+}
+function storyCheck(){
+ if(!storyActive()||state.story.result)return;
+ const s=state.story;
+ if(state.lost||!storyOwned(state.playerCapitalId)){s.result='lost';state.lost=true;state.won=false;}
+ else if(storyGoals().every(g=>g.done)){
+  s.result='won';state.won=true;
+  if(!s.cleared.includes(s.chapter))s.cleared.push(s.chapter);
+  log('Глава завершена: '+storyChapter().name);showToast('Глава пройдена!');
+ }
+ if(s.result)storyCheckpoint();
+}
+function storyCheckpoint(){
+ if(!storyActive())return false;
+ try{writeGameSave(STORY_SAVE);return true}catch(e){showToast('Не удалось записать кампанию. Проверь свободное место в браузере.');return false}
+}
+function storyStart(chapter,config){
+ if(!storyChapters[chapter]||online||battle||marching)return;
+ closeCity();
+ const opts={chapter,hero:config.hero,race:config.race,difficulty:config.difficulty,cleared:config.cleared||[]};
+ selectedHero=heroById(opts.hero);renderHeroCards();choosePeople(opts.race);
+ $('scenarioChoice').value=storyChapters[chapter].map;$('difficulty').value=String(opts.difficulty);
+ newGame({story:opts});storyCheckpoint();
+}
+function storyAdvance(){
+ if(!storyActive()||state.story.result!=='won'||state.story.chapter>=storyChapters.length-1)return;
+ const s=state.story;storyStart(s.chapter+1,s);
+}
+function storyRetry(){
+ if(!storyActive()||state.story.result!=='lost')return;
+ const s=state.story;storyStart(s.chapter,s);
+}
+function storyOverview(){
+ $('storyOverview').hidden=setupMode!=='story';
+ if(setupMode!=='story')return;
+ $('storyChapters').replaceChildren();
+ for(const [i,c] of storyChapters.entries()){
+  const li=document.createElement('li');li.textContent=(i+1)+'. '+c.name+' — '+scenarios[c.map].name;$('storyChapters').append(li);
+ }
+}
+function refreshStoryMenu(){
+ const saved=storySaveData();$('resumeStory').hidden=!saved;
+ if(saved){const s=saved.state.story,c=storyChapters[s.chapter];$('resumeStory').textContent=s.result==='won'&&s.chapter===storyChapters.length-1?'Итоги кампании':'Продолжить кампанию · '+c.name;}
+}
+function refreshStory(){
+ const active=storyActive(),panel=$('storyPanel');panel.hidden=!active;
+ for(const id of ['editorToggle','hotseat','onlineCreate'])$(id).disabled=active;
+ if(!active)return;
+ const s=state.story,c=storyChapter(),goals=storyGoals(),count=goals.filter(g=>g.done).length;
+ $('campaignObjective').hidden=true;
+ $('storyNumber').textContent='Глава '+(s.chapter+1)+' / '+storyChapters.length;
+ $('storyTitle').textContent=c.name;$('storyProgress').max=goals.length;$('storyProgress').value=count;
+ $('storyText').textContent=s.result==='lost'?'Столица потеряна. Начни главу заново.':s.result==='won'?c.outro:c.intro;
+ $('storyStatus').textContent=s.result==='lost'?'Поражение':s.result==='won'?(s.chapter===storyChapters.length-1?'Кампания завершена!':'Глава пройдена!'):(storyGrace()?'Передышка до дня '+(c.grace+1)+' · '+count+'/'+goals.length+' целей':count+'/'+goals.length+' целей');
+ $('storyList').replaceChildren();
+ for(const g of goals){
+  const li=document.createElement('li');li.className=g.done?'completed':'current';li.textContent=(g.done?'✓ ':'○ ')+g.title+g.detail;$('storyList').append(li);
+ }
+ const next=goals.find(g=>!g.done),target=next?.target,n=target&&getNode(target);
+ const unknown=!!n&&!state.explored[square(n)];
+ $('storyHint').hidden=!!s.result||!unknown;
+ if(unknown){const from=here(),to=square(n),dx=col(to)-col(from),dy=row(to)-row(from),ns=dy<0?'север':dy>0?'юг':'',ew=dx<0?'запад':dx>0?'восток':'';$('storyHint').textContent='Разведка: '+n.name+' · '+[ns,ew].filter(Boolean).join('о-')+' · '+Math.max(Math.abs(dx),Math.abs(dy))+' кл. по прямой.';}
+ $('storyLocate').hidden=!!s.result||!n||unknown;
+ $('storyLocate').textContent=n?.type==='town'&&storyOwned(n.id)?'Открыть столицу':'Показать цель';
+ for(const b of [...$('nodes').children])b.classList.toggle('story-target',!s.result&&!!target&&b.dataset.nodeId===target);
+ $('storyContinue').hidden=s.result!=='won'||s.chapter===storyChapters.length-1;
+ $('storyRetry').hidden=s.result!=='lost';$('storyFinish').hidden=!(s.result==='won'&&s.chapter===storyChapters.length-1);
+}
+$('storyLocate').onclick=()=>{
+ if(!storyActive()||state.story.result)return;
+ const g=storyGoals().find(g=>!g.done),n=g?.target&&getNode(g.target);if(!n)return;
+ if(g.key==='market'){tutorialCity('market');return}
+ if(!state.explored[square(n)]){showToast('Цель ещё скрыта туманом. Исследуй дороги: '+n.name+'.');return}
+ tutorialRoute(n.id);
+};
+$('storyContinue').onclick=storyAdvance;$('storyRetry').onclick=storyRetry;
+$('storyFinish').onclick=()=>{$('returnMenu').onclick()};
+$('resumeStory').onclick=()=>{const saved=storySaveData();if(saved)loadGame(saved)};
+
 // assets/onboarding.js
 // The main menu keeps modes separate from the actual saved campaign.
 let setupMode='solo',setupStage=0;
-const setupNames={tutorial:'Первый поход · обучение',solo:'Одиночная игра',hotseat:'Игра вдвоём',online:'Новая онлайн-комната',editor:'Редактор карт'};
+const setupNames={story:'Кампания · Расколотая корона',tutorial:'Первый поход · обучение',solo:'Одиночная игра',hotseat:'Игра вдвоём',online:'Новая онлайн-комната',editor:'Редактор карт'};
 function mainMenu(){
  $('startMenu').hidden=false;$('startSetup').hidden=true;
+ refreshStoryMenu();
  let saved=false;try{saved=!!localStorage.getItem('georgrand10')}catch(e){}
  $('resume').disabled=!saved;$('saveAvailability').textContent=saved?'Есть сохранённая партия.':'Сохранений пока нет.';
 }
 function openSetup(mode){
- setupMode=mode;setupStage=0;
+ setupMode=mode;setupStage=0;previewPeople();renderHeroCards();
  $('startMenu').hidden=true;$('startSetup').hidden=false;
- $('scenarioChoice').disabled=mode==='tutorial';
+ $('scenarioChoice').disabled=mode==='tutorial'||mode==='story';
  $('difficulty').disabled=mode==='tutorial';
  $('scenarioChoice').value=mode==='editor'?'auto':'forest';
  $('difficulty').value=mode==='tutorial'?'0.75':'1';
@@ -2761,8 +2896,8 @@ function showSetupStage(){
  $('setupPeople').hidden=setupStage!==0;$('setupHero').hidden=setupStage!==1;$('setupMap').hidden=setupStage!==2;
  $('setupDifficulty').hidden=setupStage!==2;$('setupNext').hidden=setupStage===2;$('startGame').hidden=setupStage!==2;
  $('setupNext').textContent=setupStage===0?'Выбрать героя →':'Выбрать карту →';
- $('startGame').textContent=setupMode==='tutorial'?'Начать обучение':setupMode==='editor'?'Открыть редактор':setupMode==='online'?'Создать комнату':'Начать поход';
- if(setupStage===2)renderScenarioPreview();
+ $('startGame').textContent=setupMode==='story'?'Начать кампанию':setupMode==='tutorial'?'Начать обучение':setupMode==='editor'?'Открыть редактор':setupMode==='online'?'Создать комнату':'Начать поход';
+ if(setupStage===2){renderScenarioPreview();storyOverview();}
  window.scrollTo?.({top:0,behavior:'instant'});
 }
 function renderScenarioPreview(){
@@ -2783,18 +2918,19 @@ function renderScenarioPreview(){
  for(const [i,p] of (capitals||[]).entries()){ctx.fillStyle=i===0?'#f4d18c':'#d7c8b3';ctx.beginPath();ctx.arc((p[0]+.5)*dx,(p[1]+.5)*dy,5,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#282921';ctx.lineWidth=1.5;ctx.stroke()}
  $('scenarioPreviewTitle').textContent=name;
  $('scenarioPreviewDetails').textContent=cols+' × '+rows+' клеток · '+count+' королевств';
- $('scenarioGoal').textContent=setupMode==='tutorial'?'Восемь учебных заданий, затем обычный поход.':setupMode==='editor'?'Измени местность и объекты, затем сохрани карту.':'Цель: захватить столицы остальных королевств.';
- $('setupSummary').textContent='Народ: '+PEOPLES[racePick()].name+' · Герой: '+selectedHero.name+' · Армия: 8 бойцов';
+ $('scenarioGoal').textContent=setupMode==='story'?'Глава 1: восстанови экономику и захвати ресурсы.':setupMode==='tutorial'?'Восемь учебных заданий, затем обычный поход.':setupMode==='editor'?'Измени местность и объекты, затем сохрани карту.':'Цель: захватить столицы остальных королевств.';
+ $('setupSummary').textContent='Народ: '+PEOPLES[racePick()].name+' · Герой: '+selectedHero.name+' · Армия: '+(setupMode==='story'?storyChapters[0].troops:8)+' бойцов';
 }
 function startSelectedMode(){
  const mode=setupMode;
+ if(mode==='story'){if(storySaveData()&&!confirm('Начать новую кампанию? Предыдущее сохранение кампании будет заменено.'))return;storyStart(0,{hero:selectedHero.id,race:racePick(),difficulty:Number($('difficulty').value)||1,cleared:[]});return;}
  newGame({tutorial:mode==='tutorial'});
  if(!state)return;
  if(mode==='editor')toggleEditor();
  if(mode==='hotseat'&&setupSeats())render();
  if(mode==='online')createRoom();
 }
-$('modeTutorial').onclick=()=>openSetup('tutorial');$('modeSolo').onclick=()=>openSetup('solo');
+$('modeStory').onclick=()=>openSetup('story');$('modeTutorial').onclick=()=>openSetup('tutorial');$('modeSolo').onclick=()=>openSetup('solo');
 $('modeHotseat').onclick=()=>openSetup('hotseat');$('modeOnline').onclick=()=>openSetup('online');$('modeEditor').onclick=()=>openSetup('editor');
 $('setupNext').onclick=()=>{setupStage=Math.min(2,setupStage+1);showSetupStage()};
 $('setupBack').onclick=()=>{if(setupStage===0)mainMenu();else{setupStage--;showSetupStage()}};
@@ -2802,7 +2938,8 @@ $('scenarioChoice').onchange=renderScenarioPreview;
 $('startGame').onclick=startSelectedMode;
 $('returnMenu').onclick=()=>{
  if(online||battle||marching)return showToast('Сначала заверши текущее действие.');
- if(!confirm('Вернуться в главное меню? Несохранённые изменения будут потеряны.'))return;
+ if(!confirm(storyActive()?'Сохранить кампанию и вернуться в главное меню?':'Вернуться в главное меню? Несохранённые изменения будут потеряны.'))return;
+ if(storyActive()&&!storyCheckpoint())return;
  if(editorMode)toggleEditor();
  closeCity();state=null;plan=null;
  $('gameScreen').classList.remove('active');$('heroSelect').classList.add('active');

@@ -51,7 +51,7 @@ function drawEnemyHeroes(){
  }
 }
 function encounterEnemy(){
- if(battle||editorMode||state.lost||state.won)return false;
+ if(battle||editorMode||state.lost||state.won||storyGrace())return false;
  const k=state.kingdoms.find(k=>k.ai&&k.alive&&enemyCell(k)===here());
  if(!k)return false;
  if($('cityModal').classList.contains('open'))closeCity();
@@ -59,6 +59,7 @@ function encounterEnemy(){
  startBattle(state.playerPos,{enemyHero:true,kingdom:k.id});return true;
 }
 function campaignResult(){
+ if(storyActive()){storyCheck();return;}
  if(state.seats){const rivals=state.seats.filter(s=>s.playerKingdomId!==state.playerKingdomId);if(rivals.every(s=>!kingdomById(s.playerKingdomId)?.alive)){state.won=true;showToast('Победа над соперником!')}return;}
  if(state.kingdoms.every(k=>!k.ai||!k.alive)){state.won=true;showToast('Победа! Все вражеские столицы взяты.')}
 }
