@@ -1043,3 +1043,45 @@ body:has(#cityModal.open){overflow:hidden}
  body:has(#gameScreen.active #mobileRoster:not([hidden])) #toast{bottom:calc(116px + env(safe-area-inset-bottom))}
  body:has(#gameScreen.active #mobileRoster:not([hidden])):has(#gameScreen.active #mobileQuick:not([hidden])) #toast{bottom:calc(164px + env(safe-area-inset-bottom))}
 }
+
+/* 4.4.1: startup is independent of CSS, images and script downloads. */
+.startup-status{padding:9px 12px;border:1px solid #aa8d57;border-radius:6px;color:#ffe1a0;background:#1a2e26;margin:0 0 9px;font:14px/1.35 system-ui}
+.startup-status a{color:#ffe7b0;font-weight:700}
+.startup-status[hidden],#launchOverlay[hidden]{display:none!important}
+.quick-start{width:100%;margin:0 0 15px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:60px;text-align:center;padding:9px;font-size:19px}
+.quick-start small{font:12px system-ui;color:#302713}
+#launchOverlay{position:fixed;inset:0;z-index:100;background:#081713c9;display:grid;place-items:center}
+#launchOverlay>div{max-width:90%;padding:22px;border-radius:10px;border:1px solid #c5a36d;background:#132b22;display:grid;gap:9px;text-align:center;color:#ffdfa4}
+#launchOverlay span{font-size:13px;color:#ddd1b7}
+[inert]{pointer-events:none;user-select:none}
+.gg-dialog-fallback dialog:not([open]){display:none!important}
+.gg-dialog-fallback dialog[open]{display:block;position:fixed;inset:0;max-height:90%;overflow:auto;margin:auto;z-index:70;box-shadow:0 0 0 100vmax #04100ddd}
+#mapWorld.simple-terrain .terrain-cell{background:#849052;border:0}
+#mapWorld.simple-terrain .terrain-cell.forest{background:#365c3b}
+#mapWorld.simple-terrain .terrain-cell.mountain{background:#8c887f}
+#mapWorld.simple-terrain .terrain-cell.road{background:#c1a67b}
+#mapWorld.simple-terrain .terrain-cell.water{background:#3e7186}
+#mapWorld.simple-terrain .terrain-cell.swamp{background:#687b60}
+#mapWorld.simple-terrain .terrain-cell.snow{background:#dce1dc}
+#mapWorld.simple-terrain .terrain-cell.cave{background:#555465}
+#mapWorld.simple-terrain .terrain-cell.unexplored-cell{background:#182923}
+@media(max-width:760px),(max-width:1000px) and (pointer:coarse){
+ body.gg-menu header{display:none!important}
+ body.gg-menu main{padding:0}
+ body.gg-setup #heroSelect .start-banner{display:none}
+ body.gg-setup #heroSelect{padding-bottom:calc(118px + env(safe-area-inset-bottom))}
+ body.gg-setup .start-footer{position:fixed;z-index:20;bottom:0;left:0;right:0;width:100%;border-top:1px solid #af9461;padding:8px 12px calc(9px + env(safe-area-inset-bottom));box-sizing:border-box;background:#0d211d}
+ .start-banner{min-height:126px;padding:13px 15px;align-items:center}
+ .start-banner-copy>div{display:none}
+ .quick-start{min-height:58px;margin-bottom:10px}
+ #startSetup .start-buttons button{min-height:48px}
+ #startSetup .start-section{scroll-margin-bottom:130px}
+ #heroSelect #startMenu .mode-card:not(.compact){min-height:94px}
+ #heroSelect #startMenu .mode-card.compact{min-height:65px}
+ body.gg-menu #heroSelect{min-height:100vh;min-height:100svh}
+}
+@media(max-height:500px) and (orientation:landscape) and (pointer:coarse){
+ body.gg-setup .start-footer{display:flex;align-items:center}
+ body.gg-setup .start-footer label{width:auto;flex:0 1 36%}
+ body.gg-setup .start-buttons{flex:1}
+}

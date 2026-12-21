@@ -142,7 +142,7 @@ function newGame(options={}){
   roster:[{id:selectedHero.id,pos:startNode.id,troops:8,hp:100,artifacts:[]}],
   nodes:Object.fromEntries(NODES.map(n=>[n.id,{owner:null,guard:n.guard||0,garrison:0,found:false}])),playerHp:100,terrain:[...mapTerrain]};
  setupKingdoms();state.difficulty=Number($('difficulty').value)||1;startJourney(true);if(options.tutorial)initTutorial();if(options.story)storyInit(options.story);
- $('heroSelect').classList.remove('active');$('gameScreen').classList.add('active');$('resources').hidden=false;$('gameTools').hidden=false;
+ document.body.classList.remove('gg-menu','gg-setup');$('heroSelect').classList.remove('active');$('gameScreen').classList.add('active');$('resources').hidden=false;$('gameTools').hidden=false;
  $('log').innerHTML='';log(`${heroById(state.hero).name} начинает путь через ${currentMapName}.`);
  render();setMapDimensions(GRID_COLS,GRID_ROWS);requestAnimationFrame(centerHero);
 }
@@ -185,11 +185,12 @@ function setMapDimensions(cols,rows){
  $('terrainLayer').style.gridTemplateRows=`repeat(${GRID_ROWS},100px)`;
 }
 function renderTerrain(){
- paintAtlas();
+ const painted=paintAtlas();
+ $('mapWorld').classList.toggle('simple-terrain',painted===false);
  const layer=$('terrainLayer');layer.inert=!editorMode;layer.innerHTML='';
  if(mapTerrain.length>1000)return;
  for(let i=0;i<GRID_COLS*GRID_ROWS;i++){
-  const cell=document.createElement('button');cell.type='button';cell.className='terrain-cell '+(mapTerrain[i]||'plain');
+  const cell=document.createElement('button');cell.type='button';cell.className='terrain-cell '+(mapTerrain[i]||'plain')+(!editorMode&&state.explored&&!state.explored[i]?' unexplored-cell':'');
   const t=TERRAIN[mapTerrain[i]]||TERRAIN.plain;cell.innerHTML=`<span aria-hidden="true">${t.icon}</span>`;
   cell.setAttribute('aria-label',`Клетка ${i+1}: ${t.label}`);
   cell.onclick=()=>editorCellClick(i);layer.append(cell);
@@ -979,10 +980,10 @@ function endDay(){
 function writeGameSave(key){if(state.roster?.[state.activeIndex]){state.roster[state.activeIndex].pos=state.playerPos;state.roster[state.activeIndex].troops=state.troops;state.roster[state.activeIndex].hp=state.playerHp}syncPlayerKingdom();state.terrain=[...mapTerrain];localStorage.setItem(key,JSON.stringify({state,map:mapData()}));}
 function saveGame(){try{writeGameSave(storyActive()?STORY_SAVE:'georgrand10');showToast('Сохранение записано в этом браузере.')}catch(e){showToast('Не удалось записать сохранение.')}}
 function loadGame(remoteSave=null){
- const raw=remoteSave&&typeof remoteSave==='object'&&remoteSave.state?JSON.stringify(remoteSave):localStorage.getItem(storyActive()?STORY_SAVE:'georgrand10');if(!raw){showToast('Сохранение не найдено.');return}
- try{const saved=JSON.parse(raw);state=saved.state||saved;if(saved.map){const data=validateMapData(saved.map);NODES=JSON.parse(JSON.stringify(data.nodes));NODES.filter(n=>n.type==='town').forEach((n,i)=>{if(!PEOPLES[n.people])n.people=i%6});setMapDimensions(data.grid?.columns||14,data.grid?.rows||9);mapTerrain=Array.isArray(data.terrain)&&data.terrain.length===GRID_COLS*GRID_ROWS?[...data.terrain]:Array(GRID_COLS*GRID_ROWS).fill('plain');worldSettings={...worldSettings,...(data.settings||{})};currentMapName=data.name||'Моя карта'}else{currentMapName='Моя карта';if(Array.isArray(state.terrain)&&state.terrain.length===126)mapTerrain=[...state.terrain]}$('mapNameInput').value=currentMapName;selectedHero=heroById(state.hero);state.roster=state.roster||[{id:state.hero,pos:state.playerPos,troops:state.troops,hp:state.playerHp,artifacts:[]}];state.activeIndex=state.activeIndex||0;
+ try{const raw=remoteSave&&typeof remoteSave==='object'&&remoteSave.state?JSON.stringify(remoteSave):localStorage.getItem(storyActive()?STORY_SAVE:'georgrand10');if(!raw){showToast('Сохранение не найдено.');return}
+ const saved=JSON.parse(raw);state=saved.state||saved;if(saved.map){const data=validateMapData(saved.map);NODES=JSON.parse(JSON.stringify(data.nodes));NODES.filter(n=>n.type==='town').forEach((n,i)=>{if(!PEOPLES[n.people])n.people=i%6});setMapDimensions(data.grid?.columns||14,data.grid?.rows||9);mapTerrain=Array.isArray(data.terrain)&&data.terrain.length===GRID_COLS*GRID_ROWS?[...data.terrain]:Array(GRID_COLS*GRID_ROWS).fill('plain');worldSettings={...worldSettings,...(data.settings||{})};currentMapName=data.name||'Моя карта'}else{currentMapName='Моя карта';if(Array.isArray(state.terrain)&&state.terrain.length===126)mapTerrain=[...state.terrain]}$('mapNameInput').value=currentMapName;selectedHero=heroById(state.hero);state.roster=state.roster||[{id:state.hero,pos:state.playerPos,troops:state.troops,hp:state.playerHp,artifacts:[]}];state.activeIndex=state.activeIndex||0;
  if(!state.kingdoms||!state.kingdoms.length){setupKingdoms()}else{state.playerKingdomId=state.playerKingdomId||state.kingdoms[0].id;state.playerCapitalId=state.playerCapitalId||state.kingdoms[0].capitalId;const pk=playerKingdom();if(pk){state.gold=pk.gold;state.wood=pk.wood;state.crystal=pk.crystal}}
- $('heroSelect').classList.remove('active');$('gameScreen').classList.add('active');$('resources').hidden=false;$('gameTools').hidden=false;actionNode=null;settleMap();startJourney(false);log('Сохранение загружено.');render();requestAnimationFrame(centerHero);showToast('Партия восстановлена.')}catch(e){showToast('Не удалось загрузить сохранение.')}
+ document.body.classList.remove('gg-menu','gg-setup');$('heroSelect').classList.remove('active');$('gameScreen').classList.add('active');$('resources').hidden=false;$('gameTools').hidden=false;actionNode=null;settleMap();startJourney(false);log('Сохранение загружено.');render();requestAnimationFrame(centerHero);showToast('Партия восстановлена.')}catch(e){showToast('Не удалось загрузить сохранение.')}
 }
 function help(){showToast('Перетаскивай карту мышью или пальцем. Используй +/− или колесо для масштаба. У каждого королевства есть своя столица, цвет, казна и армия. Каждый день фракции получают доход, нанимают бойцов и борются за шахты. В редакторе можно создавать собственные карты.')}
 $('startGame').onclick=newGame;$('endDay').onclick=endDay;$('saveBtn').onclick=saveGame;$('loadBtn').onclick=loadGame;$('mapHelp').onclick=help;
@@ -1053,7 +1054,10 @@ renderHeroCards();
 
 // assets/atlas.js
 // Local map artwork. Seeded details stay fixed between turns.
-function paintAtlas(){paintMapAtlas()}
+function paintAtlas(){
+ try{return paintMapAtlas()!==false}
+ catch(e){$('atlas').dataset.key='';console.warn('Georgrand: simplified terrain',e);return false}
+}
 function layoutAtlas(){
  const box=$('mapCanvas');
  box.style.aspectRatio=WORLD_W+'/'+WORLD_H;
@@ -1291,7 +1295,7 @@ function drawRoutes(){
  const canvas=$('fog');
  const scale=Math.max(1,Math.ceil(Math.max(WORLD_W,WORLD_H)/2400)),w=Math.ceil(WORLD_W/scale),h=Math.ceil(WORLD_H/scale);
  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;canvas.style.width=WORLD_W+'px';canvas.style.height=WORLD_H+'px'}
- const ctx=canvas.getContext('2d');
+ const ctx=canvas.getContext('2d');if(!ctx){$('mapWorld').classList.add('simple-terrain');return}
  ctx.setTransform(1/scale,0,0,1/scale,0,0);ctx.clearRect(0,0,WORLD_W,WORLD_H);
  if(editorMode)return;
  const hidden=new Path2D();
@@ -1315,7 +1319,7 @@ function drawRoutes(){
 }
 function miniMap(){
  if(!state?.explored||editorMode)return;
- const m=$('miniMap'),ctx=m.getContext('2d'),w=m.width/GRID_COLS,h=m.height/GRID_ROWS;
+ const m=$('miniMap'),ctx=m.getContext('2d'),w=m.width/GRID_COLS,h=m.height/GRID_ROWS;if(!ctx)return;
  const colors=currentStoryMap()?.palette||{water:'#528fa5',forest:'#255642',mountain:'#806f60',road:'#e7ca82',swamp:'#617448',plain:'#9fa96d',snow:'#dde0d7',cave:'#59606e'};
  mapTerrain.forEach((t,i)=>{
   ctx.fillStyle=state.explored[i]?colors[t]:'#081b20';
@@ -1915,11 +1919,18 @@ if(typeof document!=='undefined'&&typeof Image!=='undefined'){
   if(target?.classList?.contains('unit-art'))target.closest('.unit-sprite')?.classList.remove('unit-ready');
  },true);
 }
+const pendingCreaturePacks=new Set();
+function requestCreaturePack(name){
+ if(pendingCreaturePacks.has(name)||!document.head?.appendChild)return;
+ pendingCreaturePacks.add(name);
+ const script=document.createElement('script');script.async=true;script.src='assets/illustrations-'+name+'.js?v=3.5';
+ document.head.appendChild(script);
+}
 function creature(code){
  const s=species(code),slot=s.tier-1,col=slot%4,row=Math.floor(slot/4);
  const cls='person unit-sprite'+(s.veteran?' veteran':'')+(s.tier===4?' winged':'')+(s.tier===7?' elite-unit':'');
  const insignia=s.veteran?'<g class="veteran-insignia" stroke-linejoin="round"><path d="M75 5L88 8 96 5 94 18 86 23 77 18Z" fill="#222b32" stroke="#f6ce77" stroke-width="1.5"/><path d="M79 12L86 8 93 12M79 17L86 13 93 17" fill="none" stroke="#fce2a4" stroke-width="2"/></g>':'';
- const name=creatureAtlases[s.race],embedded=globalThis.GEORGRAND_ART?.[name]?.[slot];
+ const name=creatureAtlases[s.race],embedded=globalThis.GEORGRAND_ART?.[name]?.[slot];if(!embedded&&typeof document!=='undefined')requestCreaturePack(name);
  const fallback=basicFigure(s.race*3+([1,3,6].includes(s.tier)?0:s.ranged?1:2)).replace('class="person"','class="unit-fallback" width="100" height="100"');
  // Single, self-contained sprite eliminates a separate image request and SVG viewport clipping.
  // If an illustration script was unavailable, use the public atlas and the same vector fallback.
@@ -2985,7 +2996,11 @@ const mapWorldSlots={portal:0,port:1,quest:2,forest:3,mountain:4,snow:5,swamp:6,
 const mapColors={plain:'#68764b',road:'#68764b',forest:'#344c35',mountain:'#70685c',water:'#305963',swamp:'#4b5943',snow:'#b5bfc0',cave:'#464b51'};
 const terrainMaterialSlots={plain:0,forest:1,mountain:2,water:3,swamp:4,snow:5,road:6,cave:7,shore:8};
 let landscapeAtlas=null,materialAtlas=null,groundAtlas=null,storyLandscapeAtlas=null,reliefAtlas=null;
-function refreshMapArt(){if(state){$('atlas').dataset.key='';paintMapAtlas()}}
+let artRefreshQueued=false;
+function refreshMapArt(){
+ if(!state||artRefreshQueued)return;
+ artRefreshQueued=true;requestAnimationFrame(()=>{artRefreshQueued=false;if(!state)return;$('atlas').dataset.key='';const ok=paintAtlas();$('mapWorld').classList.toggle('simple-terrain',!ok);});
+}
 if(typeof Image!=='undefined'){
  for(const [name,path] of [['legacy','assets/map-world.webp?v=3.5'],['materials','assets/terrain-materials.webp?v=3.7'],['ground','assets/terrain-wilderness.webp?v=3.7'],['story','assets/terrain-campaign.webp?v=4.1'],['relief','assets/terrain-relief.webp?v=4.3.1']]){
   const art=new Image();art.onload=refreshMapArt;art.src=path;
@@ -3015,7 +3030,7 @@ function materialPattern(ctx,kind){
  if(cache)return ctx.createPattern(cache,'repeat');
  // Mirrored repeat removes the seams of non-tileable hand-painted samples.
  const tile=document.createElement('canvas');tile.width=640;tile.height=640;
- const t=tile.getContext('2d'),size=320,unit=materialAtlas.naturalWidth/3;
+ const t=tile.getContext('2d'),size=320,unit=materialAtlas.naturalWidth/3;if(!t)return null;
  for(let y=0;y<2;y++)for(let x=0;x<2;x++){
   t.save();t.translate(x*size+(x?size:0),y*size+(y?size:0));t.scale(x?-1:1,y?-1:1);
   t.drawImage(materialAtlas,(slot%3)*unit+2,Math.floor(slot/3)*unit+2,unit-4,unit-4,0,0,size,size);t.restore();
@@ -3055,10 +3070,10 @@ function paintMapAtlas(){
  const storyTheme=currentStoryMap(),theme=mapVisualTheme(),canvas=$('atlas'),ready=atlasReady(landscapeAtlas),materials=atlasReady(materialAtlas),wilderness=atlasReady(groundAtlas),storyArt=atlasReady(storyLandscapeAtlas),relief=atlasReady(reliefAtlas);
  const key=[WORLD_W,WORLD_H,mapTerrain.join(','),currentMapName,storyTheme?.name,worldSettings.scenario,ready,materials,wilderness,storyArt,relief].join('/');
  if(canvas.dataset.key===key)return;canvas.dataset.key=key;
- const w=WORLD_W,h=WORLD_H,scale=Math.max(1,Math.ceil(Math.max(w,h)/3200));
+ const w=WORLD_W,h=WORLD_H,limit=window.matchMedia?.('(pointer: coarse)').matches?2100:3200,scale=Math.max(1,Math.ceil(Math.max(w,h)/limit));
  canvas.width=Math.ceil(w/scale);canvas.height=Math.ceil(h/scale);
  canvas.style.width=w+'px';canvas.style.height=h+'px';
- const ctx=canvas.getContext('2d');ctx.scale(1/scale,1/scale);
+ const ctx=canvas.getContext('2d');if(!ctx){canvas.dataset.key='';return false}ctx.scale(1/scale,1/scale);
  const rand=mapRand;
  function oval(x,y,a,b,color){ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(x,y,a,b,0,0,Math.PI*2);ctx.fill()}
  function sprite(slot,old,x,y,size,flip=false,storySlot=-1){
@@ -3103,7 +3118,7 @@ function paintMapAtlas(){
  function paintBiome(kind,path){
   const pattern=materialPattern(ctx,kind);
   if(!layer||!pattern){ctx.fillStyle=mapColors[kind]||mapColors.plain;ctx.fill(path);return;}
-  const m=layer.getContext('2d');m.setTransform(1,0,0,1,0,0);m.globalCompositeOperation='source-over';m.clearRect(0,0,layer.width,layer.height);
+  const m=layer.getContext('2d');if(!m){ctx.fillStyle=mapColors[kind]||mapColors.plain;ctx.fill(path);return}m.setTransform(1,0,0,1,0,0);m.globalCompositeOperation='source-over';m.clearRect(0,0,layer.width,layer.height);
   m.scale(1/scale,1/scale);m.filter='blur('+Math.max(1,(kind==='water'?2:12)/scale)+'px)';m.fillStyle='#fff';m.fill(path);m.filter='none';
   m.globalCompositeOperation='source-in';m.fillStyle=pattern;m.fillRect(0,0,w,h);m.globalCompositeOperation='source-over';
   ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(layer,0,0);ctx.restore();
@@ -3448,7 +3463,7 @@ function currentStoryMap(){
  const c=storyMaps[worldSettings.storyMap];return c&&c.name===currentMapName?c:null;
 }
 function drawStoryPreview(canvas,id){
- const c=storyMaps[id],ctx=canvas.getContext('2d'),terrain=storyMapTerrain(id),w=canvas.width,h=canvas.height,dx=w/c.cols,dy=h/c.rows;
+ const c=storyMaps[id],ctx=canvas.getContext('2d'),terrain=storyMapTerrain(id),w=canvas.width,h=canvas.height,dx=w/c.cols,dy=h/c.rows;if(!ctx)return;
  ctx.clearRect(0,0,w,h);
  for(let i=0;i<terrain.length;i++){
   const t=terrain[i],x=i%c.cols*dx,y=Math.floor(i/c.cols)*dy;ctx.fillStyle=c.palette[t];ctx.fillRect(x,y,dx+1,dy+1);
@@ -3598,6 +3613,7 @@ $('resumeStory').onclick=()=>{const saved=storySaveData();if(saved)loadGame(save
 let setupMode='solo',setupStage=0;
 const setupNames={story:'Кампания · Расколотая корона',tutorial:'Первый поход · обучение',solo:'Одиночная игра',hotseat:'Игра вдвоём',online:'Новая онлайн-комната',editor:'Редактор карт'};
 function mainMenu(){
+ document.body.classList.add('gg-menu');document.body.classList.remove('gg-setup');
  $('startMenu').hidden=false;$('startSetup').hidden=true;
  refreshStoryMenu();
  let saved=false;try{saved=!!localStorage.getItem('georgrand10')}catch(e){}
@@ -3605,6 +3621,7 @@ function mainMenu(){
 }
 function openSetup(mode){
  setupMode=mode;setupStage=0;previewPeople();renderHeroCards();
+ document.body.classList.add('gg-menu','gg-setup');$('setupError').hidden=true;
  $('startMenu').hidden=true;$('startSetup').hidden=false;
  $('scenarioChoice').disabled=mode==='tutorial'||mode==='story';
  $('difficulty').disabled=mode==='tutorial';
@@ -3621,7 +3638,7 @@ function showSetupStage(){
  $('setupNext').textContent=setupStage===0?'Выбрать героя →':'Выбрать карту →';
  $('startGame').textContent=setupMode==='story'?'Начать кампанию':setupMode==='tutorial'?'Начать обучение':setupMode==='editor'?'Открыть редактор':setupMode==='online'?'Создать комнату':'Начать поход';
  if(setupStage===2){renderScenarioPreview();storyOverview();}
- window.scrollTo?.({top:0,behavior:'instant'});
+ window.scrollTo?.(0,0);
 }
 function renderScenarioPreview(){
  previewScenario();
@@ -3638,9 +3655,10 @@ function renderScenarioPreview(){
   }
  }catch(e){}
  if(!terrain){cols=28;rows=18;capitals=BASE_NODES.filter(n=>n.id==='town'||n.id==='enemycamp').map(n=>[Math.floor(n.x*cols/100),Math.floor(n.y*rows/100)]);count=capitals.length;terrain=Array.from({length:cols*rows},(_,i)=>ridgeTerrain(i%cols,Math.floor(i/cols)));}
- const w=canvas.width||420,h=canvas.height||250,dx=w/cols,dy=h/rows;
+ if(ctx){const w=canvas.width||420,h=canvas.height||250,dx=w/cols,dy=h/rows;
  for(let i=0;i<terrain.length;i++){ctx.fillStyle=mapColors[terrain[i]]||mapColors.plain;ctx.fillRect(i%cols*dx,Math.floor(i/cols)*dy,dx+1,dy+1)}
  for(const [i,p] of (capitals||[]).entries()){ctx.fillStyle=i===0?'#f4d18c':'#d7c8b3';ctx.beginPath();ctx.arc((p[0]+.5)*dx,(p[1]+.5)*dy,5,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#282921';ctx.lineWidth=1.5;ctx.stroke()}
+ }
  $('scenarioPreviewTitle').textContent=name;
  $('scenarioPreviewDetails').textContent=cols+' × '+rows+' клеток · '+count+' королевств';
  $('scenarioGoal').textContent=setupMode==='story'?'Глава 1: восстанови экономику и захвати ресурсы.':setupMode==='tutorial'?'Восемь учебных заданий, затем обычный поход.':setupMode==='editor'?'Измени местность и объекты, затем сохрани карту.':'Цель: захватить столицы остальных королевств.';
@@ -3660,7 +3678,23 @@ $('modeHotseat').onclick=()=>openSetup('hotseat');$('modeOnline').onclick=()=>op
 $('setupNext').onclick=()=>{setupStage=Math.min(2,setupStage+1);showSetupStage()};
 $('setupBack').onclick=()=>{if(setupStage===0)mainMenu();else{setupStage--;showSetupStage()}};
 $('scenarioChoice').onchange=renderScenarioPreview;
-$('startGame').onclick=startSelectedMode;
+let launchPending=false;
+function launchMode(){
+ if(launchPending)return;
+ launchPending=true;$('setupError').hidden=true;$('launchOverlay').hidden=false;
+ requestAnimationFrame(()=>requestAnimationFrame(()=>{
+  try{startSelectedMode();}
+  catch(e){
+   console.error('Georgrand launch failed',e);
+   // Restore the setup panel, without touching saved games.
+   $('heroSelect').classList.add('active');$('gameScreen').classList.remove('active');$('resources').hidden=true;$('gameTools').hidden=true;
+   document.body.classList.add('gg-menu','gg-setup');
+   $('setupError').textContent='Не удалось открыть карту. Попробуй начать ещё раз или выбери другую карту.';$('setupError').hidden=false;
+  }finally{launchPending=false;$('launchOverlay').hidden=true;}
+ }));
+}
+$('startGame').onclick=launchMode;
+$('quickStart').onclick=()=>{openSetup('tutorial');setupStage=2;showSetupStage();launchMode();};
 $('returnMenu').onclick=()=>{
  if(online||battle||marching)return showToast('Сначала заверши текущее действие.');
  if(!confirm(storyActive()?'Сохранить кампанию и вернуться в главное меню?':'Вернуться в главное меню? Несохранённые изменения будут потеряны.'))return;

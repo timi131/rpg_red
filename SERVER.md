@@ -62,3 +62,28 @@ python3 tests/server_test.py
 Дополнительный браузерный тест: установите Playwright и его Chromium,
 запустите сервер и выполните `node tests/smoke.cjs`. При необходимости
 укажите путь к установленному Chromium переменной CHROMIUM_PATH.
+
+### Сборка автономной страницы
+
+После изменений в исходных `assets/game-*.js`, других модулях, CSS или
+`index.template.html` необходимо пересобрать обе публичные точки входа:
+
+```bash
+node tests/build-core.cjs
+node tests/build-entry.cjs
+node tests/build-core.cjs --check
+node tests/build-entry.cjs --check
+```
+
+`index.html` и `play-4.4.1.html` содержат встроенные CSS, игровую логику и
+портреты. Отдельные иллюстрации существ и ландшафта загружаются без блокировки
+начала игры. Обе страницы используют общие сохранения в рамках одного домена.
+Сервер разрешает только хеши встроенных скриптов в CSP, не включая
+неограниченный inline JavaScript.
+
+Тест мобильного запуска, в том числе с заблокированными отдельными ресурсами:
+
+```bash
+node tests/startup.cjs
+node tests/mobile.cjs
+```

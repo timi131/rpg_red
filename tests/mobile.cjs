@@ -58,7 +58,7 @@ const assert=require('node:assert/strict');
  assert.deepEqual(errors,[]);console.log('PASS phone',size);await page.close();
  }
  const desktop=await browser.newPage({viewport:{width:1280,height:800}});
- await desktop.goto('http://127.0.0.1:8080/');await desktop.locator('#modeSolo').click();await desktop.locator('#setupNext').click();await desktop.locator('#setupNext').click();await desktop.locator('#startGame').click();
+ await desktop.goto('http://127.0.0.1:8080/');await desktop.locator('#modeSolo').click();await desktop.locator('#setupNext').click();await desktop.locator('#setupNext').click();await desktop.locator('#startGame').click();await desktop.locator('#gameScreen.active').waitFor();
  assert.ok(await desktop.locator('#gameTools #endDay').isVisible());assert.ok(await desktop.locator('#side #profileOpen').isVisible());assert.equal(await desktop.locator('#mobileDock').isVisible(),false);
  await desktop.setViewportSize({width:390,height:844});assert.ok(await desktop.locator('#mobileDock #endDay').isVisible());
  await desktop.setViewportSize({width:1280,height:800});assert.ok(await desktop.locator('#gameTools #endDay').isVisible());assert.equal(await desktop.locator('#side #actionBox').count(),1);

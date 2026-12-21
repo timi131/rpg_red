@@ -141,7 +141,7 @@ function newGame(options={}){
   roster:[{id:selectedHero.id,pos:startNode.id,troops:8,hp:100,artifacts:[]}],
   nodes:Object.fromEntries(NODES.map(n=>[n.id,{owner:null,guard:n.guard||0,garrison:0,found:false}])),playerHp:100,terrain:[...mapTerrain]};
  setupKingdoms();state.difficulty=Number($('difficulty').value)||1;startJourney(true);if(options.tutorial)initTutorial();if(options.story)storyInit(options.story);
- $('heroSelect').classList.remove('active');$('gameScreen').classList.add('active');$('resources').hidden=false;$('gameTools').hidden=false;
+ document.body.classList.remove('gg-menu','gg-setup');$('heroSelect').classList.remove('active');$('gameScreen').classList.add('active');$('resources').hidden=false;$('gameTools').hidden=false;
  $('log').innerHTML='';log(`${heroById(state.hero).name} начинает путь через ${currentMapName}.`);
  render();setMapDimensions(GRID_COLS,GRID_ROWS);requestAnimationFrame(centerHero);
 }
@@ -184,11 +184,12 @@ function setMapDimensions(cols,rows){
  $('terrainLayer').style.gridTemplateRows=`repeat(${GRID_ROWS},100px)`;
 }
 function renderTerrain(){
- paintAtlas();
+ const painted=paintAtlas();
+ $('mapWorld').classList.toggle('simple-terrain',painted===false);
  const layer=$('terrainLayer');layer.inert=!editorMode;layer.innerHTML='';
  if(mapTerrain.length>1000)return;
  for(let i=0;i<GRID_COLS*GRID_ROWS;i++){
-  const cell=document.createElement('button');cell.type='button';cell.className='terrain-cell '+(mapTerrain[i]||'plain');
+  const cell=document.createElement('button');cell.type='button';cell.className='terrain-cell '+(mapTerrain[i]||'plain')+(!editorMode&&state.explored&&!state.explored[i]?' unexplored-cell':'');
   const t=TERRAIN[mapTerrain[i]]||TERRAIN.plain;cell.innerHTML=`<span aria-hidden="true">${t.icon}</span>`;
   cell.setAttribute('aria-label',`Клетка ${i+1}: ${t.label}`);
   cell.onclick=()=>editorCellClick(i);layer.append(cell);

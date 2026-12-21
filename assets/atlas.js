@@ -1,5 +1,8 @@
 // Local map artwork. Seeded details stay fixed between turns.
-function paintAtlas(){paintMapAtlas()}
+function paintAtlas(){
+ try{return paintMapAtlas()!==false}
+ catch(e){$('atlas').dataset.key='';console.warn('Georgrand: simplified terrain',e);return false}
+}
 function layoutAtlas(){
  const box=$('mapCanvas');
  box.style.aspectRatio=WORLD_W+'/'+WORLD_H;

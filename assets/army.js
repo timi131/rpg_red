@@ -55,11 +55,18 @@ if(typeof document!=='undefined'&&typeof Image!=='undefined'){
   if(target?.classList?.contains('unit-art'))target.closest('.unit-sprite')?.classList.remove('unit-ready');
  },true);
 }
+const pendingCreaturePacks=new Set();
+function requestCreaturePack(name){
+ if(pendingCreaturePacks.has(name)||!document.head?.appendChild)return;
+ pendingCreaturePacks.add(name);
+ const script=document.createElement('script');script.async=true;script.src='assets/illustrations-'+name+'.js?v=3.5';
+ document.head.appendChild(script);
+}
 function creature(code){
  const s=species(code),slot=s.tier-1,col=slot%4,row=Math.floor(slot/4);
  const cls='person unit-sprite'+(s.veteran?' veteran':'')+(s.tier===4?' winged':'')+(s.tier===7?' elite-unit':'');
  const insignia=s.veteran?'<g class="veteran-insignia" stroke-linejoin="round"><path d="M75 5L88 8 96 5 94 18 86 23 77 18Z" fill="#222b32" stroke="#f6ce77" stroke-width="1.5"/><path d="M79 12L86 8 93 12M79 17L86 13 93 17" fill="none" stroke="#fce2a4" stroke-width="2"/></g>':'';
- const name=creatureAtlases[s.race],embedded=globalThis.GEORGRAND_ART?.[name]?.[slot];
+ const name=creatureAtlases[s.race],embedded=globalThis.GEORGRAND_ART?.[name]?.[slot];if(!embedded&&typeof document!=='undefined')requestCreaturePack(name);
  const fallback=basicFigure(s.race*3+([1,3,6].includes(s.tier)?0:s.ranged?1:2)).replace('class="person"','class="unit-fallback" width="100" height="100"');
  // Single, self-contained sprite eliminates a separate image request and SVG viewport clipping.
  // If an illustration script was unavailable, use the public atlas and the same vector fallback.

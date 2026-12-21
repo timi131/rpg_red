@@ -204,7 +204,7 @@ function drawRoutes(){
  const canvas=$('fog');
  const scale=Math.max(1,Math.ceil(Math.max(WORLD_W,WORLD_H)/2400)),w=Math.ceil(WORLD_W/scale),h=Math.ceil(WORLD_H/scale);
  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;canvas.style.width=WORLD_W+'px';canvas.style.height=WORLD_H+'px'}
- const ctx=canvas.getContext('2d');
+ const ctx=canvas.getContext('2d');if(!ctx){$('mapWorld').classList.add('simple-terrain');return}
  ctx.setTransform(1/scale,0,0,1/scale,0,0);ctx.clearRect(0,0,WORLD_W,WORLD_H);
  if(editorMode)return;
  const hidden=new Path2D();
@@ -228,7 +228,7 @@ function drawRoutes(){
 }
 function miniMap(){
  if(!state?.explored||editorMode)return;
- const m=$('miniMap'),ctx=m.getContext('2d'),w=m.width/GRID_COLS,h=m.height/GRID_ROWS;
+ const m=$('miniMap'),ctx=m.getContext('2d'),w=m.width/GRID_COLS,h=m.height/GRID_ROWS;if(!ctx)return;
  const colors=currentStoryMap()?.palette||{water:'#528fa5',forest:'#255642',mountain:'#806f60',road:'#e7ca82',swamp:'#617448',plain:'#9fa96d',snow:'#dde0d7',cave:'#59606e'};
  mapTerrain.forEach((t,i)=>{
   ctx.fillStyle=state.explored[i]?colors[t]:'#081b20';

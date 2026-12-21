@@ -2,6 +2,7 @@
 let setupMode='solo',setupStage=0;
 const setupNames={story:'Кампания · Расколотая корона',tutorial:'Первый поход · обучение',solo:'Одиночная игра',hotseat:'Игра вдвоём',online:'Новая онлайн-комната',editor:'Редактор карт'};
 function mainMenu(){
+ document.body.classList.add('gg-menu');document.body.classList.remove('gg-setup');
  $('startMenu').hidden=false;$('startSetup').hidden=true;
  refreshStoryMenu();
  let saved=false;try{saved=!!localStorage.getItem('georgrand10')}catch(e){}
@@ -9,6 +10,7 @@ function mainMenu(){
 }
 function openSetup(mode){
  setupMode=mode;setupStage=0;previewPeople();renderHeroCards();
+ document.body.classList.add('gg-menu','gg-setup');$('setupError').hidden=true;
  $('startMenu').hidden=true;$('startSetup').hidden=false;
  $('scenarioChoice').disabled=mode==='tutorial'||mode==='story';
  $('difficulty').disabled=mode==='tutorial';
@@ -25,7 +27,7 @@ function showSetupStage(){
  $('setupNext').textContent=setupStage===0?'Выбрать героя →':'Выбрать карту →';
  $('startGame').textContent=setupMode==='story'?'Начать кампанию':setupMode==='tutorial'?'Начать обучение':setupMode==='editor'?'Открыть редактор':setupMode==='online'?'Создать комнату':'Начать поход';
  if(setupStage===2){renderScenarioPreview();storyOverview();}
- window.scrollTo?.({top:0,behavior:'instant'});
+ window.scrollTo?.(0,0);
 }
 function renderScenarioPreview(){
  previewScenario();
@@ -42,9 +44,10 @@ function renderScenarioPreview(){
   }
  }catch(e){}
  if(!terrain){cols=28;rows=18;capitals=BASE_NODES.filter(n=>n.id==='town'||n.id==='enemycamp').map(n=>[Math.floor(n.x*cols/100),Math.floor(n.y*rows/100)]);count=capitals.length;terrain=Array.from({length:cols*rows},(_,i)=>ridgeTerrain(i%cols,Math.floor(i/cols)));}
- const w=canvas.width||420,h=canvas.height||250,dx=w/cols,dy=h/rows;
+ if(ctx){const w=canvas.width||420,h=canvas.height||250,dx=w/cols,dy=h/rows;
  for(let i=0;i<terrain.length;i++){ctx.fillStyle=mapColors[terrain[i]]||mapColors.plain;ctx.fillRect(i%cols*dx,Math.floor(i/cols)*dy,dx+1,dy+1)}
  for(const [i,p] of (capitals||[]).entries()){ctx.fillStyle=i===0?'#f4d18c':'#d7c8b3';ctx.beginPath();ctx.arc((p[0]+.5)*dx,(p[1]+.5)*dy,5,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#282921';ctx.lineWidth=1.5;ctx.stroke()}
+ }
  $('scenarioPreviewTitle').textContent=name;
  $('scenarioPreviewDetails').textContent=cols+' × '+rows+' клеток · '+count+' королевств';
  $('scenarioGoal').textContent=setupMode==='story'?'Глава 1: восстанови экономику и захвати ресурсы.':setupMode==='tutorial'?'Восемь учебных заданий, затем обычный поход.':setupMode==='editor'?'Измени местность и объекты, затем сохрани карту.':'Цель: захватить столицы остальных королевств.';
@@ -64,7 +67,23 @@ $('modeHotseat').onclick=()=>openSetup('hotseat');$('modeOnline').onclick=()=>op
 $('setupNext').onclick=()=>{setupStage=Math.min(2,setupStage+1);showSetupStage()};
 $('setupBack').onclick=()=>{if(setupStage===0)mainMenu();else{setupStage--;showSetupStage()}};
 $('scenarioChoice').onchange=renderScenarioPreview;
-$('startGame').onclick=startSelectedMode;
+let launchPending=false;
+function launchMode(){
+ if(launchPending)return;
+ launchPending=true;$('setupError').hidden=true;$('launchOverlay').hidden=false;
+ requestAnimationFrame(()=>requestAnimationFrame(()=>{
+  try{startSelectedMode();}
+  catch(e){
+   console.error('Georgrand launch failed',e);
+   // Restore the setup panel, without touching saved games.
+   $('heroSelect').classList.add('active');$('gameScreen').classList.remove('active');$('resources').hidden=true;$('gameTools').hidden=true;
+   document.body.classList.add('gg-menu','gg-setup');
+   $('setupError').textContent='Не удалось открыть карту. Попробуй начать ещё раз или выбери другую карту.';$('setupError').hidden=false;
+  }finally{launchPending=false;$('launchOverlay').hidden=true;}
+ }));
+}
+$('startGame').onclick=launchMode;
+$('quickStart').onclick=()=>{openSetup('tutorial');setupStage=2;showSetupStage();launchMode();};
 $('returnMenu').onclick=()=>{
  if(online||battle||marching)return showToast('Сначала заверши текущее действие.');
  if(!confirm(storyActive()?'Сохранить кампанию и вернуться в главное меню?':'Вернуться в главное меню? Несохранённые изменения будут потеряны.'))return;

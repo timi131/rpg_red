@@ -1,4 +1,5 @@
 """Private, asynchronous two-player rooms backed by SQLite."""
+import base64
 import hashlib
 import json
 import os
@@ -96,8 +97,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.respond(404, {"error": "room"})
             return self.respond(200, {"seat": seat, "rev": row[2], "turn": row[3], "save": json.loads(row[4])})
         path = self.path.split("?", 1)[0]
-        if path in ("/", "/index.html"):
-            file = ROOT / "index.html"
+        if path in ("/", "/index.html", "/play-4.4.1.html"):
+            file = ROOT / ("play-4.4.1.html" if path == "/play-4.4.1.html" else "index.html")
         elif re.fullmatch(r"/assets/[a-zA-Z0-9_.-]+\.(?:js|css|png|jpg|webp|svg)", path):
             file = ROOT / path.lstrip("/")
         else:
@@ -110,7 +111,14 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(data)))
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
-        self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'")
+        # Permit only the exact, generated inline scripts; keep all other restrictions.
+        script_policy = "'self'"
+        if file.suffix == ".html":
+            self.send_header("Cache-Control", "no-cache")
+            for script in re.findall(rb"<script>(.*?)</script>", data, re.DOTALL):
+                digest64 = base64.b64encode(hashlib.sha256(script).digest()).decode("ascii")
+                script_policy += " 'sha256-" + digest64 + "'"
+        self.send_header("Content-Security-Policy", "default-src 'self'; script-src " + script_policy + "; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'")
         self.end_headers()
         self.wfile.write(data)
 

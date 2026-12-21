@@ -140,7 +140,7 @@ function currentStoryMap(){
  const c=storyMaps[worldSettings.storyMap];return c&&c.name===currentMapName?c:null;
 }
 function drawStoryPreview(canvas,id){
- const c=storyMaps[id],ctx=canvas.getContext('2d'),terrain=storyMapTerrain(id),w=canvas.width,h=canvas.height,dx=w/c.cols,dy=h/c.rows;
+ const c=storyMaps[id],ctx=canvas.getContext('2d'),terrain=storyMapTerrain(id),w=canvas.width,h=canvas.height,dx=w/c.cols,dy=h/c.rows;if(!ctx)return;
  ctx.clearRect(0,0,w,h);
  for(let i=0;i<terrain.length;i++){
   const t=terrain[i],x=i%c.cols*dx,y=Math.floor(i/c.cols)*dy;ctx.fillStyle=c.palette[t];ctx.fillRect(x,y,dx+1,dy+1);

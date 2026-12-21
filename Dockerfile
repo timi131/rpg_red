@@ -1,6 +1,6 @@
 FROM python:3.12-slim
 WORKDIR /app
-COPY index.html server.py ./
+COPY index.html play-4.4.1.html server.py ./
 COPY assets ./assets
 RUN useradd --uid 10001 --create-home game && mkdir /data && chown game:game /data
 USER 10001
