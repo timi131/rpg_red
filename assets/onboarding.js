@@ -30,6 +30,8 @@ function showSetupStage(){
 function renderScenarioPreview(){
  previewScenario();
  const id=$('scenarioChoice').value,cfg=scenarios[id],canvas=$('scenarioPreview'),ctx=canvas.getContext('2d');
+ $('scenarioSelector').hidden=setupMode==='story';
+ if(setupMode==='story'){const map=storyChapters[0].map,c=storyMaps[map];drawStoryPreview(canvas,map);$('scenarioPreviewTitle').textContent=c.name;$('scenarioPreviewDetails').textContent=c.cols+' × '+c.rows+' клеток · '+c.towns.filter(t=>!t[4]).length+' королевства';$('scenarioGoal').textContent=c.description;$('setupSummary').textContent='Народ: '+PEOPLES[racePick()].name+' · Герой: '+selectedHero.name+' · Армия: '+storyChapters[0].troops+' бойцов';return;}
  let cols=cfg?.cols,rows=cfg?.rows,terrain,capitals=cfg?.capitals,name=cfg?.name||'Белый Кряж',count=cfg?.kingdoms||3;
  if(cfg)terrain=Array.from({length:cols*rows},(_,i)=>scenarioTerrain(id,i%cols,Math.floor(i/cols),cols,rows,capitals));
  else if(id==='auto')try{

@@ -145,7 +145,14 @@ assert.equal(storyGoals()[0].done,true);
 assert.equal(state.won,false);saveGame();loadGame();assert.equal(storyGoals()[0].done,true);
 function winStoryNode(id){state.playerPos=id;render();startBattle(id);finishBattle(true);}
 for(let i=0;i<storyChapters.length;i++){
- assert.equal(state.story.chapter,i);assert.equal(homeRace(),4);assert.equal(state.hero,'adelin');assert.equal(state.story.result,null);
+ assert.equal(state.story.chapter,i);assert.equal(currentMapName,storyMaps[storyChapters[i].map].name);
+ const cfg=storyMaps[storyChapters[i].map];assert.equal(GRID_COLS,cfg.cols);assert.equal(GRID_ROWS,cfg.rows);
+ assert.equal(state.kingdoms.length,cfg.towns.filter(t=>!t[4]).length);
+ assert.equal(new Set(NODES.map(square)).size,NODES.length);
+ assert.ok(NODES.every(n=>traversable(square(n))&&findPath(here(),square(n),false)!==null),'all campaign landmarks reachable '+cfg.name);
+ assert.ok(NODES.every(n=>mapArtSpec(n)!==null),'all landmarks illustrated');
+ assert.deepEqual(mapTerrain,storyMapTerrain(storyChapters[i].map));
+ assert.equal(homeRace(),4);assert.equal(state.hero,'adelin');assert.equal(state.story.result,null);
  for(const g of storyGoals()){
   if(g.key==='market'||g.done)continue;
   if(g.key==='capitals'){for(const k of state.kingdoms.filter(k=>k.id!==state.playerKingdomId))winStoryNode(k.capitalId);}
@@ -153,11 +160,21 @@ for(let i=0;i<storyChapters.length;i++){
  }
  assert.equal(state.story.result,'won');assert.equal(state.won,true);assert.equal(storySaveData().state.story.result,'won');assert.equal(state.story.cleared.length,i+1);
  loadGame();assert.equal(state.story.result,'won');
- if(i<storyChapters.length-1){storyAdvance();assert.equal(state.won,false);assert.equal(currentMapName,scenarios[storyChapters[i+1].map].name);}
+ if(i<storyChapters.length-1){storyAdvance();assert.equal(state.won,false);assert.equal(currentMapName,storyMaps[storyChapters[i+1].map].name);}
 }
 assert.equal($('storyFinish').hidden,false);assert.equal(localStorage.getItem('georgrand10'),ordinary);
 storyStart(1,{hero:'adelin',race:4,difficulty:1,cleared:[0]});state.lost=true;render();assert.equal(state.story.result,'lost');storyRetry();assert.equal(state.story.result,null);assert.equal(state.story.chapter,1);assert.equal(state.lost,false);assert.deepEqual(state.story.cleared,[0]);
+assert.equal(new Set(Object.values(storyMaps).map(c=>c.name)).size,4);
+assert.ok(Object.keys(storyMaps).every(k=>!scenarios[k]));
+assert.equal($('storyUpgrade').hidden,true);
+const mapBefore=mapTerrain.join(',');saveGame();loadGame();assert.equal(mapTerrain.join(','),mapBefore);assert.ok(currentStoryMap());
 console.log('PASS four story chapters, real construction/battle/collection objectives, independent saves, grace, advance, retry, race continuity');
+// An in-progress 4.0 campaign keeps its old world until the player requests the new map.
+$('scenarioChoice').value='frost';newGame();storyInit({chapter:1,hero:'adelin',race:4,difficulty:1,cleared:[0]});render();
+assert.equal(currentStoryMap(),null);assert.equal($('storyUpgrade').hidden,false);saveGame();loadGame();
+assert.equal(currentMapName,scenarios.frost.name);assert.equal($('storyUpgrade').hidden,false);
+$('storyUpgrade').onclick();assert.equal(currentMapName,storyMaps.pass.name);assert.equal(state.story.chapter,1);assert.deepEqual(state.story.cleared,[0]);assert.equal($('storyUpgrade').hidden,true);
+console.log('PASS old campaign can opt into new geography without losing completed chapter list');
 state=null;loadGame();assert.equal(storyActive(),false);assert.equal($('storyPanel').hidden,true);
 $('scenarioChoice').value='auto';newGame();setupSeats();console.log('SNAPSHOT_READY');`,ctx);
 fs.writeFileSync('/tmp/georgrand-snapshot.json',vm.runInContext('JSON.stringify(snapshot())',ctx));

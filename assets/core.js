@@ -123,7 +123,7 @@ function renderKingdomPanel(){
 }
 function newGame(options={}){
  if(typeof online!=='undefined'&&online)return;
- loadSavedMapTemplate();assignPeoples();settleMap();
+ if(options.story)loadStoryMap(storyChapters[options.story.chapter].map);else loadSavedMapTemplate();assignPeoples();settleMap();
  const startNode=getNode('town')||NODES[0],enemyNode=getNode('enemycamp')||NODES[NODES.length-1];
  state={hero:selectedHero.id,day:1,gold:150,wood:3,crystal:2,troops:8,playerPos:startNode.id,enemyPos:enemyNode.id,enemyStrength:9,moves:2,enemyMoves:1,wall:false,won:false,lost:false,spellUsed:false,enemyTarget:null,activeIndex:0,
   roster:[{id:selectedHero.id,pos:startNode.id,troops:8,hp:100,artifacts:[]}],
@@ -1176,7 +1176,7 @@ function drawRoutes(){
 function miniMap(){
  if(!state?.explored||editorMode)return;
  const m=$('miniMap'),ctx=m.getContext('2d'),w=m.width/GRID_COLS,h=m.height/GRID_ROWS;
- const colors={water:'#528fa5',forest:'#255642',mountain:'#806f60',road:'#e7ca82',swamp:'#617448',plain:'#9fa96d',snow:'#dde0d7'};
+ const colors=currentStoryMap()?.palette||{water:'#528fa5',forest:'#255642',mountain:'#806f60',road:'#e7ca82',swamp:'#617448',plain:'#9fa96d',snow:'#dde0d7',cave:'#59606e'};
  mapTerrain.forEach((t,i)=>{
   ctx.fillStyle=state.explored[i]?colors[t]:'#081b20';
   ctx.fillRect(col(i)*w,row(i)*h,w+1,h+1);
@@ -2483,12 +2483,12 @@ const mapResourceSlots={gold:0,wood:1,crystal:2,chest:3,artifact:4,ruins:5,villa
 const mapWorldSlots={portal:0,port:1,quest:2,forest:3,mountain:4,snow:5,swamp:6,road:7,cave:8};
 const mapColors={plain:'#68764b',road:'#68764b',forest:'#344c35',mountain:'#70685c',water:'#305963',swamp:'#4b5943',snow:'#b5bfc0',cave:'#464b51'};
 const terrainMaterialSlots={plain:0,forest:1,mountain:2,water:3,swamp:4,snow:5,road:6,cave:7,shore:8};
-let landscapeAtlas=null,materialAtlas=null,groundAtlas=null;
+let landscapeAtlas=null,materialAtlas=null,groundAtlas=null,storyLandscapeAtlas=null;
 function refreshMapArt(){if(state){$('atlas').dataset.key='';paintMapAtlas()}}
 if(typeof Image!=='undefined'){
- for(const [name,path] of [['legacy','assets/map-world.webp?v=3.5'],['materials','assets/terrain-materials.webp?v=3.7'],['ground','assets/terrain-wilderness.webp?v=3.7']]){
+ for(const [name,path] of [['legacy','assets/map-world.webp?v=3.5'],['materials','assets/terrain-materials.webp?v=3.7'],['ground','assets/terrain-wilderness.webp?v=3.7'],['story','assets/terrain-campaign.webp?v=4.1']]){
   const art=new Image();art.onload=refreshMapArt;art.src=path;
-  if(name==='legacy')landscapeAtlas=art;else if(name==='materials')materialAtlas=art;else groundAtlas=art;
+  if(name==='legacy')landscapeAtlas=art;else if(name==='materials')materialAtlas=art;else if(name==='ground')groundAtlas=art;else storyLandscapeAtlas=art;
  }
 }
 const atlasReady=art=>!!art?.complete&&art.naturalWidth>0;
@@ -2541,8 +2541,8 @@ function renderMapObject(n,icon){
  return !!spec||!!art;
 }
 function paintMapAtlas(){
- const canvas=$('atlas'),ready=atlasReady(landscapeAtlas),materials=atlasReady(materialAtlas),wilderness=atlasReady(groundAtlas);
- const key=[WORLD_W,WORLD_H,mapTerrain.join(','),currentMapName,ready,materials,wilderness].join('/');
+ const theme=currentStoryMap(),canvas=$('atlas'),ready=atlasReady(landscapeAtlas),materials=atlasReady(materialAtlas),wilderness=atlasReady(groundAtlas),storyArt=atlasReady(storyLandscapeAtlas);
+ const key=[WORLD_W,WORLD_H,mapTerrain.join(','),currentMapName,theme?.name,ready,materials,wilderness,storyArt].join('/');
  if(canvas.dataset.key===key)return;canvas.dataset.key=key;
  const w=WORLD_W,h=WORLD_H,scale=Math.max(1,Math.ceil(Math.max(w,h)/3200));
  canvas.width=Math.ceil(w/scale);canvas.height=Math.ceil(h/scale);
@@ -2550,10 +2550,11 @@ function paintMapAtlas(){
  const ctx=canvas.getContext('2d');ctx.scale(1/scale,1/scale);
  const rand=mapRand;
  function oval(x,y,a,b,color){ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(x,y,a,b,0,0,Math.PI*2);ctx.fill()}
- function sprite(slot,old,x,y,size,flip=false){
-  const art=wilderness?groundAtlas:ready?landscapeAtlas:null;
+ function sprite(slot,old,x,y,size,flip=false,storySlot=-1){
+  const special=theme&&storyArt&&storySlot>=0;
+  const art=special?storyLandscapeAtlas:wilderness?groundAtlas:ready?landscapeAtlas:null;
   if(!art)return false;
-  const i=wilderness?slot:old,unit=art.naturalWidth/3;
+  const i=special?storySlot:wilderness?slot:old,unit=art.naturalWidth/3;
   ctx.save();ctx.translate(x+(flip?size:0),y);if(flip)ctx.scale(-1,1);
   ctx.drawImage(art,(i%3)*unit,Math.floor(i/3)*unit,unit,unit,0,0,size,size);ctx.restore();return true;
  }
@@ -2576,7 +2577,7 @@ function paintMapAtlas(){
  // One continuous texture per biome, with irregular shared borders and soft land transitions.
  for(let i=0;i<mapTerrain.length;i++){
   const kind=wet[i]?'water':mapTerrain[i]==='road'?'plain':mapTerrain[i],x=col(i),y=row(i);
-  if(kind!=='plain'){
+  if(kind!=='plain'||theme){
    const path=biomes[kind]||(biomes[kind]=new Path2D());appendTerrainPolygon(path,x,y);
   }
   if(wet[i]){
@@ -2598,9 +2599,25 @@ function paintMapAtlas(){
  }
  for(const kind of ['forest','mountain','swamp','snow','cave'])if(biomes[kind])paintBiome(kind,biomes[kind]);
  if(biomes.water)paintBiome('water',biomes.water);
+ if(theme){
+  // Colorize the actual biome polygons without covering the painted materials.
+  // Broad physical features remain identical to the movement grid.
+  ctx.save();ctx.globalCompositeOperation='color';ctx.globalAlpha=.48;
+  for(const [kind,path] of Object.entries(biomes)){ctx.fillStyle=theme.palette[kind]||mapColors[kind];ctx.fill(path);}
+  ctx.restore();
+  if(biomes.water){
+   ctx.save();ctx.clip(biomes.water);ctx.lineCap='round';
+   for(let y=28;y<h;y+=58)for(let x=28;x<w;x+=105){
+    const i=Math.floor(x/105)+Math.floor(y/58)*89,r=rand(i,181),u=x+(r-.5)*68,v=y+(rand(i,182)-.5)*35;
+    ctx.strokeStyle=theme.water;ctx.globalAlpha=.08+r*.15;ctx.lineWidth=1.6+r*1.6;
+    ctx.beginPath();ctx.moveTo(u-13-r*20,v);ctx.quadraticCurveTo(u,v-5,u+19+r*30,v);ctx.stroke();
+   }
+   ctx.restore();
+  }
+ }
  ctx.lineCap='round';ctx.lineJoin='round';
  if(biomes.water){
-  for(const [width,color] of [[13,'#6d6a53'],[7,'#a69b73'],[2,'#8ba69d']]){ctx.lineWidth=width;ctx.strokeStyle=color;ctx.stroke(shore);}
+  for(const [width,color] of [[13,'#6d6a53'],[7,theme?.palette.road||'#a69b73'],[2,theme?.water||'#8ba69d']]){ctx.lineWidth=width;ctx.strokeStyle=color;ctx.stroke(shore);}
  }
  // Low-frequency tonal changes give broad hills and valleys rather than individual tinted squares.
  for(let y=0;y<h;y+=380)for(let x=0;x<w;x+=380){
@@ -2624,7 +2641,7 @@ function paintMapAtlas(){
   }
  }
  // Narrow winding dirt roads with a soft shoulder and material texture.
- for(const [width,color] of [[20,'#514b3d60'],[15,'#827458'],[10,materialPattern(ctx,'road')||'#a58e63'],[2,'#c4ac7440']]){ctx.lineWidth=width;ctx.strokeStyle=color;ctx.stroke(road);}
+ for(const [width,color] of [[20,'#514b3d60'],[15,theme?.palette.road||'#827458'],[10,materialPattern(ctx,'road')||theme?.palette.road||'#a58e63'],[2,'#c4ac7440']]){ctx.lineWidth=width;ctx.strokeStyle=color;ctx.stroke(road);}
  for(const [x,y,horizontal] of bridges){
   ctx.save();ctx.translate(x+50,y+50);if(!horizontal)ctx.rotate(Math.PI/2);
   ctx.fillStyle='#443a30';ctx.fillRect(-51,-14,102,28);
@@ -2644,15 +2661,34 @@ function paintMapAtlas(){
   else if(kind==='plain'&&r>.87){slot=7;old=7;size=38+rand(i,12)*20;}
   if(slot<0)continue;
   const px=x+(100-size)/2+(rand(i,50)-.5)*26,py=y+(100-size)/2+(rand(i,51)-.5)*23;
-  plants.push({slot,old,x:px,y:py,size,flip:rand(i,61)>.5,kind,cx:x,cy:y});
+  let storySlot=-1;
+  if(theme&&storyArt){
+   const id=worldSettings.storyMap;
+   if(id==='valley')storySlot=kind==='forest'?0:kind==='mountain'?1:kind==='plain'?2:-1;
+   else if(id==='pass')storySlot=kind==='forest'?3:kind==='mountain'?4:kind==='snow'?5:-1;
+   else if(id==='delta')storySlot=kind==='forest'||kind==='swamp'?6:kind==='mountain'?1:-1;
+   else if(id==='caldera')storySlot=kind==='mountain'?7:kind==='cave'?8:kind==='forest'?6:-1;
+   if(storySlot>=0){size*=kind==='plain'?1.1:1.13;}
+  }
+  plants.push({slot,old,x:px,y:py,size,flip:rand(i,61)>.5,kind,cx:x,cy:y,storySlot});
   if(kind==='forest'&&wilderness&&scale<=2&&rand(i,93)>.48){
-   const s=55+rand(i,94)*22;plants.push({slot:(slot+1)%3,old:3,x:x+rand(i,95)*43-7,y:y+rand(i,96)*38+16,size:s,flip:rand(i,97)>.5,kind,cx:x,cy:y});
+   const s=55+rand(i,94)*22;plants.push({slot:(slot+1)%3,old:3,x:x+rand(i,95)*43-7,y:y+rand(i,96)*38+16,size:s,flip:rand(i,97)>.5,kind,cx:x,cy:y,storySlot});
   }
  }
  plants.sort((a,b)=>a.y+a.size-b.y-b.size);
- for(const p of plants)if(!sprite(p.slot,p.old,p.x,p.y,p.size,p.flip))fallback(p.kind,p.cx,p.cy);
+ for(const p of plants)if(!sprite(p.slot,p.old,p.x,p.y,p.size,p.flip,p.storySlot))fallback(p.kind,p.cx,p.cy);
  // Atmospheric color grade unifies ground, roads and sprites.
- ctx.fillStyle='#1b281b13';ctx.fillRect(0,0,w,h);
+ ctx.fillStyle=theme?.grade||'#1b281b13';ctx.fillRect(0,0,w,h);
+ if(theme){
+  // Restrained geographic names help the player navigate rather than repeat
+  // decorative UI labels; they sit below the fog and interactive pins.
+  for(const [name,x,y,angle] of theme.labels){
+   ctx.save();ctx.translate((x+.5)*100,(y+.5)*100);ctx.rotate(angle);
+   ctx.font='italic 600 42px Georgia, serif';ctx.textAlign='center';ctx.textBaseline='middle';
+   ctx.lineJoin='round';ctx.lineWidth=5;ctx.strokeStyle='#17211eb0';ctx.strokeText(name,0,0);
+   ctx.fillStyle='#e2d9bdc9';ctx.fillText(name,0,0);ctx.restore();
+  }
+ }
 }
 
 // assets/riders.js
@@ -2743,14 +2779,170 @@ function placeKingdomFlag(container,owner){
 // The same standards are shown when selecting a people, before the world is created.
 raceButtons.forEach((b,i)=>b.append(makeHeraldicFlag(HERALDRY[i],PEOPLES[i].name)));
 
+// assets/story-maps.js
+// Authored campaign geography. Coordinates, landmarks and road networks are
+// independent of the reusable free-play scenarios.
+const storyMaps={
+ valley:{
+  name:'Долина Медной реки',cols:32,rows:22,type:'continent',
+  description:'Небольшое пограничье: извилистая река, осенние дубравы, поля и один укреплённый мост.',
+  palette:{plain:'#a99b62',forest:'#59613a',mountain:'#81715b',water:'#325d60',swamp:'#777f53',road:'#d2b37e',snow:'#c9c4a4',cave:'#585047'},
+  grade:'#ac7b3b14',water:'#b2d8ca',labels:[['Медная река',20,13,-.65],['Янтарная дубрава',9,7,-.12],['Тракт караванов',13,17,0],['Северные уступы',23,2,0]],
+  towns:[['town','Оплот караванов',6,17],['enemycamp','Крепость на переправе',26,5],['valley_haven','Прибрежная слобода',15,12,true]],
+  nodes:[
+   ['valley_gold','gold','Рудник Медного берега',9,15,2],['valley_wood','wood','Янтарная лесопилка',5,13,2],['valley_chest','chest','Брошенный обоз',10,18,0],
+   ['valley_tower','tower','Дозор Медной реки',15,9,3],['valley_village','village','Мельничный хутор',10,10,3],['valley_crystal','crystal','Жила у старого моста',24,10,4],
+   ['valley_ruins','ruins','Сгоревшая таможня',22,7,5],['valley_camp','camp','Лагерь наёмников',27,15,6],['valley_othergold','gold','Рудник Семи ключей',27,8,4],
+   ['valley_otherwood','wood','Северный лесной двор',29,4,3],['valley_quest','quest','Станция землемеров',13,19,0],['valley_artifact','artifact','Камень хранителя',3,8,4]
+  ],
+  roads:[[[6,17],[6,15],[9,15]],[[6,17],[10,18],[13,19]],[[6,15],[5,13]],[[6,15],[9,12],[10,10],[13,9],[15,9],[19,9],[22,7],[26,5],[29,4]],[[10,10],[8,8],[3,8]],[[13,9],[15,12],[13,19]],[[22,7],[24,10],[27,8],[26,5]],[[24,10],[27,15]]],
+  targets:{gold:'valley_gold',wood:'valley_wood'}
+ },
+ pass:{
+  name:'Перевал Белого Ветра',cols:30,rows:26,type:'continent',
+  description:'Высокогорное ущелье с узким заснеженным серпантином, ледниковым озером и крепостями на отдельных плато.',
+  palette:{plain:'#857e72',forest:'#4c6460',mountain:'#687b88',water:'#335766',swamp:'#597779',road:'#b6ad98',snow:'#dce4e1',cave:'#68707d'},
+  grade:'#648cbb21',water:'#c5e8f1',labels:[['Хребет Белого Ветра',10,5,-.4],['Ледяное зеркало',21,15,0],['Змеиный подъём',12,13,-.55],['Долина дозорных',5,24,0]],
+  towns:[['town','Нижние Ворота',5,22],['enemycamp','Северная застава',25,5],['pass_east','Форт над ледником',24,21]],
+  nodes:[
+   ['pass_tower','tower','Башня ледяного дозора',8,18,4],['pass_ruins','ruins','Руины древнего союза',16,8,7],
+   ['pass_gold','gold','Старая серебряная штольня',4,19,3],['pass_wood','wood','Лесной приют',3,23,3],['pass_chest','chest','Сани пропавшей партии',10,15,0],
+   ['pass_crystal','crystal','Ледяные самоцветы',19,6,6],['pass_camp','camp','Пограничный лагерь',22,8,6],['pass_artifact','artifact','Обелиск Севера',12,4,5],
+   ['pass_village','village','Посёлок у ледника',21,23,3],['pass_gold_e','gold','Штольня ледника',26,19,5],['pass_wood_e','wood','Лес на склоне',26,7,3],
+   ['pass_quest','quest','Приют следопытов',13,11,0],['pass_port','port','Ледниковая пристань',17,17,0]
+  ],
+  roads:[[[5,22],[6,20],[8,18],[8,16],[10,15],[13,11],[16,8],[19,6],[22,8],[25,5],[26,7]],[[5,22],[3,23]],[[6,20],[4,19]],[[16,8],[14,6],[12,4]],[[13,11],[15,14],[17,17],[17,21],[21,23],[24,21],[26,19]],[[22,8],[27,11],[27,16],[26,19]]],
+  targets:{tower:'pass_tower',ruins:'pass_ruins'}
+ },
+ delta:{
+  name:'Острова Утонувшего города',cols:36,rows:24,type:'archipelago',
+  description:'Затопленная дельта: острова, тростниковые лагуны, каменные дамбы и древний город посреди воды.',
+  palette:{plain:'#8b9870',forest:'#3c6950',mountain:'#707d6f',water:'#214b59',swamp:'#536e53',road:'#aa9b78',snow:'#b1c5ba',cave:'#485d58'},
+  grade:'#3b837b1d',water:'#a7cbb9',labels:[['Тростниковый залив',8,7,-.2],['Затопленные площади',17,10,0],['Серебряные протоки',27,12,0],['Остров святого огня',23,3,0]],
+  towns:[['town','Южная гавань',5,17],['enemycamp','Мыс Седых волн',30,5],['delta_east','Тростниковый бастион',30,19],['delta_city','Утонувший город',17,12,true]],
+  nodes:[
+   ['delta_artifact','artifact','Алтарь расколотой короны',23,5,7],['delta_gold','gold','Монетный двор на отмели',8,18,4],['delta_wood','wood','Тростниковая верфь',4,13,3],
+   ['delta_chest','chest','Груз затонувшей баржи',11,14,0],['delta_port','port','Причал Зелёной воды',7,14,0],['delta_ruins','ruins','Затопленный акведук',15,8,6],
+   ['delta_tower','tower','Маяк Семи проток',20,15,4],['delta_crystal','crystal','Жемчужный грот',26,17,6],['delta_camp','camp','Стан речных разбойников',31,15,7],
+   ['delta_gold_n','gold','Северный монетный двор',32,7,5],['delta_wood_e','wood','Восточная верфь',33,20,3],['delta_village','village','Рыбацкий остров',11,5,3],['delta_quest','quest','Картографы дельты',14,17,0]
+  ],
+  roads:[[[5,17],[7,14],[11,14],[14,14],[14,12],[17,12],[20,12],[20,15],[23,15],[26,17],[30,19],[33,20]],[[5,17],[8,18]],[[7,14],[4,13]],[[14,14],[14,17]],[[17,12],[17,8],[15,8],[11,8],[11,5]],[[17,8],[20,8],[20,5],[23,5],[26,5],[30,5],[32,7]],[[26,17],[29,17],[31,15],[30,19]],[[30,5],[30,9],[30,12],[30,15],[31,15]]],
+  targets:{free:'delta_city',artifact:'delta_artifact'}
+ },
+ caldera:{
+  name:'Котловина Пепельной короны',cols:38,rows:26,type:'continent',
+  description:'Кольцо чёрных гор вокруг тёмного озера, расколотые каменные ворота, кристаллические поля и пять держав.',
+  palette:{plain:'#786f5f',forest:'#4c574b',mountain:'#5e5861',water:'#272f49',swamp:'#5d5765',road:'#b8a47f',snow:'#b9b1b2',cave:'#4d495b'},
+  grade:'#7d536822',water:'#b8a2d0',labels:[['Внутреннее море',19,13,0],['Кольцо обсидиана',19,3,0],['Пепельные гряды',9,12,-.7],['Кристальные поля',28,14,.2],['Южный коронный тракт',18,23,0]],
+  towns:[['town','Последняя цитадель',6,21],['enemycamp','Башни Обсидиана',5,5],['caldera_n','Корона Севера',18,4],['caldera_e','Кристальный бастион',31,6],['caldera_s','Пепельная твердыня',30,22]],
+  nodes:[
+   ['caldera_gold','gold','Южная золотая жила',9,22,4],['caldera_wood','wood','Мёртвая роща',4,18,3],['caldera_chest','chest','Казна старого гарнизона',9,18,0],
+   ['caldera_tower','tower','Ворота Пепельного кольца',12,18,5],['caldera_ruins','ruins','Обломки Великой Короны',18,20,8],
+   ['caldera_crystal','crystal','Кристаллы Внутреннего моря',25,17,7],['caldera_artifact','artifact','Пьедестал последней печати',26,9,9],
+   ['caldera_camp','camp','Стражи разлома',12,8,8],['caldera_free','town','Вольная крепь Искр',26,21,8,true],
+   ['caldera_gold_n','gold','Северная шахта',17,7,5],['caldera_gold_e','gold','Жила Кристальных башен',33,9,6],['caldera_wood_n','wood','Роща у северных ворот',7,3,4],
+   ['caldera_crystal_n','crystal','Сердце обсидиана',11,3,7],['caldera_tower_e','tower','Башня Разлома',29,12,5],['caldera_cave','cave','Вход в древний свод',22,6,0],['caldera_quest','quest','Последний архив',15,23,0]
+  ],
+  roads:[[[6,21],[9,22],[15,23],[18,23],[18,20],[22,22],[26,21],[30,22]],[[6,21],[4,18],[4,13],[5,8],[5,5],[7,3],[11,3],[18,4],[22,6],[26,5],[31,6],[33,9],[34,15],[30,22]],[[9,22],[9,18],[12,18],[18,20]],[[5,8],[9,8],[12,8],[14,7],[17,7],[18,4]],[[22,6],[26,9],[29,12],[29,15],[25,17],[26,21]],[[29,12],[33,9]],[[12,18],[10,15],[10,12],[12,8]]],
+  targets:{}
+ }
+};
+function storyNoise(x,y){return Math.sin(x*.61+y*.28)+.7*Math.cos(x*.27-y*.71)+.3*Math.sin(x*1.67+y*1.33)}
+function ellipseAt(x,y,cx,cy,rx,ry){return ((x-cx)/rx)**2+((y-cy)/ry)**2}
+function routeDistance(x,y,points){
+ let d=Infinity;
+ for(let i=1;i<points.length;i++){
+  const [ax,ay]=points[i-1],[bx,by]=points[i],dx=bx-ax,dy=by-ay,t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy||1)));
+  d=Math.min(d,Math.hypot(x-ax-t*dx,y-ay-t*dy));
+ }return d;
+}
+function storyTerrainAt(id,x,y){
+ const noise=storyNoise(x,y),c=storyMaps[id];
+ if(id==='valley'){
+  const river=routeDistance(x,y,[[19,-2],[16,5],[19,12],[23,18],[23,24]]);
+  if(river<.85+.22*Math.sin(y*.6))return 'water';
+  if(y<3&&x>12||ellipseAt(x,y,1,7,4.2,9)<1||ellipseAt(x,y,31,20,3.8,5)<1)return 'mountain';
+  if(ellipseAt(x,y,9,6,6,4.5)<1+noise*.18||ellipseAt(x,y,27,17,4.5,4)<1+noise*.2||x<6&&y>9&&y<15&&noise>-.3)return 'forest';
+  return river<2&&noise<-.4?'swamp':'plain';
+ }
+ if(id==='pass'){
+  const route=routeDistance(x,y,[[5,23],[8,18],[9,15],[13,11],[16,8],[25,5]]),branch=routeDistance(x,y,[[13,11],[17,18],[21,23],[25,21]]);
+  if(ellipseAt(x,y,21,15,4.2,5.4)<1+noise*.08)return 'water';
+  if(Math.min(route,branch)>3.1+noise*.45&&ellipseAt(x,y,25,5,5.5,4.5)>1&&ellipseAt(x,y,26,21,5,4)>1)return 'mountain';
+  if(y>18&&noise>.6||y<8&&x>21&&noise>1)return 'forest';
+  return noise<-.9?'plain':'snow';
+ }
+ if(id==='delta'){
+  const islands=[[5,17,6,6.3],[11,5,4.6,3.8],[17,12,5.1,5.2],[23,5,4.2,3.9],[30,5,5.5,4.4],[30,19,6.2,5.5],[26,17,3.7,3.4],[14,17,3,3]];
+  const land=Math.min(...islands.map(p=>ellipseAt(x,y,...p)));
+  if(land>1+noise*.12)return 'water';
+  if(land>.64||noise<-.4)return 'swamp';
+  return noise>1.3?'mountain':noise>.65?'forest':'plain';
+ }
+ const radius=Math.sqrt(ellipseAt(x,y,19,13,9,6));
+ if(radius<.79+noise*.045)return 'water';
+ if(radius<1.17)return 'cave';
+ const outer=Math.sqrt(ellipseAt(x,y,19,13,17,11.8));
+ if(outer>1.04||routeDistance(x,y,[[10,5],[12,8],[11,13],[9,17]])<1.4||routeDistance(x,y,[[29,7],[27,11],[30,15]])<1.35)return 'mountain';
+ if(noise>.83&&outer<.95)return 'cave';
+ return noise<-.85?'forest':'plain';
+}
+function storyMapTerrain(id){
+ const c=storyMaps[id],terrain=Array.from({length:c.cols*c.rows},(_,i)=>storyTerrainAt(id,i%c.cols,Math.floor(i/c.cols)));
+ const mark=(x,y)=>{if(x>=0&&y>=0&&x<c.cols&&y<c.rows)terrain[y*c.cols+x]='road'};
+ // A cardinal rasterization produces connected, winding roads; crossings are
+ // deliberately placed through geographic bottlenecks in the authored routes.
+ for(const route of c.roads)for(let i=1;i<route.length;i++){
+  let [x,y]=route[i-1];const [tx,ty]=route[i],ax=Math.abs(tx-x),ay=Math.abs(ty-y);let sx=0,sy=0;mark(x,y);
+  while(x!==tx||y!==ty){
+   if(x!==tx&&(y===ty||(sx+.5)/ax<=(sy+.5)/ay)){x+=Math.sign(tx-x);sx++}
+   else{y+=Math.sign(ty-y);sy++}
+   mark(x,y);
+  }
+ }
+ for(const t of c.towns)mark(t[2],t[3]);
+ for(const n of c.nodes)mark(n[3],n[4]);
+ return terrain;
+}
+function loadStoryMap(id){
+ const c=storyMaps[id];if(!c)return false;
+ setMapDimensions(c.cols,c.rows);mapTerrain=storyMapTerrain(id);
+ NODES=[];
+ const add=(id,type,name,x,y,extra={})=>{
+  const obj=OBJECTS[type]||{icon:'✦',guard:0,desc:''};
+  NODES.push({id,type,name,...center(cellAt(x,y)),icon:obj.icon,guard:obj.guard||0,rate:obj.rate||0,desc:obj.desc,links:[],...extra});
+ };
+ for(const [key,name,x,y,free] of c.towns)add(key,'town',name,x,y,{guard:free?7:0,free:!!free,desc:free?'Независимый город. Победи его стражу, чтобы освободить поселение.':key==='town'?'Твоя стартовая столица.':'Укреплённая столица соперника.'});
+ for(const [key,type,name,x,y,guard,free] of c.nodes)add(key,type,name,x,y,{guard,free:!!free});
+ connectGeneratedNodes(NODES);settleMap();
+ worldSettings={size:'large',type:c.type,kingdoms:c.towns.filter(t=>!t[4]).length,players:1,storyMap:id};currentMapName=c.name;$('mapNameInput').value=c.name;
+ return true;
+}
+function currentStoryMap(){
+ const c=storyMaps[worldSettings.storyMap];return c&&c.name===currentMapName?c:null;
+}
+function drawStoryPreview(canvas,id){
+ const c=storyMaps[id],ctx=canvas.getContext('2d'),terrain=storyMapTerrain(id),w=canvas.width,h=canvas.height,dx=w/c.cols,dy=h/c.rows;
+ ctx.clearRect(0,0,w,h);
+ for(let i=0;i<terrain.length;i++){
+  const t=terrain[i],x=i%c.cols*dx,y=Math.floor(i/c.cols)*dy;ctx.fillStyle=c.palette[t];ctx.fillRect(x,y,dx+1,dy+1);
+  if(t==='mountain'){ctx.fillStyle='#242b3148';ctx.beginPath();ctx.moveTo(x,y+dy);ctx.lineTo(x+dx*.61,y+dy*.1);ctx.lineTo(x+dx,y+dy);ctx.closePath();ctx.fill()}
+  if(t==='forest'){ctx.fillStyle='#1f3a2955';ctx.beginPath();ctx.arc(x+dx*.55,y+dy*.55,Math.min(dx,dy)*.26,0,Math.PI*2);ctx.fill()}
+ }
+ for(const [i,t] of c.towns.entries()){
+  const x=(t[2]+.5)*dx,y=(t[3]+.5)*dy,r=Math.max(3,Math.min(dx,dy)*.45);
+  ctx.fillStyle=i===0?'#ffe0a2':t[4]?'#d8d1b3':'#c97663';ctx.strokeStyle='#211c16';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(x,y,r,0,2*Math.PI);ctx.fill();ctx.stroke();
+ }
+}
+
 // assets/story.js
 // Story campaign: objectives are evaluated against the actual game state.
 const STORY_SAVE='georgrandStory1';
 const storyChapters=[
- {name:'Последний оплот',map:'forest',art:'humans',intro:'После падения Великой Короны уцелевшая столица осталась без снабжения. Верни караванам безопасные дороги и восстанови казну.',outro:'Караваны снова идут по дорогам. В старых путевых книгах обнаружена запись о пропавшей печати Короны.',gold:420,wood:8,crystal:3,troops:12,grace:3,goals:['market','gold','wood']},
- {name:'Следы под снегом',map:'frost',art:'dwarves',intro:'След печати ведёт через Морозные вершины. Займи сторожевую башню и исследуй руины древнего союза, пока соперники не добрались до них.',outro:'Под снегом найдена карта древнего пути. Он ведёт к затопленному городу, где хранится второй ключ.',gold:450,wood:8,crystal:3,troops:17,grace:2,goals:['tower','ruins']},
- {name:'Город в тумане',map:'marsh',art:'elves',intro:'В туманном краю нейтральный город ждёт избавления от стражи. Освободи его и забери реликвию с алтаря расколотой короны.',outro:'Хранители города раскрыли тайну реликвии. Последняя часть Короны скрывается в Кристальных глубинах.',gold:500,wood:9,crystal:4,troops:22,grace:2,goals:['free','artifact']},
- {name:'Расколотая корона',map:'depths',art:'noctari',intro:'Подземные державы объявили себя наследниками Короны. Объедини их земли под своим знаменем и удержи родную столицу.',outro:'Расколотая Корона собрана. Шесть народов получили шанс начать новую эпоху — твоё королевство стало её основой.',gold:600,wood:12,crystal:6,troops:27,grace:1,goals:['capitals']}
+ {name:'Последний оплот',map:'valley',art:'humans',intro:'После падения Великой Короны уцелевшая столица осталась без снабжения. Верни караванам безопасные дороги и восстанови казну.',outro:'Караваны снова идут по дорогам. В старых путевых книгах обнаружена запись о пропавшей печати Короны.',gold:420,wood:8,crystal:3,troops:12,grace:3,goals:['market','gold','wood']},
+ {name:'Следы под снегом',map:'pass',art:'dwarves',intro:'След печати ведёт через перевал Белого Ветра. Займи сторожевую башню и исследуй руины древнего союза, пока соперники не добрались до них.',outro:'Под снегом найдена карта древнего пути. Он ведёт к затопленному городу, где хранится второй ключ.',gold:450,wood:8,crystal:3,troops:17,grace:2,goals:['tower','ruins']},
+ {name:'Город в тумане',map:'delta',art:'elves',intro:'В туманном краю нейтральный город ждёт избавления от стражи. Освободи его и забери реликвию с алтаря расколотой короны.',outro:'Хранители города раскрыли тайну реликвии. Последняя часть Короны скрывается в Котловине Пепельной короны.',gold:500,wood:9,crystal:4,troops:22,grace:2,goals:['free','artifact']},
+ {name:'Расколотая корона',map:'caldera',art:'noctari',intro:'Державы Пепельного кольца объявили себя наследниками Короны. Объедини их земли под своим знаменем и удержи родную столицу.',outro:'Расколотая Корона собрана. Шесть народов получили шанс начать новую эпоху — твоё королевство стало её основой.',gold:600,wood:12,crystal:6,troops:27,grace:1,goals:['capitals']}
 ];
 const storyGoalNames={market:'Построить рынок в столице',gold:'Захватить ближайшую золотую шахту',wood:'Захватить ближайшую лесопилку',tower:'Захватить ближайшую сторожевую башню',ruins:'Очистить руины древнего союза',free:'Захватить вольный город',artifact:'Забрать реликвию с алтаря',capitals:'Подчинить все вражеские столицы'};
 function storySaveData(){
@@ -2766,7 +2958,7 @@ function storyInit(opts){
  const targets={};
  for(const goal of c.goals){
   if(goal==='market'||goal==='capitals')continue;
-  const n=nearest(n=>goal==='free'?n.type==='town'&&n.free:n.type===goal);
+  const n=getNode(storyMaps[c.map].targets[goal]||'missing')||nearest(n=>goal==='free'?n.type==='town'&&n.free:n.type===goal);
   if(n)targets[goal]=n.id;
  }
  state.story={chapter:opts.chapter,hero:opts.hero,race:opts.race,difficulty:opts.difficulty,targets,cleared:[...(opts.cleared||[])],result:null};
@@ -2812,7 +3004,7 @@ function storyStart(chapter,config){
  closeCity();
  const opts={chapter,hero:config.hero,race:config.race,difficulty:config.difficulty,cleared:config.cleared||[]};
  selectedHero=heroById(opts.hero);renderHeroCards();choosePeople(opts.race);
- $('scenarioChoice').value=storyChapters[chapter].map;$('difficulty').value=String(opts.difficulty);
+ $('difficulty').value=String(opts.difficulty);
  newGame({story:opts});storyCheckpoint();
 }
 function storyAdvance(){
@@ -2828,7 +3020,7 @@ function storyOverview(){
  if(setupMode!=='story')return;
  $('storyChapters').replaceChildren();
  for(const [i,c] of storyChapters.entries()){
-  const li=document.createElement('li');li.textContent=(i+1)+'. '+c.name+' — '+scenarios[c.map].name;$('storyChapters').append(li);
+  const li=document.createElement('li'),canvas=document.createElement('canvas'),copy=document.createElement('div'),title=document.createElement('strong'),name=document.createElement('small');canvas.width=240;canvas.height=148;canvas.setAttribute('aria-label',storyMaps[c.map].name);drawStoryPreview(canvas,c.map);title.textContent=c.name;name.textContent=storyMaps[c.map].name;copy.append(title);copy.append(name);li.append(canvas);li.append(copy);$('storyChapters').append(li);
  }
 }
 function refreshStoryMenu(){
@@ -2857,7 +3049,7 @@ function refreshStory(){
  $('storyLocate').textContent=n?.type==='town'&&storyOwned(n.id)?'Открыть столицу':'Показать цель';
  for(const b of [...$('nodes').children])b.classList.toggle('story-target',!s.result&&!!target&&b.dataset.nodeId===target);
  $('storyContinue').hidden=s.result!=='won'||s.chapter===storyChapters.length-1;
- $('storyRetry').hidden=s.result!=='lost';$('storyFinish').hidden=!(s.result==='won'&&s.chapter===storyChapters.length-1);
+ $('storyUpgrade').hidden=!!s.result||!!currentStoryMap();$('storyRetry').hidden=s.result!=='lost';$('storyFinish').hidden=!(s.result==='won'&&s.chapter===storyChapters.length-1);
 }
 $('storyLocate').onclick=()=>{
  if(!storyActive()||state.story.result)return;
@@ -2866,6 +3058,7 @@ $('storyLocate').onclick=()=>{
  if(!state.explored[square(n)]){showToast('Цель ещё скрыта туманом. Исследуй дороги: '+n.name+'.');return}
  tutorialRoute(n.id);
 };
+$('storyUpgrade').onclick=()=>{if(storyActive()&&!state.story.result&&confirm('Начать текущую главу на новой карте? Прогресс этой главы сбросится, пройденные главы останутся.')){const s=state.story;storyStart(s.chapter,s)}};
 $('storyContinue').onclick=storyAdvance;$('storyRetry').onclick=storyRetry;
 $('storyFinish').onclick=()=>{$('returnMenu').onclick()};
 $('resumeStory').onclick=()=>{const saved=storySaveData();if(saved)loadGame(saved)};
@@ -2903,6 +3096,8 @@ function showSetupStage(){
 function renderScenarioPreview(){
  previewScenario();
  const id=$('scenarioChoice').value,cfg=scenarios[id],canvas=$('scenarioPreview'),ctx=canvas.getContext('2d');
+ $('scenarioSelector').hidden=setupMode==='story';
+ if(setupMode==='story'){const map=storyChapters[0].map,c=storyMaps[map];drawStoryPreview(canvas,map);$('scenarioPreviewTitle').textContent=c.name;$('scenarioPreviewDetails').textContent=c.cols+' × '+c.rows+' клеток · '+c.towns.filter(t=>!t[4]).length+' королевства';$('scenarioGoal').textContent=c.description;$('setupSummary').textContent='Народ: '+PEOPLES[racePick()].name+' · Герой: '+selectedHero.name+' · Армия: '+storyChapters[0].troops+' бойцов';return;}
  let cols=cfg?.cols,rows=cfg?.rows,terrain,capitals=cfg?.capitals,name=cfg?.name||'Белый Кряж',count=cfg?.kingdoms||3;
  if(cfg)terrain=Array.from({length:cols*rows},(_,i)=>scenarioTerrain(id,i%cols,Math.floor(i/cols),cols,rows,capitals));
  else if(id==='auto')try{

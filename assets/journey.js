@@ -228,7 +228,7 @@ function drawRoutes(){
 function miniMap(){
  if(!state?.explored||editorMode)return;
  const m=$('miniMap'),ctx=m.getContext('2d'),w=m.width/GRID_COLS,h=m.height/GRID_ROWS;
- const colors={water:'#528fa5',forest:'#255642',mountain:'#806f60',road:'#e7ca82',swamp:'#617448',plain:'#9fa96d',snow:'#dde0d7'};
+ const colors=currentStoryMap()?.palette||{water:'#528fa5',forest:'#255642',mountain:'#806f60',road:'#e7ca82',swamp:'#617448',plain:'#9fa96d',snow:'#dde0d7',cave:'#59606e'};
  mapTerrain.forEach((t,i)=>{
   ctx.fillStyle=state.explored[i]?colors[t]:'#081b20';
   ctx.fillRect(col(i)*w,row(i)*h,w+1,h+1);

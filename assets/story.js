@@ -1,10 +1,10 @@
 // Story campaign: objectives are evaluated against the actual game state.
 const STORY_SAVE='georgrandStory1';
 const storyChapters=[
- {name:'Последний оплот',map:'forest',art:'humans',intro:'После падения Великой Короны уцелевшая столица осталась без снабжения. Верни караванам безопасные дороги и восстанови казну.',outro:'Караваны снова идут по дорогам. В старых путевых книгах обнаружена запись о пропавшей печати Короны.',gold:420,wood:8,crystal:3,troops:12,grace:3,goals:['market','gold','wood']},
- {name:'Следы под снегом',map:'frost',art:'dwarves',intro:'След печати ведёт через Морозные вершины. Займи сторожевую башню и исследуй руины древнего союза, пока соперники не добрались до них.',outro:'Под снегом найдена карта древнего пути. Он ведёт к затопленному городу, где хранится второй ключ.',gold:450,wood:8,crystal:3,troops:17,grace:2,goals:['tower','ruins']},
- {name:'Город в тумане',map:'marsh',art:'elves',intro:'В туманном краю нейтральный город ждёт избавления от стражи. Освободи его и забери реликвию с алтаря расколотой короны.',outro:'Хранители города раскрыли тайну реликвии. Последняя часть Короны скрывается в Кристальных глубинах.',gold:500,wood:9,crystal:4,troops:22,grace:2,goals:['free','artifact']},
- {name:'Расколотая корона',map:'depths',art:'noctari',intro:'Подземные державы объявили себя наследниками Короны. Объедини их земли под своим знаменем и удержи родную столицу.',outro:'Расколотая Корона собрана. Шесть народов получили шанс начать новую эпоху — твоё королевство стало её основой.',gold:600,wood:12,crystal:6,troops:27,grace:1,goals:['capitals']}
+ {name:'Последний оплот',map:'valley',art:'humans',intro:'После падения Великой Короны уцелевшая столица осталась без снабжения. Верни караванам безопасные дороги и восстанови казну.',outro:'Караваны снова идут по дорогам. В старых путевых книгах обнаружена запись о пропавшей печати Короны.',gold:420,wood:8,crystal:3,troops:12,grace:3,goals:['market','gold','wood']},
+ {name:'Следы под снегом',map:'pass',art:'dwarves',intro:'След печати ведёт через перевал Белого Ветра. Займи сторожевую башню и исследуй руины древнего союза, пока соперники не добрались до них.',outro:'Под снегом найдена карта древнего пути. Он ведёт к затопленному городу, где хранится второй ключ.',gold:450,wood:8,crystal:3,troops:17,grace:2,goals:['tower','ruins']},
+ {name:'Город в тумане',map:'delta',art:'elves',intro:'В туманном краю нейтральный город ждёт избавления от стражи. Освободи его и забери реликвию с алтаря расколотой короны.',outro:'Хранители города раскрыли тайну реликвии. Последняя часть Короны скрывается в Котловине Пепельной короны.',gold:500,wood:9,crystal:4,troops:22,grace:2,goals:['free','artifact']},
+ {name:'Расколотая корона',map:'caldera',art:'noctari',intro:'Державы Пепельного кольца объявили себя наследниками Короны. Объедини их земли под своим знаменем и удержи родную столицу.',outro:'Расколотая Корона собрана. Шесть народов получили шанс начать новую эпоху — твоё королевство стало её основой.',gold:600,wood:12,crystal:6,troops:27,grace:1,goals:['capitals']}
 ];
 const storyGoalNames={market:'Построить рынок в столице',gold:'Захватить ближайшую золотую шахту',wood:'Захватить ближайшую лесопилку',tower:'Захватить ближайшую сторожевую башню',ruins:'Очистить руины древнего союза',free:'Захватить вольный город',artifact:'Забрать реликвию с алтаря',capitals:'Подчинить все вражеские столицы'};
 function storySaveData(){
@@ -20,7 +20,7 @@ function storyInit(opts){
  const targets={};
  for(const goal of c.goals){
   if(goal==='market'||goal==='capitals')continue;
-  const n=nearest(n=>goal==='free'?n.type==='town'&&n.free:n.type===goal);
+  const n=getNode(storyMaps[c.map].targets[goal]||'missing')||nearest(n=>goal==='free'?n.type==='town'&&n.free:n.type===goal);
   if(n)targets[goal]=n.id;
  }
  state.story={chapter:opts.chapter,hero:opts.hero,race:opts.race,difficulty:opts.difficulty,targets,cleared:[...(opts.cleared||[])],result:null};
@@ -66,7 +66,7 @@ function storyStart(chapter,config){
  closeCity();
  const opts={chapter,hero:config.hero,race:config.race,difficulty:config.difficulty,cleared:config.cleared||[]};
  selectedHero=heroById(opts.hero);renderHeroCards();choosePeople(opts.race);
- $('scenarioChoice').value=storyChapters[chapter].map;$('difficulty').value=String(opts.difficulty);
+ $('difficulty').value=String(opts.difficulty);
  newGame({story:opts});storyCheckpoint();
 }
 function storyAdvance(){
@@ -82,7 +82,7 @@ function storyOverview(){
  if(setupMode!=='story')return;
  $('storyChapters').replaceChildren();
  for(const [i,c] of storyChapters.entries()){
-  const li=document.createElement('li');li.textContent=(i+1)+'. '+c.name+' — '+scenarios[c.map].name;$('storyChapters').append(li);
+  const li=document.createElement('li'),canvas=document.createElement('canvas'),copy=document.createElement('div'),title=document.createElement('strong'),name=document.createElement('small');canvas.width=240;canvas.height=148;canvas.setAttribute('aria-label',storyMaps[c.map].name);drawStoryPreview(canvas,c.map);title.textContent=c.name;name.textContent=storyMaps[c.map].name;copy.append(title);copy.append(name);li.append(canvas);li.append(copy);$('storyChapters').append(li);
  }
 }
 function refreshStoryMenu(){
@@ -111,7 +111,7 @@ function refreshStory(){
  $('storyLocate').textContent=n?.type==='town'&&storyOwned(n.id)?'Открыть столицу':'Показать цель';
  for(const b of [...$('nodes').children])b.classList.toggle('story-target',!s.result&&!!target&&b.dataset.nodeId===target);
  $('storyContinue').hidden=s.result!=='won'||s.chapter===storyChapters.length-1;
- $('storyRetry').hidden=s.result!=='lost';$('storyFinish').hidden=!(s.result==='won'&&s.chapter===storyChapters.length-1);
+ $('storyUpgrade').hidden=!!s.result||!!currentStoryMap();$('storyRetry').hidden=s.result!=='lost';$('storyFinish').hidden=!(s.result==='won'&&s.chapter===storyChapters.length-1);
 }
 $('storyLocate').onclick=()=>{
  if(!storyActive()||state.story.result)return;
@@ -120,6 +120,7 @@ $('storyLocate').onclick=()=>{
  if(!state.explored[square(n)]){showToast('Цель ещё скрыта туманом. Исследуй дороги: '+n.name+'.');return}
  tutorialRoute(n.id);
 };
+$('storyUpgrade').onclick=()=>{if(storyActive()&&!state.story.result&&confirm('Начать текущую главу на новой карте? Прогресс этой главы сбросится, пройденные главы останутся.')){const s=state.story;storyStart(s.chapter,s)}};
 $('storyContinue').onclick=storyAdvance;$('storyRetry').onclick=storyRetry;
 $('storyFinish').onclick=()=>{$('returnMenu').onclick()};
 $('resumeStory').onclick=()=>{const saved=storySaveData();if(saved)loadGame(saved)};
