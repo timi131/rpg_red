@@ -365,7 +365,7 @@ vm.runInContext(`(async()=>{
   battle.units=[u,...friendly.filter(v=>v!==u),...foes];
   battle.turn=0;battle.round=round;battle.busy=false;battle.abilityMode=false;
  }
- const shield=friendly.find(u=>u.tier===1),near=friendly.find(u=>u!==shield);
+ const shield=friendly.find(u=>u.tier===1),near=friendly.filter(u=>u!==shield).slice(-1)[0];
  shield.at=9;near.at=10;near.hp=near.max;selectActor(shield,1);
  await performWarfareAbility(shield,null,false);
  assert.equal(shield.abilityUsed,1);assert.equal(near.guard,true);
