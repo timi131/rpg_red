@@ -4041,7 +4041,6 @@ $('tutorialSkip').onclick=()=>{
 };
 mainMenu();
 
-
 // assets/warfare.js
 // Георгранд 4.7 — battlefield presentation, siege engineering and active troop tactics.
 (function(){

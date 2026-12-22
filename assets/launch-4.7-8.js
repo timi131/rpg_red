@@ -340,6 +340,5 @@ $('tutorialSkip').onclick=()=>{
 mainMenu();
 
 
-
 window.georgrandLoadedParts.push(8);
 // GG_MODULE_END
