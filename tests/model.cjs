@@ -351,7 +351,7 @@ console.log('PASS diplomacy cost/trust/trade, treaty attack restrictions, AI fie
 
 
 // 4.7: detailed sprites, active troop abilities and real siege interactions.
-vm.runInContext(\`(async()=>{
+vm.runInContext(`(async()=>{
  newGame();
  const race=homeRace(),roster=state.roster[0];
  roster.ranks=Array.from({length:7},(_,i)=>enlistCode(race,i+1));roster.troops=7;state.troops=7;
@@ -405,4 +405,4 @@ vm.runInContext(\`(async()=>{
  assert.equal($('siegePanel').hidden,false);
  battle=null;
  console.log('PASS 4.7: city siege, gate ram, catapult breach, assault ladder and siege UI');
-})()\`,ctx).then(()=>console.log('PASS all warfare regression tests')).catch(e=>{console.error(e);process.exitCode=1});
+})()`,ctx).then(()=>console.log('PASS all warfare regression tests')).catch(e=>{console.error(e);process.exitCode=1});
