@@ -208,7 +208,6 @@ function siteArt(kind){
  return '<svg viewBox="0 0 100 100" aria-hidden="true"><ellipse cx="50" cy="84" rx="46" ry="10" fill="#13292166"/><g stroke="#3c3229" stroke-width="2.5" stroke-linejoin="round">'+art+'</g></svg>';
 }
 
-
 // assets/skirmish.js
 // Odd-row hex coordinates. Units alternate, skipping fallen stacks.
 const boardWidth=9, boardHeight=5;

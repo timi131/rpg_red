@@ -682,7 +682,6 @@ function siteArt(kind){
  return '<svg viewBox="0 0 100 100" aria-hidden="true"><ellipse cx="50" cy="84" rx="46" ry="10" fill="#13292166"/><g stroke="#3c3229" stroke-width="2.5" stroke-linejoin="round">'+art+'</g></svg>';
 }
 
-
 // assets/skirmish.js
 // Odd-row hex coordinates. Units alternate, skipping fallen stacks.
 const boardWidth=9, boardHeight=5;
@@ -1657,7 +1656,6 @@ function backdrop(race){
  '<path fill="#396f88" d="M0 141Q430 104 1000 141V225H0Z"/><path fill="#fff3ca" d="M116 170L155 113V170ZM161 119L191 166H161ZM724 178L749 125V178Z"/>'];
  return motifs[race];
 }
-
 
 // assets/progress.js
 // Hero progression: stable talent IDs preserve existing saves.

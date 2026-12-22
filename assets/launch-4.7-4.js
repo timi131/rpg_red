@@ -203,7 +203,6 @@ function backdrop(race){
  return motifs[race];
 }
 
-
 // assets/progress.js
 // Hero progression: stable talent IDs preserve existing saves.
 const relics=[
