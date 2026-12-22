@@ -185,7 +185,7 @@
   if(battle.abilityMode)for(let i=0;i<boardWidth*boardHeight;i++){const cell=field.children[i];if(validAbilityTarget(actor(),i))cell.classList.add('ability-target');cell.classList.add('ability-mode')}
   if(battle.siege){
    const s=battle.siege,scenery=document.createElement('div');scenery.className='siege-scenery';scenery.setAttribute('aria-hidden','true');field.append(scenery);
-   s.walls.forEach(i=>{const cell=field.children[i];if(!cell)return;const hp=s.wallHP?.[i]??1;cell.dataset.wallHp=String(hp);cell.title=i===24?'Главные ворота · '+hp+' прочность':'Стена крепости · '+hp+' прочность';if(hp===1)cell.classList.add('wall-damaged')});
+   s.walls.forEach(i=>{const cell=field.children[i];if(!cell)return;cell.classList.add('siege-wall');const hp=s.wallHP?.[i]??1;cell.dataset.wallHp=String(hp);cell.title=i===24?'Главные ворота · '+hp+' прочность':'Стена крепости · '+hp+' прочность';if(hp===1)cell.classList.add('wall-damaged')});
    if(s.ladderAt!=null){const cell=field.children[s.ladderAt];cell?.classList.add('ladder-bridge');cell.textContent='╱╱'}
    if(s.ladderMode)s.walls.forEach(i=>field.children[i]?.classList.add('ladder-target'));
   }
