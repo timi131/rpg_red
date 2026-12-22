@@ -1142,3 +1142,78 @@ body:has(#cityModal.open){overflow:hidden}
 #worldJournal{max-height:280px;overflow:auto;overscroll-behavior:contain}
 .world-event.battle,.world-event.fall{color:#f1ad93}.world-event.trade,.world-event.treaty{color:#c6ddb5}
 @media(max-width:640px){#kingdomDialog{width:calc(100vw - 12px);max-width:calc(100vw - 12px);max-height:calc(100% - 12px);padding:10px}.dip-top{top:-10px}#diplomacyPanel{grid-template-columns:1fr}.dip-heading h3{font-size:18px}.dip-actions button{font-size:13px}.dip-portrait{width:56px;height:68px}#worldJournal{max-height:240px}}
+
+
+/* Георгранд 4.7 — layered creature models, combat motion and siege battlefield. */
+#field .hex{z-index:1}
+.unit-sprite .model-details{opacity:.9;filter:drop-shadow(0 1px 1px #111b)}
+.unit-sprite .model-details path,.unit-sprite .model-details circle{vector-effect:non-scaling-stroke}
+.unit-sprite .model-details path{stroke-linecap:round;stroke-linejoin:round}
+.hex .unit-sprite .model-details{opacity:.94}
+.hex.unit-tier-4 .model-details{filter:drop-shadow(0 0 4px #b7e9ef)}
+.hex.unit-tier-5 .model-details{filter:drop-shadow(0 0 3px #a6d96c)}
+.hex.unit-tier-7 .model-details{filter:drop-shadow(0 0 4px #f6bd64)}
+.hex.combat-melee .unit-pose{transform-box:fill-box;transform-origin:50% 88%;animation:gg-melee-lunge .32s ease-in-out}
+.hex.combat-ranged .unit-pose{transform-box:fill-box;transform-origin:50% 85%;animation:gg-ranged-draw .42s ease-in-out}
+.hex.combat-cast .unit-pose{transform-box:fill-box;transform-origin:50% 80%;animation:gg-caster-rise .48s ease-in-out}
+.hex.combat-ability .unit-pose{animation:gg-ability-pulse .42s ease-out}
+.hex.combat-impact:after{background:#fff1a4!important;filter:brightness(1.7);animation:gg-impact-flash .24s ease-out}
+.hex.combat-spell-impact:after{background:#b5efff!important;box-shadow:0 0 22px #80dfff;animation:gg-impact-flash .5s ease-out}
+.hex.unit-marching .unit-pose{animation:gg-march-bob .24s ease-in-out infinite alternate}
+@keyframes gg-melee-lunge{0%{transform:translateX(0) rotate(0)}42%{transform:translateX(10px) rotate(-8deg) scale(1.08)}72%{transform:translateX(-3px) rotate(3deg)}100%{transform:none}}
+@keyframes gg-ranged-draw{0%{transform:scale(1)}35%{transform:translateX(-4px) scale(1.06)}70%{transform:translateX(5px) scale(1.02)}100%{transform:none}}
+@keyframes gg-caster-rise{0%{transform:translateY(0) scale(1)}45%{transform:translateY(-9px) scale(1.08)}100%{transform:translateY(0) scale(1)}}
+@keyframes gg-ability-pulse{0%{filter:brightness(1)}45%{filter:brightness(1.8) drop-shadow(0 0 8px #f9dc8b)}100%{filter:brightness(1)}}
+@keyframes gg-impact-flash{0%{opacity:.2}45%{opacity:1}100%{opacity:.5}}
+@keyframes gg-march-bob{to{transform:translateY(-4px) rotate(2deg)}}
+#field .bolt:not(.magic){width:18px;height:5px;border-radius:8px;background:linear-gradient(90deg,#ffefb1,#d28a39);box-shadow:0 0 9px 3px #ffd16c;transform-origin:left center}
+#field .bolt:not(.magic):after{content:'';position:absolute;right:-5px;top:-4px;border-left:8px solid #fff0b4;border-top:6px solid transparent;border-bottom:6px solid transparent}
+#field .bolt.magic{border-radius:50%;background:radial-gradient(circle,#fff 0 20%,#9beaff 36%,#7b70e8 68%,transparent 72%);box-shadow:0 0 16px 9px #7adfff}
+#field .hit.warfare-hit{z-index:8;font-size:20px;animation:gg-damage-rise .68s cubic-bezier(.2,.7,.2,1) both}
+#field .hit.warfare-hit.heal{color:#9ff2ac;text-shadow:0 2px 4px #103b1d}
+@keyframes gg-damage-rise{0%{opacity:0;transform:translateY(8px) scale(.7)}20%{opacity:1;transform:translateY(-4px) scale(1.15)}100%{opacity:0;transform:translateY(-34px) scale(.9)}}
+#field .warfare-effect{position:absolute;z-index:6;width:34px;height:34px;pointer-events:none;border-radius:50%;transform:translate(-50%,-50%);opacity:.9}
+#field .warfare-effect:before,#field .warfare-effect:after{content:'';position:absolute;inset:0;border:2px solid currentColor;border-radius:50%;box-shadow:0 0 12px currentColor}
+#field .effect-fire{color:#ff9d49;background:radial-gradient(circle,#fff6b0,#ff7d2d88 48%,transparent 72%)}
+#field .effect-water{color:#8de8f3;background:radial-gradient(circle,#efffff,#53c4ee88 50%,transparent 72%)}
+#field .effect-earth{color:#d9c28b;background:radial-gradient(circle,#fff0b8,#9d865388 50%,transparent 72%)}
+#field .effect-arcane{color:#c6a0ff;background:radial-gradient(circle,#fff,#9b7cffaa 42%,transparent 72%)}
+#field .effect-gold{color:#ffe39b;background:radial-gradient(circle,#fff6c4,#f0b94eaa 48%,transparent 74%)}
+#field .effect-venom{color:#a6e66e;background:radial-gradient(circle,#efffc1,#72b63caa 45%,transparent 72%)}
+#field .effect-rage{color:#ff8159;background:radial-gradient(circle,#fff0b0,#ed4d31bb 46%,transparent 72%)}
+#field .effect-wind{color:#c6f6ff;background:radial-gradient(circle,#fff,#83d9eaaa 45%,transparent 72%)}
+#field .effect-arrow{width:12px;height:12px;color:#ffe4a4;background:#ffe5a0;box-shadow:0 0 10px 5px #ffd16b}
+#field .effect-dust{color:#d8c49a;background:radial-gradient(circle,#fff1c4,#ad8a5d88 50%,transparent 72%)}
+#field .effect-siege{width:19px;height:19px;color:#d5c5a4;background:#8e806b;box-shadow:0 0 9px 4px #e1cda7}
+#field .effect-siege-shot{width:10px;height:10px;color:#ffc66e;background:#ffcf7a}
+#field.siege-field{background:linear-gradient(180deg,#66705b 0 17%,#4e5d46 18% 100%);overflow:hidden}
+#field.siege-field:before{content:'';position:absolute;inset:0 0 0 56%;background:linear-gradient(90deg,#273a31aa,#1c302b),repeating-linear-gradient(90deg,#7b7965 0 10px,#454b40 10px 13px);opacity:.72;clip-path:polygon(12% 0,100% 0,100% 100%,0 100%)}
+#field.siege-field:after{content:'';position:absolute;left:57%;top:2%;width:35%;height:17%;background:linear-gradient(90deg,#b3a17a 0 18%,transparent 18% 23%,#b3a17a 23% 41%,transparent 41% 47%,#b3a17a 47% 66%,transparent 66% 72%,#b3a17a 72%);border-bottom:7px solid #66583f;filter:drop-shadow(0 4px 3px #17241d);opacity:.85}
+#field .siege-scenery{position:absolute;inset:0;z-index:0;pointer-events:none;background:radial-gradient(ellipse at 78% 13%,#e4d0a022,transparent 35%),linear-gradient(180deg,transparent 65%,#192c2555)}
+#field .siege-scenery:before{content:'♜';position:absolute;right:7%;top:2%;font:clamp(42px,8vw,78px)/1 Georgia,serif;color:#d7c39b;text-shadow:0 4px 3px #1c2925;opacity:.72}
+#field .siege-wall{z-index:3;background:repeating-linear-gradient(0deg,#93856d 0 7px,#4b4438 7px 10px);border:1px solid #e5d2a5;box-shadow:inset 0 0 0 2px #302b24,0 2px 6px #101c18}
+#field .siege-wall:after{background:linear-gradient(135deg,#9e8e70,#554b3d)!important}
+#field .siege-wall.wall-damaged:after{background:linear-gradient(135deg,#b79a70 0 35%,#4b4438 36% 44%,#78624b 45%)!important}
+#field .ladder-bridge{z-index:3;background:repeating-linear-gradient(135deg,#b58b51 0 4px,#4b3423 4px 7px)!important;color:#fff0bd;font:bold 13px system-ui}
+#field .ladder-target:after{background:#c4a56a!important;box-shadow:0 0 0 3px #ffe6a4,0 0 14px #ffe0a0}
+#field .hex.ability-mode:after{filter:brightness(.78)}
+#field .hex.ability-target:before{background:#ffe6a1!important;box-shadow:0 0 0 3px #ffe5a1,0 0 14px #f6d77e}
+#field .hex.ability-target:after{background:#6f9d66!important}
+#field .hex.ladder-target:before{background:#fff0b2!important;box-shadow:0 0 0 3px #fff0b2,0 0 12px #fff0b2}
+#siegePanel{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:7px 9px;margin-top:7px;border:1px solid #a48b5a;border-radius:7px;background:linear-gradient(110deg,#302d23,#182a24)}
+#siegePanel[hidden]{display:none!important}
+#siegeInfo{flex:1 1 190px;color:#f1d79e;font:12px/1.35 system-ui}
+#siegePanel button{font:12px system-ui;padding:7px 9px;min-height:38px}
+#tacticBtn{border-color:#c4a05d;background:linear-gradient(145deg,#4b4930,#263a2c);color:#ffe6a7}
+#tacticBtn:disabled{opacity:.45}
+@media(max-width:760px){
+ #siegePanel{display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:6px}
+ #siegeInfo{grid-column:1/-1}
+ #siegePanel button{min-height:42px;font-size:11px;padding:6px 3px}
+ #field.siege-field:after{height:14%;left:55%;width:40%}
+ #field .siege-scenery:before{font-size:44px}
+}
+@media(prefers-reduced-motion:reduce){
+ .hex.combat-melee .unit-pose,.hex.combat-ranged .unit-pose,.hex.combat-cast .unit-pose,.hex.combat-ability .unit-pose,.hex.unit-marching .unit-pose{animation:none!important}
+ #field .warfare-effect{display:none}
+}

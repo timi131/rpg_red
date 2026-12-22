@@ -1,10 +1,10 @@
-/* Georgrand 4.6 — small offline shell; API and player data are never cached. */
-const VERSION='georgrand-pwa-4.6';
+/* Georgrand 4.7 — small offline shell; API and player data are never cached. */
+const VERSION='georgrand-pwa-4.7';
 const CACHE_PREFIX='georgrand-pwa-';
 const root=new URL('./',self.registration.scope);
 const shell=new URL('index.html',root).href;
 const maxEntry=45000;
-const essential=["assets/style.css?v=4.6","assets/launch-4.6-1.js","assets/launch-4.6-2.js","assets/launch-4.6-3.js","assets/launch-4.6-4.js","assets/launch-4.6-5.js","assets/launch-4.6-6.js","assets/launch-4.6-7.js","assets/launch-4.6-8.js","assets/launch-4.6-final.js"];
+const essential=["assets/style.css?v=4.7","assets/launch-4.7-1.js","assets/launch-4.7-2.js","assets/launch-4.7-3.js","assets/launch-4.7-4.js","assets/launch-4.7-5.js","assets/launch-4.7-6.js","assets/launch-4.7-7.js","assets/launch-4.7-8.js","assets/launch-4.7-9.js","assets/launch-4.7-final.js"];
 const staticFiles=['manifest.webmanifest','assets/app-icon-180.png','assets/app-icon-192.png','assets/app-icon-512.png'];
 function isEntry(url){
  const path=url.pathname.slice(root.pathname.length);

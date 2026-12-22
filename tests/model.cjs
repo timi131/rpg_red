@@ -348,3 +348,61 @@ for(const key of Object.keys(state.diplomacy))assert.ok(!/["'<>&]/.test(key));
 console.log('PASS diplomacy cost/trust/trade, treaty attack restrictions, AI field battles, territory changes, truce expiry, save migration, server-safe keys');
 
 `,ctx);
+
+
+// 4.7: detailed sprites, active troop abilities and real siege interactions.
+vm.runInContext(\`(async()=>{
+ newGame();
+ const race=homeRace(),roster=state.roster[0];
+ roster.ranks=Array.from({length:7},(_,i)=>enlistCode(race,i+1));roster.troops=7;state.troops=7;
+ startBattle('enemycamp');
+ assert.ok(battle&&battle.units.some(u=>!u.enemy&&u.tier===7));
+ assert.ok(creature(enlistCode(race,4)).includes('model-details'));
+ const friendly=battle.units.filter(u=>!u.enemy),foes=battle.units.filter(u=>u.enemy);
+ assert.ok(friendly.length>=7&&foes.length);
+ friendly.forEach((u,i)=>u.at=9+i);foes.forEach((u,i)=>u.at=30+i);
+ function selectActor(u,round){
+  battle.units=[u,...friendly.filter(v=>v!==u),...foes];
+  battle.turn=0;battle.round=round;battle.busy=false;battle.abilityMode=false;
+ }
+ const shield=friendly.find(u=>u.tier===1),near=friendly.find(u=>u!==shield);
+ shield.at=9;near.at=10;selectActor(shield,1);
+ await performWarfareAbility(shield,null,false);
+ assert.equal(shield.abilityUsed,1);assert.equal(near.guard,true);
+ const archer=friendly.find(u=>u.tier===2),enemy=foes[0];
+ archer.at=11;enemy.at=30;enemy.hp=enemy.max;selectActor(archer,3);
+ const volleyBefore=enemy.hp;await performWarfareAbility(archer,enemy.at,false);
+ assert.ok(enemy.hp<volleyBefore);assert.equal(archer.abilityUsed,1);
+ const healer=friendly.find(u=>u.tier===3),wounded=friendly.find(u=>u!==healer);
+ healer.at=12;wounded.at=13;wounded.hp=Math.max(1,wounded.max*.35);wounded.poison=2;selectActor(healer,5);
+ const healBefore=wounded.hp;await performWarfareAbility(healer,wounded.at,false);
+ assert.ok(wounded.hp>healBefore);assert.equal(wounded.poison,0);
+ const flyer=friendly.find(u=>u.tier===4);flyer.at=14;selectActor(flyer,7);
+ await performWarfareAbility(flyer,16,false);assert.equal(flyer.at,16);
+ const poison=friendly.find(u=>u.tier===5);poison.at=15;enemy.at=30;enemy.hp=enemy.max;selectActor(poison,9);
+ await performWarfareAbility(poison,enemy.at,false);assert.equal(enemy.poison,3);
+ const charger=friendly.find(u=>u.tier===6);charger.at=20;enemy.at=21;enemy.hp=enemy.max;selectActor(charger,11);
+ const chargeBefore=enemy.hp;await performWarfareAbility(charger,enemy.at,false);assert.ok(enemy.hp<chargeBefore);
+ const berserker=friendly.find(u=>u.tier===7);berserker.at=19;berserker.hp=berserker.max*.5;enemy.at=30;enemy.hp=enemy.max;selectActor(berserker,14);
+ const furyBefore=enemy.hp;await performWarfareAbility(berserker,enemy.at,false);assert.ok(enemy.hp<furyBefore);
+ console.log('PASS 4.7: seven troop abilities, cooldowns, targeting and creature detail overlays');
+
+ newGame();
+ const rival=state.kingdoms.find(k=>k.ai),city=getNode(rival.capitalId);
+ townData(city).level.wall=1;startBattle(city.id);
+ assert.ok(battle.siege&&battle.siege.walls.length===5);
+ const rammer=battle.units.find(u=>!u.enemy);rammer.at=23;battle.turn=battle.units.indexOf(rammer);battle.busy=false;
+ await ramGate();assert.equal(battle.siege.gateOpen,true);assert.equal(wallAt(24),false);
+ battle=null;
+
+ newGame();
+ const rival2=state.kingdoms.find(k=>k.ai),city2=getNode(rival2.capitalId);
+ townData(city2).level.wall=1;startBattle(city2.id);
+ fireCatapult();assert.equal(battle.siege.walls.includes(24),false);
+ battle.siege.ladderMode=true;const wall=6;assert.equal(wallAt(wall),true);
+ const attacker=battle.units.find(u=>!u.enemy);battle.turn=battle.units.indexOf(attacker);
+ await orderHex(wall);assert.equal(battle.siege.ladderAt,wall);assert.equal(wallAt(wall),false);
+ assert.equal($('siegePanel').hidden,false);
+ battle=null;
+ console.log('PASS 4.7: city siege, gate ram, catapult breach, assault ladder and siege UI');
+})()\`,ctx).then(()=>console.log('PASS all warfare regression tests')).catch(e=>{console.error(e);process.exitCode=1});
