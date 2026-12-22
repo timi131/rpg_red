@@ -4047,7 +4047,7 @@ mainMenu();
  const baseCreature=window.creature,baseBeginSkirmish=window.beginSkirmish,basePaintField=window.paintField;
  const baseStrike=window.strike,baseEnchant=window.enchant,baseMarchUnit=window.marchUnit,baseOrderHex=window.orderHex;
  const baseInitSiege=window.initSiege,baseTowerShot=window.towerShot;
- const $=window.$,palette=['#e6bf72','#9a80c7','#83b77a','#a8b6bd','#e17b50','#75c9cf'];
+ const $=window.$||function(id){return document.getElementById(id)},palette=['#e6bf72','#9a80c7','#83b77a','#a8b6bd','#e17b50','#75c9cf'];
  const abilityNames={1:'Стена щитов',2:'Боевой залп',3:'Живительный круг',4:'Крылатый рывок',5:'Ядовитый залп',6:'Таранный натиск',7:'Ярость титана'};
  const abilityHints={
   1:'Укрепляет этот отряд и соседних союзников до их следующего хода.',
