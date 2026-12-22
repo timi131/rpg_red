@@ -4042,12 +4042,13 @@ mainMenu();
 // assets/warfare.js
 // Георгранд 4.7 — battlefield presentation, siege engineering and active troop tactics.
 (function(){
- if(window.georgrandWarfareInstalled)return;
- window.georgrandWarfareInstalled=true;
- const baseCreature=window.creature,baseBeginSkirmish=window.beginSkirmish,basePaintField=window.paintField;
- const baseStrike=window.strike,baseEnchant=window.enchant,baseMarchUnit=window.marchUnit,baseOrderHex=window.orderHex;
- const baseInitSiege=window.initSiege,baseTowerShot=window.towerShot;
- const $=window.$||function(id){return document.getElementById(id)},palette=['#e6bf72','#9a80c7','#83b77a','#a8b6bd','#e17b50','#75c9cf'];
+ const root=typeof globalThis!=='undefined'?globalThis:window;
+ if(root.georgrandWarfareInstalled)return;
+ root.georgrandWarfareInstalled=true;
+ const baseCreature=root.creature,baseBeginSkirmish=root.beginSkirmish,basePaintField=root.paintField;
+ const baseStrike=root.strike,baseEnchant=root.enchant,baseMarchUnit=root.marchUnit,baseOrderHex=root.orderHex;
+ const baseInitSiege=root.initSiege,baseTowerShot=root.towerShot;
+ const $=root.$||function(id){return document.getElementById(id)},palette=['#e6bf72','#9a80c7','#83b77a','#a8b6bd','#e17b50','#75c9cf'];
  const abilityNames={1:'Стена щитов',2:'Боевой залп',3:'Живительный круг',4:'Крылатый рывок',5:'Ядовитый залп',6:'Таранный натиск',7:'Ярость титана'};
  const abilityHints={
   1:'Укрепляет этот отряд и соседних союзников до их следующего хода.',
@@ -4081,16 +4082,16 @@ mainMenu();
   const gem='<circle cx="50" cy="58" r="'+(tier>=6?4:3)+'" fill="'+(tier===5?'#9bdb71':tier===4?'#a8e9ff':c)+'" stroke="#fff0c0" stroke-width="1.3"/>';
   return '<g class="model-details" pointer-events="none">'+wings+shoulder+armor+rune+gem+venom+ranged+elite+'</g>';
  }
- window.creature=function(code){return baseCreature(code).replace(/<\/svg>$/,modelDetails(code)+'</svg>')};
+ root.creature=function(code){return baseCreature(code).replace(/<\/svg>$/,modelDetails(code)+'</svg>')};
 
- window.initSiege=function(){
+ root.initSiege=function(){
   baseInitSiege();
   if(battle?.siege){
    const s=battle.siege;s.wallHP=Object.fromEntries(s.walls.map(i=>[i,i===24?1:2]));
    s.gateHP=1;s.gateOpen=false;s.ladderAt=null;s.ladderReady=true;s.ladderMode=false;s.ramRound=0;
   }
  };
- window.wallAt=function(i){
+ root.wallAt=function(i){
   const s=battle?.siege;
   if(!s||s.ladderAt===i||i===24&&s.gateOpen)return false;
   return s.walls.includes(i);
@@ -4215,7 +4216,7 @@ mainMenu();
    ram.disabled=!own||s.gateOpen||!s.walls.includes(24)||!neighbours(24).includes(u.at);
   }
  }
- window.paintField=function(){
+ root.paintField=function(){
   basePaintField();if(!battle){updateWarfareControls();return}
   const field=$('field');
   field.classList.toggle('siege-field',!!battle.siege);
@@ -4232,20 +4233,20 @@ mainMenu();
   }
   updateWarfareControls();
  };
- window.beginSkirmish=function(){baseBeginSkirmish();if(battle)battle.units.forEach(u=>{u.abilityReadyRound=1;u.abilityUsed=0});updateWarfareControls()};
- window.strike=async function(u,v,spell){
+ root.beginSkirmish=function(){baseBeginSkirmish();if(battle)battle.units.forEach(u=>{u.abilityReadyRound=1;u.abilityUsed=0});updateWarfareControls()};
+ root.strike=async function(u,v,spell){
   const attacker=piece(u),victim=piece(v);attacker?.classList.add(spell?'combat-cast':u.ranged?'combat-ranged':'combat-melee');victim?.classList.add('combat-impact');
   if(spell)effect('effect-arcane',v.at);else if(u.ranged)effect('effect-arrow',v.at);
   try{return await baseStrike(u,v,spell)}
   finally{attacker?.classList.remove('combat-cast','combat-ranged','combat-melee');victim?.classList.remove('combat-impact')}
  };
- window.enchant=async function(id,target){
+ root.enchant=async function(id,target){
   if(battle){battle.lastSpell=id;effect(id===0||id===4?'effect-fire':id===1||id===5?'effect-water':id===2||id===6?'effect-earth':'effect-arcane',target.at)}
   const cell=piece(target);cell?.classList.add('combat-spell-impact');
   try{return await baseEnchant(id,target)}finally{cell?.classList.remove('combat-spell-impact')}
  };
- window.marchUnit=async function(u,path){u.marching=true;try{return await baseMarchUnit(u,path)}finally{u.marching=false;paintField()}};
- window.orderHex=async function(i,command){
+ root.marchUnit=async function(u,path){u.marching=true;try{return await baseMarchUnit(u,path)}finally{u.marching=false;paintField()}};
+ root.orderHex=async function(i,command){
   if(!battle)return;
   const u=actor();
   if(battle.siege?.ladderMode&&!u.enemy&&wallAt(i)){
@@ -4257,18 +4258,18 @@ mainMenu();
   if(u.enemy){const plan=aiAbility(u);if(plan){await performAbility(u,plan.index,true);return}}
   return baseOrderHex(i,command);
  };
- window.fireCatapult=function(){
+ root.fireCatapult=function(){
   const s=battle?.siege;if(!s||battle.busy||actor().enemy||s.last===battle.round)return;
   s.last=battle.round;const i=s.walls.includes(24)?24:s.walls[0];if(i==null)return;effect('effect-siege',i);
   if(i===24){s.gateHP=0;s.gateOpen=true;s.walls=s.walls.filter(j=>j!==24);$('battleLog').textContent='Каменное ядро разбивает главные ворота!'}
   else{s.wallHP[i]=Math.max(0,(s.wallHP[i]||2)-1);if(!s.wallHP[i])s.walls=s.walls.filter(j=>j!==i);$('battleLog').textContent='Каменное ядро повреждает крепостную стену.'}
   paintField();
  };
- window.towerShot=function(){
+ root.towerShot=function(){
   const s=battle?.siege;if(!s||!s.tower||s.shot===battle.round)return;
   const target=living().filter(u=>!u.enemy).sort((a,b)=>b.hp-a.hp)[0];if(target)effect('effect-arrow',target.at,'effect-siege-shot');baseTowerShot();
  };
- window.ramGate=async function(){
+ root.ramGate=async function(){
   const s=battle?.siege,u=battle&&actor();
   if(!s||!u||u.enemy||battle.busy||s.gateOpen||!s.walls.includes(24))return false;
   if(!neighbours(24).includes(u.at)){showToast('Подведи отряд к главным воротам.');return false}
@@ -4277,8 +4278,8 @@ mainMenu();
   effect('effect-dust',24);$('battleLog').textContent=s.gateOpen?'Таран проломил ворота!':'Таран расшатывает ворота. Прочность: '+s.gateHP;
   paintField();await baseOrderHex(u.at,'guard');return true;
  };
- window.performWarfareAbility=performAbility;window.warfareAbilityNames=abilityNames;
- $('catapult').onclick=window.fireCatapult;$('ramGate').onclick=()=>window.ramGate();
+ root.performWarfareAbility=performAbility;root.warfareAbilityNames=abilityNames;
+ $('catapult').onclick=root.fireCatapult;$('ramGate').onclick=()=>root.ramGate();
  $('siegeLadder').onclick=()=>{
   if(!battle?.siege||!battle.siege.ladderReady||actor().enemy||battle.busy)return;
   battle.siege.ladderMode=true;$('battleLog').textContent='Выбери подсвеченный участок стены для установки лестницы.';paintField();
