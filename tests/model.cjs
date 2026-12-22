@@ -360,7 +360,7 @@ vm.runInContext(`(async()=>{
  assert.ok(creature(enlistCode(race,4)).includes('model-details'));
  const friendly=battle.units.filter(u=>!u.enemy),foes=battle.units.filter(u=>u.enemy);
  assert.ok(friendly.length>=7&&foes.length);
- friendly.forEach((u,i)=>u.at=9+i);foes.forEach((u,i)=>u.at=30+i);
+ friendly.forEach((u,i)=>u.at=9+i);foes.forEach((u,i)=>{u.at=30+i;u.hp=u.max=10000});
  function selectActor(u,round){
   battle.units=[u,...friendly.filter(v=>v!==u),...foes];
   battle.turn=0;battle.round=round;battle.busy=false;battle.abilityMode=false;
