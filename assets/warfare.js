@@ -98,7 +98,7 @@
   const tier=species(u.code).tier;let target=index==null?null:occupant(index);
   if(tier!==1&&!validAbilityTarget(u,index))return false;
   if(tier===1){
-   const protectedUnits=alliesOf(u).filter(v=>hexDistance(v.at,u.at)<=1);
+   const protectedUnits=alliesOf(u).filter(v=>v===u||neighbours(u.at).includes(v.at));
    protectedUnits.forEach(v=>{v.guard=true;v.stone=.86});
    setCooldown(u,tier);animateAbility(u,u,tier);
    $('battleLog').textContent=u.name+' формирует стену щитов. Соседние отряды укреплены.';

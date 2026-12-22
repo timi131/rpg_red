@@ -366,7 +366,7 @@ vm.runInContext(`(async()=>{
   battle.turn=0;battle.round=round;battle.busy=false;battle.abilityMode=false;
  }
  const shield=friendly.find(u=>u.tier===1),near=friendly.find(u=>u!==shield);
- shield.at=9;near.at=10;selectActor(shield,1);
+ shield.at=9;near.at=10;near.hp=near.max;selectActor(shield,1);
  await performWarfareAbility(shield,null,false);
  assert.equal(shield.abilityUsed,1);assert.equal(near.guard,true);
  const archer=friendly.find(u=>u.tier===2),enemy=foes[0];
