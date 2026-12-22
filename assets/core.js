@@ -4102,8 +4102,8 @@ mainMenu();
   el.style.left=((colOf(at)+.5)*100/9.5)+'%';el.style.top=(rowOf(at)*18.4+10.2)+'%';field.append(el);
   if(el.animate&&!shortMotion()){
    const animation=el.animate([{opacity:0,transform:'translate(-50%,-50%) scale(.35)'},{opacity:1,transform:'translate(-50%,-50%) scale(1.2)'},{opacity:0,transform:'translate(-50%,-50%) scale(1.7)'}],{duration:720,easing:'ease-out'});
-   animation.finished.then(()=>el.remove()).catch(()=>el.remove());
-  }else setTimeout(()=>el.remove(),760);
+   animation.finished.then(()=>el.remove?.()).catch(()=>el.remove?.());
+  }else setTimeout(()=>el.remove?.(),760);
   return el;
  }
  function hitNumber(u,amount,kind){
