@@ -139,11 +139,11 @@ function inspectCell(i,allowTravel=true){
 let marching=false;
 const shortMotion=()=>window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 async function travel(){
- if(!plan||marching)return;
+ if(!plan||marching||battle||!state)return;
  const {steps,goal}=plan;
  const today=steps.filter(s=>s.total<=state.moves);
  if(!today.length)return;
- let last=today.at(-1),n=landmark(last.i);
+ let last={i:here(),total:0},n=landmark(last.i);
  const token=$('heroToken'),r=state.roster[state.activeIndex];
  marching=true;
  $('gameScreen').inert=true;$('gameTools').inert=true;
@@ -161,19 +161,23 @@ async function travel(){
    const start=performance.now(),ox=mapPanX,oy=mapPanY;
    const tx=$('mapCanvas').clientWidth/2-b.x*WORLD_W*mapZoom/100;
    const ty=$('mapCanvas').clientHeight/2-b.y*WORLD_H*mapZoom/100;
-   await new Promise(done=>{
+   await new Promise((done,fail)=>{
+    let finished=false,timer;
     function frame(t){
+     if(finished)return;
+     try{
      const f=duration?Math.min(1,Math.max(0,(t-start)/duration)):1;
      token.style.left=(a.x+(b.x-a.x)*f)+'%';token.style.top=(a.y+(b.y-a.y)*f)+'%';
      mapPanX=ox+(tx-ox)*f;mapPanY=oy+(ty-oy)*f;
      applyMapTransform();
-     if(f===1)done();else requestAnimationFrame(frame);
+     if(f===1){finished=true;if(timer!=null)clearTimeout(timer);done()}else requestAnimationFrame(frame);
+     }catch(error){finished=true;if(timer!=null)clearTimeout(timer);fail(error)}
     }
-    requestAnimationFrame(frame);
+    if(!duration)frame(start);else{timer=setTimeout(()=>frame(start+duration),duration+500);if(!finished)requestAnimationFrame(frame)}
    });
    state.playerPos=landmark(step.i)?.id||'@'+step.i;
    state.moves-=step.total-spent;spent=step.total;
-   r.pos=state.playerPos;r.points=state.moves;
+   r.pos=state.playerPos;r.points=state.moves;last=step;n=landmark(step.i);
    uncover(step.i);
    plan.steps=steps.filter(s=>s.total>spent).map(s=>({i:s.i,total:s.total-spent}));
    $('mapStatus').textContent='Движение · '+state.moves+' / '+daily(state.hero);
@@ -184,7 +188,8 @@ async function travel(){
   if(last.i===goal)delete r.goal;
   actionNode=n?.id||null;
   log('Переход · '+getNode(state.playerPos).name+' (−'+last.total+' очк.)');
- }finally{
+ }catch(error){console.warn('Georgrand: travel interrupted',error);showToast('Переход прерван. Выбери путь ещё раз.');plan=null;delete r.goal;actionNode=landmark(here())?.id||null}
+ finally{
   token.classList.remove('walking','west');marching=false;
   $('gameScreen').inert=false;$('gameTools').inert=false;
   render();followHero();encounterEnemy();

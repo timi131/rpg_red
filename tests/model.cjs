@@ -3,7 +3,7 @@ const nodes={},mem={};
 function mock(){return {style:{setProperty(){}},classList:{add(){},remove(){},toggle(){},contains(){return false}},clientWidth:640,clientHeight:412,dataset:{},getContext(){return new Proxy({createRadialGradient(){return {addColorStop(){}}}},{get:(o,k)=>o[k]||(()=>{})})},options:[],children:[],append(x){this.children.push(x)},prepend(){},setAttribute(){},listeners:{},addEventListener(type,fn){(this.listeners[type]??=[]).push(fn)},setPointerCapture(){},replaceChildren(){this.children=[]},getBoundingClientRect(){return {left:0,top:0}},querySelector(){return mock()},showModal(){},close(){}}}
 const document={getElementById:id=>nodes[id]??=mock(),createElement:mock,createElementNS:mock,querySelector:mock,body:mock(),addEventListener(){}};
 const paths=[...fs.readdirSync('assets').filter(x=>x.startsWith('illustrations-')).map(x=>'assets/'+x),'assets/hero-portraits.js','assets/core.js','assets/mobile.js'];
-const ctx=vm.createContext({document,window:Object.assign(mock(),{matchMedia:()=>({matches:true})}),localStorage:{getItem:k=>mem[k],setItem:(k,v)=>mem[k]=v},Path2D:class{moveTo(){}lineTo(){}quadraticCurveTo(){}closePath(){}rect(){}},performance:{now:()=>0},requestAnimationFrame:f=>f(999),setTimeout:f=>f(),confirm:()=>true,console,assert});
+const ctx=vm.createContext({document,window:Object.assign(mock(),{matchMedia:()=>({matches:true})}),localStorage:{getItem:k=>mem[k],setItem:(k,v)=>mem[k]=v},Path2D:class{moveTo(){}lineTo(){}quadraticCurveTo(){}closePath(){}rect(){}},performance:{now:()=>0},requestAnimationFrame:f=>f(999),setTimeout:f=>f(),clearTimeout:()=>{},confirm:()=>true,console,assert});
 vm.runInContext(paths.map(p=>fs.readFileSync(p,'utf8')).join('\n'),ctx);
 vm.runInContext(`
 newGame();assert.equal(state.day,1);
@@ -405,4 +405,31 @@ vm.runInContext(`(async()=>{
  assert.equal($('siegePanel').hidden,false);
  battle=null;
  console.log('PASS 4.7: city siege, gate ram, catapult breach, assault ladder and siege UI');
+ newGame();state.gold=1111;assert.equal(saveGame(),true);
+ state.gold=2222;assert.equal(saveGame(),true);
+ const primary=localStorage.getItem('georgrand10'),backup=localStorage.getItem('georgrand10.backup');
+ localStorage.setItem('georgrand10','{broken');
+ assert.equal(loadGame(),true);assert.equal(state.gold,1111);
+ localStorage.setItem('georgrand10.backup','{}');
+ const intact=state,oldDay=state.day;
+ assert.equal(loadGame(),false);assert.equal(state,intact);assert.equal(state.day,oldDay);
+ assert.equal(loadGame({state:{}},true),false);assert.equal(state,intact);
+ localStorage.setItem('georgrand10',primary);localStorage.setItem('georgrand10.backup',backup);
+ assert.equal(loadGame(),true);assert.equal(state.gold,2222);
+ console.log('PASS 4.7.1: damaged save fallback and rejection without replacing current game');
+ newGame();startBattle('enemycamp');const unit=actor(),day=state.day,combat=battle;
+ assert.equal(unit.tier,1);
+ const ability=performWarfareAbility(unit,null,false);
+ assert.equal(battle.busy,true);const extra=orderHex(unit.at,'guard');
+ assert.equal(unit.abilityUsed,1);endDay();assert.equal(state.day,day);
+ assert.equal(saveGame(),false);assert.equal(loadGame(),false);
+ startBattle('enemycamp');assert.equal(battle,combat);
+ await ability;await extra;assert.equal(unit.abilityUsed,1);assert.equal(battle.busy,false);
+ battle=null;
+ window.matchMedia=()=>({matches:false});
+ await battleAnimation({animate(){throw Error('unsupported animation')}},[],1);
+ await battleAnimation({animate(){return {finished:Promise.reject(Error('cancelled'))}}},[],1);
+ window.matchMedia=()=>({matches:true});
+ console.log('PASS 4.7.1: repeated battle input, save/day locks, cancelled animation');
+ 
 })()`,ctx).then(()=>console.log('PASS all warfare regression tests')).catch(e=>{console.error(e);process.exitCode=1});

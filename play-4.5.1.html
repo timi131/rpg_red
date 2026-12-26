@@ -12,8 +12,9 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/app-icon-180.png">
 <link rel="icon" type="image/png" sizes="192x192" href="assets/app-icon-192.png">
-<title>Георгранд — По ту сторону короны · 4.7</title>
-<link rel="stylesheet" href="assets/style.css?v=4.7">
+<meta name="gg-release" content="4.7.1">
+<title>Георгранд — По ту сторону короны · 4.7.1</title>
+<link rel="stylesheet" href="assets/style.css?v=4.7.1">
 <style>html{background:#0b2119;color:#eed8ad;font-family:Georgia,serif}body{margin:0}button,a{touch-action:manipulation}[hidden]{display:none!important}.screen:not(.active){display:none}.startup-status{padding:10px;margin:6px;border:1px solid #aa8d57}#quickStart{min-height:48px}</style>
 <script>
 window.georgrandExpectedParts=9;
@@ -44,13 +45,13 @@ window.georgrandExpectedParts=9;
   if(isFatal)fatal=true;
   failure=failure||detail(error)||'Модуль игры не загрузился';
   root.classList.add('gg-boot-failed');
-  message('Не удалось загрузить игру (4.7): '+failure+'. Сохранения не удаляются.',true);
+  message('Не удалось загрузить игру (4.7.1): '+failure+'. Сохранения не удаляются.',true);
  };
  win.georgrandReady=function(){
-  if(fatal||win.georgrandLoadedParts.length!==win.georgrandExpectedParts){win.georgrandBootError('Не все части игры загрузились',true);return;}
+  if(fatal||win.georgrandLoadedParts.length!==win.georgrandExpectedParts||!win.georgrandLoadedParts.every(function(n,i){return n===i+1})){win.georgrandBootError('Не все части игры загрузились',true);return;}
   ready=true;root.classList.add('gg-ready');root.classList.remove('gg-boot-failed');
   var box=document.getElementById('startupStatus');if(box)box.hidden=true;
-  var switcher=document.getElementById('graphicsMode');if(switcher){switcher.href=win.georgrandLite?'play-4.7.html?graphics=full':'play-4.7.html?lite=1';switcher.textContent=win.georgrandLite?'Полная графика':'Облегчённый режим';}
+  var switcher=document.getElementById('graphicsMode');if(switcher){switcher.href=win.georgrandLite?'play-4.7.1.html?graphics=full':'play-4.7.1.html?lite=1';switcher.textContent=win.georgrandLite?'Полная графика':'Облегчённый режим';}
   Array.prototype.forEach.call(document.querySelectorAll('[data-boot]'),function(b){b.disabled=false;});
  };
  win.addEventListener('error',function(event){
@@ -80,7 +81,7 @@ window.georgrandExpectedParts=9;
 </head>
 <body class="gg-menu">
 <header>
- <div><div class="brand">ГЕОРГРАНД</div><div class="subtitle">По ту сторону короны · версия 4.7</div></div>
+ <div><div class="brand">ГЕОРГРАНД</div><div class="subtitle">По ту сторону короны · версия 4.7.1</div></div>
  <div id="resources" hidden>
   <span class="resource" title="Золото">🪙 <b id="gold">150</b></span>
   <span class="resource" title="Древесина">🪵 <b id="wood">3</b></span>
@@ -98,23 +99,23 @@ window.georgrandExpectedParts=9;
 </header>
 <main>
 <section id="heroSelect" class="screen active card">
- <div class="start-banner" style="--cover-art:url('assets/menu-cover.jpg?v=4.7')">
+ <div class="start-banner" style="--cover-art:url('assets/menu-cover.jpg?v=4.7.1')">
   <div class="start-banner-copy"><h1>Георгранд</h1><p>По ту сторону короны</p><div>После падения Великой Короны шесть народов разделили земли Георгранда. Создай королевство и верни ему былое величие.</div></div>
  </div>
  <div class="start-content">
   <div id="startMenu">
-   <div id="startupStatus" class="startup-status" role="status" aria-live="polite"><span id="startupMessage">Загрузка игры…</span> <a id="startupRetry" href="play-4.7.html?lite=1" hidden>Повторить в облегчённом режиме</a></div>
+   <div id="startupStatus" class="startup-status" role="status" aria-live="polite"><span id="startupMessage">Загрузка игры…</span> <a id="startupRetry" href="play-4.7.1.html?lite=1" hidden>Повторить в облегчённом режиме</a></div>
    <noscript><p class="startup-status">Для игры необходимо включить JavaScript в браузере.</p></noscript>
    <button id="quickStart" class="primary quick-start" type="button" disabled data-boot><strong>Начать игру</strong><small>Первый поход · сразу на карту</small></button>
    <details class="install-help" id="installHelp">
     <summary>Добавить Георгранд на экран «Домой»</summary>
     <div><img src="assets/app-icon-180.png" alt="" width="58" height="58"><div><strong>Играй как в приложении</strong><p>На iPhone открой эту страницу в Safari, нажми «Поделиться» → «На экран Домой» → «Добавить». Если есть переключатель «Открывать как веб-приложение», оставь его включённым.</p><button id="nativeInstall" type="button" hidden>Установить приложение</button><small id="offlineStatus" aria-live="polite"></small></div></div>
    </details>
-   <div class="graphics-choice"><a id="graphicsMode" href="play-4.7.html?lite=1">Облегчённый режим</a></div>
+   <div class="graphics-choice"><a id="graphicsMode" href="play-4.7.1.html?lite=1">Облегчённый режим</a></div>
    <h2>Выбрать режим</h2>
    <div class="mode-grid">
-    <button class="mode-card story-mode" id="modeStory" type="button" disabled data-boot><img class="mode-art start-illustration" src="assets/menu-story.jpg?v=4.7" alt="" decoding="async"><span><strong>Сюжетная кампания</strong><small>Расколотая корона · 4 главы</small><span>От спасения столицы до объединения держав. Отдельная история и сохранение.</span></span></button><button class="mode-card recommended" id="modeTutorial" type="button" disabled data-boot><img class="mode-art start-illustration" src="assets/menu-tutorial.jpg?v=4.7" alt="" decoding="async"><span><strong>Первый поход</strong><small>Обучение · начнём с самого простого</small><span>Город, армия, движение и первый бой. Соперники не атакуют до завершения уроков.</span></span></button>
-    <button class="mode-card" id="modeSolo" type="button" disabled data-boot><img class="mode-art start-illustration" src="assets/menu-solo.jpg?v=4.7" alt="" decoding="async"><span><strong>Одиночная игра</strong><small>Свободная стратегия</small><span>Выбери народ, героя и карту. Победи другие королевства.</span></span></button>
+    <button class="mode-card story-mode" id="modeStory" type="button" disabled data-boot><img class="mode-art start-illustration" src="assets/menu-story.jpg?v=4.7.1" alt="" decoding="async"><span><strong>Сюжетная кампания</strong><small>Расколотая корона · 4 главы</small><span>От спасения столицы до объединения держав. Отдельная история и сохранение.</span></span></button><button class="mode-card recommended" id="modeTutorial" type="button" disabled data-boot><img class="mode-art start-illustration" src="assets/menu-tutorial.jpg?v=4.7.1" alt="" decoding="async"><span><strong>Первый поход</strong><small>Обучение · начнём с самого простого</small><span>Город, армия, движение и первый бой. Соперники не атакуют до завершения уроков.</span></span></button>
+    <button class="mode-card" id="modeSolo" type="button" disabled data-boot><img class="mode-art start-illustration" src="assets/menu-solo.jpg?v=4.7.1" alt="" decoding="async"><span><strong>Одиночная игра</strong><small>Свободная стратегия</small><span>Выбери народ, героя и карту. Победи другие королевства.</span></span></button>
     <button class="mode-card compact" id="modeHotseat" type="button" disabled data-boot><strong>Игра вдвоём</strong><small>Два игрока за одним устройством</small></button>
     <button class="mode-card compact" id="modeOnline" type="button" disabled data-boot><strong>Создать онлайн-комнату</strong><small>Нужен сервер Георгранда</small></button>
     <button class="mode-card compact" id="modeEditor" type="button" disabled data-boot><strong>Редактор карт</strong><small>Создай и сохрани собственный мир</small></button>
@@ -139,7 +140,7 @@ window.georgrandExpectedParts=9;
    <div id="storyOverview" class="story-overview" hidden><h3>Расколотая корона</h3><p>Одна история, четыре карты. Главный герой сохраняет уровень, таланты и экипировку. В каждой главе новые войска, казна и постройки.</p><ol id="storyChapters"></ol><p>Кампания сохраняется отдельно от обычной игры.</p></div><div class="setup-summary" id="setupSummary"></div>
   </div>
   <p id="setupError" class="startup-status" role="alert" hidden></p>
-  <p id="setupRetry" class="startup-status" hidden><a href="play-4.7.html?lite=1">Открыть облегчённый режим</a></p>
+  <p id="setupRetry" class="startup-status" hidden><a href="play-4.7.1.html?lite=1">Открыть облегчённый режим</a></p>
   <div class="start-footer">
    <label id="setupDifficulty">Сложность <select id="difficulty"><option value="0.75">Лёгкая</option><option value="1" selected>Обычная</option><option value="1.5">Сложная</option></select></label>
    <div class="start-buttons"><button class="primary" id="setupNext">Продолжить</button><button class="primary" id="startGame" hidden>Начать поход</button></div>
@@ -261,15 +262,15 @@ window.georgrandExpectedParts=9;
 <section id="profileTalents"><div id="heroSpecialty"></div><h3>Дерево талантов</h3><div id="skillGrid"></div></section>
 <section id="profileGear" hidden><h3>Экипировка</h3><div id="gearSlots"></div><h3>Рюкзак</h3><div id="inventory"></div><p id="setBonus"></p></section>
 <section id="profileMagic" hidden><h3>Магическая специализация</h3><p id="schoolStatus"></p><div id="schoolGrid"></div><button id="bookInfo">Книга заклинаний</button></section></dialog><dialog id="book"><button id="bookClose">Назад</button><h2 id="bookTitle"></h2><p>Один раз в раунд вместо действия отряда. Мана восстанавливается каждый день. Специализация уменьшает стоимость заклинаний своей школы. Изучи руны в городе, чтобы открыть вторые заклинания каждой школы. Врождённая способность героя не требует маны.</p><div id="spells"></div></dialog><div id="toast"></div><div id="launchOverlay" role="status" aria-live="polite" hidden><div><strong>Подготавливаем карту…</strong><span>Это может занять несколько секунд.</span></div></div>
-<script defer data-gg-required src="assets/launch-4.7-1.js"></script>
-<script defer data-gg-required src="assets/launch-4.7-2.js"></script>
-<script defer data-gg-required src="assets/launch-4.7-3.js"></script>
-<script defer data-gg-required src="assets/launch-4.7-4.js"></script>
-<script defer data-gg-required src="assets/launch-4.7-5.js"></script>
-<script defer data-gg-required src="assets/launch-4.7-6.js"></script>
-<script defer data-gg-required src="assets/launch-4.7-7.js"></script>
-<script defer data-gg-required src="assets/launch-4.7-8.js"></script>
-<script defer data-gg-required src="assets/launch-4.7-9.js"></script>
-<script defer data-gg-required src="assets/launch-4.7-final.js"></script>
+<script defer data-gg-required src="assets/launch-4.7.1-1.js?v=cf4e2a1e2d29"></script>
+<script defer data-gg-required src="assets/launch-4.7.1-2.js?v=f5abc78b35db"></script>
+<script defer data-gg-required src="assets/launch-4.7.1-3.js?v=b055fdb61473"></script>
+<script defer data-gg-required src="assets/launch-4.7.1-4.js?v=20cbcfb415f6"></script>
+<script defer data-gg-required src="assets/launch-4.7.1-5.js?v=d38ef6b920e6"></script>
+<script defer data-gg-required src="assets/launch-4.7.1-6.js?v=72cd9e010788"></script>
+<script defer data-gg-required src="assets/launch-4.7.1-7.js?v=2430e117ec92"></script>
+<script defer data-gg-required src="assets/launch-4.7.1-8.js?v=130dab378e67"></script>
+<script defer data-gg-required src="assets/launch-4.7.1-9.js?v=4aacae54a81a"></script>
+<script defer data-gg-required src="assets/launch-4.7.1-final.js?v=933d2afa73c9"></script>
 <!-- GG_COMPLETE -->
 </body></html>

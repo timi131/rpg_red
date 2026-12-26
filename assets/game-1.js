@@ -135,7 +135,8 @@ function renderKingdomPanel(){
  if($('kingdomDialog').open)renderDiplomacy();
 }
 function newGame(options={}){
- if(typeof online!=='undefined'&&online)return;
+ if(typeof online!=='undefined'&&online||marching)return;
+ battle=null;$('battleModal').classList.remove('open');
  if(options.story)loadStoryMap(storyChapters[options.story.chapter].map);else loadSavedMapTemplate();assignPeoples();settleMap();
  const startNode=getNode('town')||NODES[0],enemyNode=getNode('enemycamp')||NODES[NODES.length-1];
  state={hero:selectedHero.id,day:1,gold:150,wood:3,crystal:2,troops:8,playerPos:startNode.id,enemyPos:enemyNode.id,enemyStrength:9,moves:2,enemyMoves:1,wall:false,won:false,lost:false,spellUsed:false,enemyTarget:null,activeIndex:0,

@@ -61,7 +61,7 @@ function onlineLock(){
  statusOnline();
 }
 function applyRemote(data){
- loadGame(data.save);
+ if(!loadGame(data.save,true))throw Error('Некорректная партия комнаты');
  online.rev=data.rev;onlineLock();
 }
 async function createRoom(){

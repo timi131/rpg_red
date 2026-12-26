@@ -5,7 +5,7 @@ function mainMenu(){
  document.body.classList.add('gg-menu');document.body.classList.remove('gg-setup');
  $('startMenu').hidden=false;$('startSetup').hidden=true;
  refreshStoryMenu();
- let saved=false;try{saved=!!localStorage.getItem('georgrand10')}catch(e){}
+ let saved=false;try{saved=!!(localStorage.getItem('georgrand10')||localStorage.getItem('georgrand10.backup'))}catch(e){}
  $('resume').disabled=!saved;$('saveAvailability').textContent=saved?'Есть сохранённая партия.':'Сохранений пока нет.';
 }
 function setupDefaults(mode){

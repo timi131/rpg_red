@@ -14,6 +14,7 @@ const schools=[
 const schoolRank=(r,id)=>adventurer(r).schools[schools[id][0]]||0;
 const spellCost=(r,id)=>Math.max(1,schools[id][2]-schoolRank(r,id));
 function openBook(){
+ if(battle&&(battle.busy||actor().enemy))return;
  const r=state.roster[state.activeIndex];
  $('bookTitle').textContent='Книга заклинаний · '+mana(r)+' / '+maxMana(r);
  const box=$('spells');box.replaceChildren();
@@ -49,7 +50,7 @@ async function enchant(id,target){
  if(id===6)target.poison=3;
  if([0,4,6].includes(id))target.hp=Math.max(0,target.hp-([18,0,0,0,30,0,14][id]+bonus));
  $('battleLog').textContent=kind+' · '+title+' → '+target.name;
- if(!shortMotion())await piece(target).animate([{filter:'brightness(3)'},{filter:'brightness(1)'}],{duration:360}).finished;
+ await battleAnimation(piece(target),[{filter:'brightness(3)'},{filter:'brightness(1)'}],360);
 }
 $('bookClose').onclick=()=>$('book').close();
 $('bookOpen').onclick=openBook;$('bookInfo').onclick=openBook;

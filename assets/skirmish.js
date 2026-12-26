@@ -104,26 +104,37 @@ function paintField(){
  updateBattleBars();
 }
 const delayFight=ms=>new Promise(resolve=>setTimeout(resolve,shortMotion()?12:ms));
-function piece(u){return $('piece'+battle.units.indexOf(u))}
+function piece(u){return battle&&u?$('piece'+battle.units.indexOf(u)):null}
+// Animations are decorative. Hidden tabs, reduced-motion, unsupported WebKit or
+// cancellation must never prevent combat from progressing.
+async function battleAnimation(el,frames,duration){
+ if(shortMotion()||!el||typeof el.animate!=='function')return;
+ let timer,animation;
+ try{
+  animation=el.animate(frames,{duration});
+  await Promise.race([Promise.resolve(animation.finished).catch(()=>{}),new Promise(done=>{timer=setTimeout(done,duration+350)})]);
+ }catch(e){/* optional motion */}
+ finally{if(timer!=null)clearTimeout(timer);try{animation?.cancel?.()}catch(e){}}
+}
 async function marchUnit(u,path){
  for(const at of path){
   const el=piece(u),dest=$('field').children[at];
-  const dx=dest.offsetLeft-el.offsetLeft,dy=dest.offsetTop-el.offsetTop;
-  if(!shortMotion())await el.animate([{transform:'none'},{transform:'translate('+dx+'px,'+dy+'px)'}],{duration:180}).finished;
+  const dx=(dest?.offsetLeft||0)-(el?.offsetLeft||0),dy=(dest?.offsetTop||0)-(el?.offsetTop||0);
+  await battleAnimation(el,[{transform:'none'},{transform:'translate('+dx+'px,'+dy+'px)'}],180);
   u.at=at;if(battle.siege&&at%9===5&&!u.enemy)u.hp=Math.max(.1,u.hp-4);paintField();
  }
 }
 async function strike(u,v,spell){
  combatSound(spell);
  const el=piece(u),victim=piece(v);
- const dx=victim.offsetLeft-el.offsetLeft,dy=victim.offsetTop-el.offsetTop;
+ const dx=(victim?.offsetLeft||0)-(el?.offsetLeft||0),dy=(victim?.offsetTop||0)-(el?.offsetTop||0);
  if(!shortMotion()){
   if(spell||u.ranged){
    const shot=document.createElement('span');shot.className='bolt'+(spell?' magic':'');
-   el.append(shot);
-   await shot.animate([{transform:'translate(0,0)'},{transform:'translate('+dx+'px,'+dy+'px)'}],{duration:300}).finished;
-   shot.remove();
-  }else await el.animate([{transform:'none'},{transform:'translate('+dx*.48+'px,'+dy*.48+'px)'},{transform:'none'}],{duration:275}).finished;
+   el?.append(shot);
+   await battleAnimation(shot,[{transform:'translate(0,0)'},{transform:'translate('+dx+'px,'+dy+'px)'}],300);
+   shot.remove?.();
+  }else await battleAnimation(el,[{transform:'none'},{transform:'translate('+dx*.48+'px,'+dy*.48+'px)'},{transform:'none'}],275);
  }
  const h=heroById(state.hero);
  let amount=spell?h.spellDamage+modifiers(state.roster[state.activeIndex]).magic+(state.roster[state.activeIndex].runes?10:0)+(h.id==='shoroh'?4:0):(u.enemy?battle.enemyPower*1.9:battle.playerPower*1.45)*(u.ranged?.75:1)*(.7+.3*countOf(u)/u.count);
@@ -144,12 +155,12 @@ async function strike(u,v,spell){
  if(u.enemy&&h.id==='torvald')amount*=.68;
  amount=Math.max(1,Math.round(amount));v.hp=Math.max(0,v.hp-amount);
  if(u.enemy&&h.id==='eivel'&&!battle.healed&&v.hp>0){v.hp=Math.min(v.max,v.hp+25);battle.healed=true}
- const hit=document.createElement('strong');hit.className='hit';hit.textContent='−'+amount;victim.append(hit);
+ const hit=document.createElement('strong');hit.className='hit';hit.textContent='−'+amount;victim?.append(hit);
  $('battleLog').textContent=u.name+' → '+v.name+' · −'+amount+' здоровья'+(v.hp?'':' · Отряд разбит');
  await delayFight(470);
 }
 async function orderHex(i,command=''){
- if(!battle||battle.busy||wallAt(i))return;
+ if(!battle||battle.busy||!Number.isInteger(i)||i<0||i>=boardWidth*boardHeight||wallAt(i))return;
  const u=actor(),target=occupant(i),spell=command==='spell';
  if(spell&&(battle.spellUsed||u.kind!==state.hero))return;
  const cast=!u.enemy&&battle.chant!=null&&!command;
@@ -159,7 +170,8 @@ async function orderHex(i,command=''){
  const path=command==='guard'?[]:hexPath(u.at,i);
  const flight=u.tier===4&&!target&&Math.abs(Math.floor(i/9)-Math.floor(u.at/9))+Math.abs(i%9-u.at%9)<=4;
  if(!cast&&!flight&&command!=='guard'&&(!path.length&&!(target&&(u.ranged||spell))||!target&&path.length>3))return;
- battle.busy=true;paintField();
+ const current=battle;battle.busy=true;
+ try{paintField();
  if(cast)await enchant(battle.chant,target);
  else if(command==='guard'){
   u.guard=true;$('battleLog').textContent=u.name+' держит оборону. Урон снижен вдвое до следующего хода.';
@@ -171,6 +183,21 @@ async function orderHex(i,command=''){
   }
   if(target&&(spell||u.ranged||neighbours(u.at).includes(target.at)))await strike(u,target,spell);
  }
+ await advanceBattleTurn(current);
+ }catch(error){recoverBattle(current,error)}
+}
+function recoverBattle(current,error){
+ if(battle!==current)return;
+ current.busy=false;current.abilityMode=false;current.chant=null;
+ console.warn('Georgrand: combat action recovered',error);
+ // If an optional rendering error occurred, still expose the controls.
+ try{paintField()}catch(e){console.warn('Georgrand: field redraw',e)}
+ showToast('Приказ прерван. Попробуй снова или отступи.');
+ // Enemy recovery cannot leave the player stranded on an AI turn.
+ if(actor()?.enemy){const next=current.units.findIndex(v=>!v.enemy&&v.hp>0);if(next>=0){current.turn=next;try{paintField()}catch(e){}}else finishBattle(false)}
+}
+async function advanceBattleTurn(current){
+ if(!battle||battle!==current)return;
  const sum=enemy=>living().filter(v=>v.enemy===enemy).reduce((s,v)=>s+v.hp,0);
  battle.playerHp=sum(false);battle.enemyHp=sum(true);
  if(!battle.playerHp||!battle.enemyHp){
@@ -184,12 +211,13 @@ async function orderHex(i,command=''){
  if(actor().enemy){
   battle.busy=true;
   await delayFight(520);
+  if(battle!==current)return;
   battle.busy=false;
   const next=aiTacticalTarget(actor());if(next)await orderHex(next.v.at);else await orderHex(actor().at,'guard');
  }
 }
 function playerAttack(){if(battle&&!actor().enemy){const t=targetsFor(actor())[0];if(t)orderHex(t.v.at);else defend()}}
-function castSpell(){if(battle&&!actor().enemy)orderHex((targetsFor(actor())[0]?.v||living().find(u=>u.enemy)).at,'spell')}
+function castSpell(){if(battle&&!battle.busy&&!actor().enemy){const target=targetsFor(actor())[0]?.v||living().find(u=>u.enemy);if(target)orderHex(target.at,'spell')}}
 function defend(){if(battle&&!actor().enemy)orderHex(actor().at,'guard')}
 
 

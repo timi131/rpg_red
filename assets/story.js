@@ -8,7 +8,7 @@ const storyChapters=[
 ];
 const storyGoalNames={market:'Построить рынок в столице',gold:'Захватить ближайшую золотую шахту',wood:'Захватить ближайшую лесопилку',tower:'Захватить ближайшую сторожевую башню',ruins:'Очистить руины древнего союза',free:'Захватить вольный город',artifact:'Забрать реликвию с алтаря',capitals:'Подчинить все вражеские столицы'};
 function storySaveData(){
- try{const x=JSON.parse(localStorage.getItem(STORY_SAVE)||'null');return x?.state?.story&&storyChapters[x.state.story.chapter]&&x.map?x:null}catch(e){return null}
+ try{const x=savedGameFor(STORY_SAVE)?.save;return x?.state?.story&&storyChapters[x.state.story.chapter]&&x.map?x:null}catch(e){return null}
 }
 function storyChapter(){return storyChapters[state?.story?.chapter]}
 function storyActive(){return !!storyChapter()&&!!state.story&&!state.seats}

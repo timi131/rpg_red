@@ -59,8 +59,8 @@
   const el=document.createElement('span');el.className='warfare-effect '+kind+(extra?' '+extra:'');
   el.style.left=((colOf(at)+.5)*100/9.5)+'%';el.style.top=(rowOf(at)*18.4+10.2)+'%';field.append(el);
   if(el.animate&&!shortMotion()){
-   const animation=el.animate([{opacity:0,transform:'translate(-50%,-50%) scale(.35)'},{opacity:1,transform:'translate(-50%,-50%) scale(1.2)'},{opacity:0,transform:'translate(-50%,-50%) scale(1.7)'}],{duration:720,easing:'ease-out'});
-   animation.finished.then(()=>el.remove?.()).catch(()=>el.remove?.());
+   try{const animation=el.animate([{opacity:0,transform:'translate(-50%,-50%) scale(.35)'},{opacity:1,transform:'translate(-50%,-50%) scale(1.2)'},{opacity:0,transform:'translate(-50%,-50%) scale(1.7)'}],{duration:720,easing:'ease-out'});
+   Promise.resolve(animation.finished).then(()=>el.remove?.()).catch(()=>el.remove?.());}catch(e){setTimeout(()=>el.remove?.(),760)}
   }else setTimeout(()=>el.remove?.(),760);
   return el;
  }
@@ -90,16 +90,19 @@
  function animateAbility(u,target,tier){
   const a=piece(u),b=target&&piece(target);a?.classList.add('combat-ability');if(b)b.classList.add('combat-impact');
   effect(tier===5?'effect-venom':tier===7?'effect-rage':tier===4?'effect-wind':'effect-gold',target?target.at:u.at);
-  if(!shortMotion()&&a){const art=a.querySelector('.unit-sprite');art?.animate([{transform:'translateY(0) scale(1)'},{transform:'translateY(-7px) scale(1.09)'},{transform:'translateY(0) scale(1)'}],{duration:330,easing:'ease-out'})}
+  if(!shortMotion()&&a){const art=a.querySelector('.unit-sprite');void battleAnimation(art,[{transform:'translateY(0) scale(1)'},{transform:'translateY(-7px) scale(1.09)'},{transform:'translateY(0) scale(1)'}],330)}
   setTimeout(()=>{a?.classList.remove('combat-ability');b?.classList.remove('combat-impact')},520);
  }
  async function performAbility(u,index,automatic){
   if(!battle||battle.busy||actor()!==u||!abilityReady(u))return false;
   const tier=species(u.code).tier;let target=index==null?null:occupant(index);
   if(tier!==1&&!validAbilityTarget(u,index))return false;
+  if(tier===4&&occupant(index))return false;
+  const current=battle;current.busy=true;
+  try{paintField();
   if(tier===1){
    const protectedUnits=alliesOf(u).filter(v=>v===u||neighbours(u.at).includes(v.at));
-   protectedUnits.forEach(v=>{v.guard=true;v.stone=.86});
+   protectedUnits.forEach(v=>{v.guard=true});
    setCooldown(u,tier);animateAbility(u,u,tier);
    $('battleLog').textContent=u.name+' формирует стену щитов. Соседние отряды укреплены.';
   }else if(tier===2){
@@ -116,7 +119,7 @@
   }else if(tier===4){
    let landing=index;
    if(target&&target!==u){const options=neighbours(target.at).filter(i=>!occupant(i)&&!wallAt(i)&&hexDistance(u.at,i)<=4);landing=options.sort((a,b)=>hexDistance(u.at,a)-hexDistance(u.at,b))[0]}
-   if(landing==null||occupant(landing)||wallAt(landing))return false;
+   if(landing==null||occupant(landing)||wallAt(landing)){current.busy=false;paintField();return false}
    const from=u.at;u.at=landing;u.gust=1.3;u.guard=true;
    setCooldown(u,tier);effect('effect-wind',from);animateAbility(u,u,tier);
    $('battleLog').textContent=u.name+' перелетает через поле и занимает новую позицию.';
@@ -137,8 +140,9 @@
    u.gust=1.18;setCooldown(u,tier);animateAbility(u,target,tier);
    $('battleLog').textContent=u.name+' впадает в ярость · сокрушительный удар −'+amount+'.';
   }
-  battle.abilityMode=false;await wait(140);if(!battle)return true;
-  await baseOrderHex(u.at,'guard');return true;
+  current.abilityMode=false;await wait(140);if(battle!==current)return true;
+  await advanceBattleTurn(current);return true;
+  }catch(error){recoverBattle(current,error);return false}
  }
  function aiAbility(u){
   if(!u||u.code==null||!abilityReady(u))return null;
@@ -186,7 +190,7 @@
   if(battle.siege){
    const s=battle.siege,scenery=document.createElement('div');scenery.className='siege-scenery';scenery.setAttribute('aria-hidden','true');field.append(scenery);
    s.walls.forEach(i=>{const cell=field.children[i];if(!cell)return;cell.classList.add('siege-wall');const hp=s.wallHP?.[i]??1;cell.dataset.wallHp=String(hp);cell.title=i===24?'Главные ворота · '+hp+' прочность':'Стена крепости · '+hp+' прочность';if(hp===1)cell.classList.add('wall-damaged')});
-   if(s.ladderAt!=null){const cell=field.children[s.ladderAt];cell?.classList.add('ladder-bridge');cell.textContent='╱╱'}
+   if(s.ladderAt!=null){const cell=field.children[s.ladderAt];cell?.classList.add('ladder-bridge');if(cell&&!occupant(s.ladderAt))cell.textContent='╱╱'}
    if(s.ladderMode)s.walls.forEach(i=>field.children[i]?.classList.add('ladder-target'));
   }
   updateWarfareControls();
@@ -203,9 +207,9 @@
   const cell=piece(target);cell?.classList.add('combat-spell-impact');
   try{return await baseEnchant(id,target)}finally{cell?.classList.remove('combat-spell-impact')}
  };
- root.marchUnit=async function(u,path){u.marching=true;try{return await baseMarchUnit(u,path)}finally{u.marching=false;paintField()}};
+ root.marchUnit=async function(u,path){u.marching=true;try{return await baseMarchUnit(u,path)}finally{u.marching=false;if(battle)paintField()}};
  root.orderHex=async function(i,command){
-  if(!battle)return;
+  if(!battle||battle.busy||!Number.isInteger(i)||i<0||i>=boardWidth*boardHeight)return;
   const u=actor();
   if(battle.siege?.ladderMode&&!u.enemy&&wallAt(i)){
    const s=battle.siege;s.ladderAt=i;s.ladderReady=false;s.ladderMode=false;
@@ -218,7 +222,8 @@
  };
  root.fireCatapult=function(){
   const s=battle?.siege;if(!s||battle.busy||actor().enemy||s.last===battle.round)return;
-  s.last=battle.round;const i=s.walls.includes(24)?24:s.walls[0];if(i==null)return;effect('effect-siege',i);
+  if(!s.walls.length&&!s.tower)return;
+  s.last=battle.round;const i=s.walls.includes(24)?24:s.walls[0];if(i==null){s.tower--;effect('effect-siege',25);$('battleLog').textContent='Катапульта разрушила башню.';paintField();return}effect('effect-siege',i);
   if(i===24){s.gateHP=0;s.gateOpen=true;s.walls=s.walls.filter(j=>j!==24);$('battleLog').textContent='Каменное ядро разбивает главные ворота!'}
   else{s.wallHP[i]=Math.max(0,(s.wallHP[i]||2)-1);if(!s.wallHP[i])s.walls=s.walls.filter(j=>j!==i);$('battleLog').textContent='Каменное ядро повреждает крепостную стену.'}
   paintField();
