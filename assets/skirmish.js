@@ -72,9 +72,19 @@ function targetsFor(u){
  return living().filter(v=>v.enemy!==u.enemy).map(v=>({v,path:hexPath(u.at,v.at)}))
  .filter(t=>t.path.length||u.ranged).sort((a,b)=>a.path.length-b.path.length);
 }
+const battlefieldEnvironments={
+ plain:{id:'meadow',name:'Открытая равнина'},forest:{id:'forest',name:'Лесная опушка'},
+ mountain:{id:'mountain',name:'Горный перевал'},snow:{id:'snow',name:'Снежная долина'},
+ swamp:{id:'marsh',name:'Болотистая низина'},cave:{id:'cave',name:'Подземные земли'}
+};
+function battleEnvironment(terrain){return battlefieldEnvironments[terrain==='water'?'swamp':terrain]||battlefieldEnvironments.plain}
 function paintField(){
  const field=$('field'),u=actor();
  field.replaceChildren();
+ const environment=battleEnvironment(battle.terrain);
+ field.dataset.biome=environment.id;
+ field.dataset.realm=battle.realm==null?'':townArtRace[battle.realm];
+ $('battleEnvironment').textContent=environment.name+(battle.siege?' · Осада':'');
  const own=!u.enemy&&!battle.busy;
  const siege=battle.siege;$('catapult').hidden=!siege;$('catapult').disabled=!own||!siege||siege.last===battle.round||(!siege.walls.length&&!siege.tower);
  $('initiative').textContent='Раунд '+battle.round+'   ·   '+(u.enemy?'Ход врага':'Твой ход')+'   ·   '+u.name+'  ×'+countOf(u);

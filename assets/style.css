@@ -1425,3 +1425,46 @@ body:not(.gg-menu) main{padding:8px;max-width:1900px}
 }
 
 #startMenu .menu-actions button{flex:1 1 100%;max-width:none}
+
+/* 4.9 — consistent landscape art, local atmosphere and readable tactical grid. */
+.battle-environment{display:block;color:#b9bcae;font:500 12px/1.4 system-ui;margin:-3px 0 7px}
+#field[data-biome]{--land-x:0%;--land-y:0%;background-color:#46493c;background-image:linear-gradient(180deg,#12181723,#10151340),url("battle-biomes-4.9.jpg");background-size:100% 100%,200% 300%;background-position:center,var(--land-x) var(--land-y);background-repeat:no-repeat;border:1px solid #827d67}
+#field[data-biome="forest"]{--land-x:100%}
+#field[data-biome="mountain"]{--land-y:50%}
+#field[data-biome="snow"]{--land-x:100%;--land-y:50%}
+#field[data-biome="marsh"]{--land-y:100%}
+#field[data-biome="cave"]{--land-x:100%;--land-y:100%}
+#field[data-biome]:not(.siege-field) .hex:before{background:#e2d6c071}
+#field[data-biome]:not(.siege-field) .hex:after,#field[data-biome]:not(.siege-field) .hex:nth-child(3n):after{background:#242d252d}
+#field[data-biome]:not(.siege-field) .hex.acting:before{background:#f1d29a}
+#field[data-biome]:not(.siege-field) .hex.acting:after{background:#b29c6559}
+#field[data-biome]:not(.siege-field) .hex.step:after{background:#a4b77a72}
+#field .hex.ally,#field .hex.foe{filter:drop-shadow(0 2px 2px #12161190)}
+#field .siege-scenery:before{color:var(--siege-accent,#d7c39b)}
+#field[data-realm="humans"]{--siege-accent:#d5b987}
+#field[data-realm="noctari"]{--siege-accent:#a99abe}
+#field[data-realm="elves"]{--siege-accent:#a9c5a5}
+#field[data-realm="dwarves"]{--siege-accent:#c7a781}
+#field[data-realm="ignars"]{--siege-accent:#d38d60}
+#field[data-realm="marids"]{--siege-accent:#86b6bb}
+#townView[data-race]{--air:#c6ae7d;--city-veil:#302b20}
+#townView[data-race="noctari"]{--air:#b4a1cf;--city-veil:#211c32}
+#townView[data-race="elves"]{--air:#bcd49f;--city-veil:#16342b}
+#townView[data-race="dwarves"]{--air:#c6ae8f;--city-veil:#342a24}
+#townView[data-race="ignars"]{--air:#e89b63;--city-veil:#37201b}
+#townView[data-race="marids"]{--air:#98c9d0;--city-veil:#16353b}
+#townView[data-race] .city-shade{background:linear-gradient(180deg,transparent 4%,color-mix(in srgb,var(--city-veil) 55%,transparent) 44%,var(--city-veil) 100%)}
+#townView[data-race] .city-stage-info strong{color:var(--air)}
+#townView[data-race] .city-site.built{border-color:color-mix(in srgb,var(--air) 48%,#30342d)}
+#townView[data-race]::after,#mapCanvas[data-biome]:not(.editor)::after{content:'';position:absolute;inset:0;pointer-events:none;z-index:0;background:radial-gradient(ellipse at 30% 0%,var(--air,#c6c5a9) 0%,transparent 60%);opacity:.09;animation:gg-atmosphere 13s ease-in-out infinite alternate}
+#mapCanvas[data-biome]:not(.editor)::after{z-index:7;opacity:.055}
+#mapCanvas[data-biome="snow"]{--air:#e1e9e9}
+#mapCanvas[data-biome="cave"]{--air:#a89cbe}
+#mapCanvas[data-biome="marsh"]{--air:#9abcb1}
+@keyframes gg-atmosphere{from{transform:translateX(-8%);opacity:.035}to{transform:translateX(7%);opacity:.12}}
+.audio-settings{display:grid;grid-template-columns:1fr;gap:3px;padding:8px;color:#c8cabd;font:12px system-ui}
+.audio-settings input{width:100%;accent-color:#c5ab7c;min-height:26px;margin:0}
+#menuSound{justify-self:start;min-height:36px;font:12px system-ui}
+.gg-lite #townView::after,.gg-lite #mapCanvas::after{animation:none}
+.gg-lite #field .hex.ally,.gg-lite #field .hex.foe{filter:none}
+@media(prefers-reduced-motion:reduce){#townView::after,#mapCanvas::after{animation:none!important}}

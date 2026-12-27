@@ -438,6 +438,7 @@ function render(){
  $('landName').textContent=editorMode?'Редактор карты':currentMapName;
  $('mapStatus').textContent=editorMode?NODES.length+' объектов':'Движение · '+state.moves+' / '+daily(state.hero);
  $('mapCanvas').classList.toggle('editor',editorMode);
+ $('mapCanvas').dataset.biome=battleEnvironment(mapTerrain[square(getNode(state.playerPos))]).id;
  if(!Number.isInteger(active.goal))plan=null;
  renderTerrain();paintTerritory();drawRoutes();
  $('nodes').replaceChildren();
@@ -631,7 +632,7 @@ function startBattle(id,opts={}){
  const rival=opts.enemyHero&&kingdomById(opts.kingdom);
  const commander=rival&&(opts.commander==='deputy'?rival.deputy:rival);
  const artifactBonus=modifiers(state.roster[state.activeIndex]).power;
- battle={node:id,targetOwner:d.owner,enemyHero:!!opts.enemyHero,enemyKingdom:opts.kingdom,enemyCommander:opts.commander,enemyRanks:commander?.ranks?.slice()||(!opts.enemyHero&&defendingKingdom?.ai?(n.type==='town'?(townData(n),d.reserve):d.reserve)?.slice():null),enemyDoctrine:rival?.doctrine||defendingKingdom?.doctrine,enemyName:opts.enemyHero?(rival?rival.name+' · '+(opts.commander==='deputy'?'Разведчик':'Военачальник'):'Вражеский герой'):defendingKingdom?`Армия королевства «${defendingKingdom.name}»`:n.type==='camp'?'Стража Чёрного Знамени':`Стража: ${n.name}`,enemyMax:power*14,enemyHp:power*14,playerMax:100+state.troops*2,playerHp:state.playerHp,playerPower:h.power+Math.floor(state.troops/2)+artifactBonus+(state.roster[state.activeIndex].tempered?4:0),enemyPower:power,spellUsed:false,round:1,enemyType:n.type};
+ battle={node:id,targetOwner:d.owner,enemyHero:!!opts.enemyHero,enemyKingdom:opts.kingdom,enemyCommander:opts.commander,enemyRanks:commander?.ranks?.slice()||(!opts.enemyHero&&defendingKingdom?.ai?(n.type==='town'?(townData(n),d.reserve):d.reserve)?.slice():null),enemyDoctrine:rival?.doctrine||defendingKingdom?.doctrine,enemyName:opts.enemyHero?(rival?rival.name+' · '+(opts.commander==='deputy'?'Разведчик':'Военачальник'):'Вражеский герой'):defendingKingdom?`Армия королевства «${defendingKingdom.name}»`:n.type==='camp'?'Стража Чёрного Знамени':`Стража: ${n.name}`,enemyMax:power*14,enemyHp:power*14,playerMax:100+state.troops*2,playerHp:state.playerHp,playerPower:h.power+Math.floor(state.troops/2)+artifactBonus+(state.roster[state.activeIndex].tempered?4:0),enemyPower:power,spellUsed:false,round:1,enemyType:n.type,terrain:mapTerrain[square(n)]||"plain",realm:n.type==="town"?nation(n):null};
  defending=false;
  $('battleTitle').textContent=`Сражение за ${n.name}`;$('battleIntro').textContent=`${h.name} ведёт отряд против ${battle.enemyName}. Победа позволит захватить объект.`;
  $('playerBattleName').textContent=h.name;$('enemyBattleName').textContent=battle.enemyName;
@@ -760,9 +761,19 @@ function targetsFor(u){
  return living().filter(v=>v.enemy!==u.enemy).map(v=>({v,path:hexPath(u.at,v.at)}))
  .filter(t=>t.path.length||u.ranged).sort((a,b)=>a.path.length-b.path.length);
 }
+const battlefieldEnvironments={
+ plain:{id:'meadow',name:'Открытая равнина'},forest:{id:'forest',name:'Лесная опушка'},
+ mountain:{id:'mountain',name:'Горный перевал'},snow:{id:'snow',name:'Снежная долина'},
+ swamp:{id:'marsh',name:'Болотистая низина'},cave:{id:'cave',name:'Подземные земли'}
+};
+function battleEnvironment(terrain){return battlefieldEnvironments[terrain==='water'?'swamp':terrain]||battlefieldEnvironments.plain}
 function paintField(){
  const field=$('field'),u=actor();
  field.replaceChildren();
+ const environment=battleEnvironment(battle.terrain);
+ field.dataset.biome=environment.id;
+ field.dataset.realm=battle.realm==null?'':townArtRace[battle.realm];
+ $('battleEnvironment').textContent=environment.name+(battle.siege?' · Осада':'');
  const own=!u.enemy&&!battle.busy;
  const siege=battle.siege;$('catapult').hidden=!siege;$('catapult').disabled=!own||!siege||siege.last===battle.round||(!siege.walls.length&&!siege.tower);
  $('initiative').textContent='Раунд '+battle.round+'   ·   '+(u.enemy?'Ход врага':'Твой ход')+'   ·   '+u.name+'  ×'+countOf(u);
@@ -1530,7 +1541,7 @@ const townSiteSymbols={hall:'♜',inn:'⚑',barracks:'⚔',archery:'➶',market:
 function townArtPath(race){return 'assets/city-'+townArtRace[race]+'.webp?v=3.5'}
 function townStage(city,sites,selected){
  const race=city.race,p=PEOPLES[race],view=$('townView');
- view.replaceChildren();view.style.setProperty('--city-accent',p.color);view.style.setProperty('--city-ground',p.land);
+ view.replaceChildren();view.dataset.race=townArtRace[race];view.style.setProperty('--city-accent',p.color);view.style.setProperty('--city-ground',p.land);
  const background=document.createElement('img');background.className='city-panorama start-illustration';background.alt='';
  background.src='assets/start-'+townArtRace[race]+'.webp?v=3.3';view.append(background);
  const shade=document.createElement('div');shade.className='city-shade';view.append(shade);
@@ -2959,23 +2970,48 @@ function restoreRoom(){
 if(typeof location!=='undefined'){restoreRoom();setInterval(()=>{if(online&&!networkBusy&&state?.seat!==online.seat)syncRoom()},15000)}
 
 // assets/sound.js
-let soundContext=null,soundTimer=null,soundOn=false,melody=0;
+let soundContext=null,score=null,musicGain=null,soundOn=false;
+function soundPreference(key,fallback){
+ try{const raw=localStorage.getItem('gg.audio.'+key);if(raw==null)return fallback;const n=Number(raw);return Number.isFinite(n)?Math.max(0,Math.min(100,n)):fallback}catch(e){return fallback}
+}
+let musicVolume=soundPreference('music',35),effectsVolume=soundPreference('effects',60);
+function setSoundVolume(key,value){
+ let n=Number(value);if(!Number.isFinite(n))return;n=Math.max(0,Math.min(100,n));
+ if(key==='music'){musicVolume=n;if(musicGain)musicGain.gain.value=n/100;else if(score)score.volume=n/100}else effectsVolume=n;
+ try{localStorage.setItem('gg.audio.'+key,String(n))}catch(e){}
+}
+function updateSoundControls(){
+ for(const id of ['soundToggle','menuSound']){const b=$(id);if(!b)continue;b.textContent='Звук: '+(soundOn?'вкл.':'выкл.');b.setAttribute('aria-pressed',String(soundOn))}
+}
 function tone(freq,duration,volume=.05,kind='sine',offset=0){
- if(!soundOn||!soundContext)return;
+ if(!soundOn||!soundContext||soundContext.state!=='running'||!effectsVolume)return;
+ try{
  const osc=soundContext.createOscillator(),gain=soundContext.createGain(),t=soundContext.currentTime+offset;
- osc.type=kind;osc.frequency.value=freq;gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(volume,t+.03);gain.gain.exponentialRampToValueAtTime(.0001,t+duration);osc.connect(gain);gain.connect(soundContext.destination);osc.start(t);osc.stop(t+duration+.01);
+ osc.type=kind;osc.frequency.value=freq;gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(Math.max(.0002,volume*effectsVolume/100),t+.03);gain.gain.exponentialRampToValueAtTime(.0001,t+duration);osc.connect(gain);gain.connect(soundContext.destination);osc.start(t);osc.stop(t+duration+.01);
+ }catch(e){}
 }
-function musicPhrase(){
- const notes=[196,293.66,261.63,220,174.61,261.63,293.66,196];
- const root=notes[melody++%notes.length];
- tone(root,.8,.025,'sine');tone(root*1.5,.7,.018,'triangle',.24);tone(root*2,.55,.014,'sine',.56);
+function toggleGameSound(){
+ if(soundOn){soundOn=false;score?.pause();soundContext?.suspend()?.catch(()=>{});updateSoundControls();return}
+ try{
+ const Context=window.AudioContext||window.webkitAudioContext;
+ if(Context&&!soundContext)soundContext=new Context();
+ soundContext?.resume()?.catch(()=>{});
+ if(!score){
+  score=new Audio('assets/score-crown.wav?v=4.9.0');score.loop=true;score.preload='none';
+  if(soundContext){try{const source=soundContext.createMediaElementSource(score);musicGain=soundContext.createGain();source.connect(musicGain);musicGain.connect(soundContext.destination)}catch(e){musicGain=null}}
+ }
+ if(musicGain)musicGain.gain.value=musicVolume/100;else score.volume=musicVolume/100;
+ soundOn=true;updateSoundControls();
+ score.play().catch(()=>{if(soundOn){soundOn=false;updateSoundControls();showToast('Не удалось включить музыку. Попробуйте ещё раз.')}});
+ }catch(e){soundOn=false;updateSoundControls();showToast('Звук недоступен')}
 }
-$('soundToggle').onclick=async()=>{
- if(!soundOn){
-  try{soundContext??=new AudioContext();await soundContext.resume();soundOn=true;musicPhrase();soundTimer=setInterval(musicPhrase,1200)}catch(e){showToast('Звук недоступен');return}
- }else{soundOn=false;clearInterval(soundTimer);soundContext.suspend()}
- $('soundToggle').textContent='Звук: '+(soundOn?'вкл.':'выкл.');$('soundToggle').setAttribute('aria-pressed',String(soundOn));
-};
+for(const id of ['soundToggle','menuSound'])if($(id))$(id).onclick=toggleGameSound;
+for(const [id,key,value] of [['musicVolume','music',musicVolume],['effectsVolume','effects',effectsVolume]])if($(id)){$(id).value=value;$(id).oninput=e=>setSoundVolume(key,e.target.value)}
+document.addEventListener('visibilitychange',()=>{
+ if(!soundOn)return;
+ if(document.hidden){score?.pause();soundContext?.suspend()?.catch(()=>{})}
+ else{soundContext?.resume()?.catch(()=>{});score?.play()?.catch(()=>{})}
+});
 function combatSound(spell=false){tone(spell?523:110,.3,.06,spell?'sine':'triangle');tone(spell?784:82,.24,.035,'triangle',.08)}
 
 // assets/exchange.js
@@ -4052,7 +4088,7 @@ function launchMode(quick=false){
   state=previousState;plan=null;
   $('heroSelect').classList.add('active');$('gameScreen').classList.remove('active');$('resources').hidden=true;$('gameTools').hidden=true;
   showSetupPanel();setupStage=2;showSetupStage();
-  $('setupError').textContent='Не удалось открыть карту (4.8.0): '+String(e&&e.message||e).slice(0,180)+'.';
+  $('setupError').textContent='Не удалось открыть карту (4.9.0): '+String(e&&e.message||e).slice(0,180)+'.';
   $('setupError').hidden=false;$('setupRetry').hidden=false;
  }finally{launchPending=false;$('launchOverlay').hidden=true;}
 }

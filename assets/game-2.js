@@ -202,6 +202,7 @@ function render(){
  $('landName').textContent=editorMode?'Редактор карты':currentMapName;
  $('mapStatus').textContent=editorMode?NODES.length+' объектов':'Движение · '+state.moves+' / '+daily(state.hero);
  $('mapCanvas').classList.toggle('editor',editorMode);
+ $('mapCanvas').dataset.biome=battleEnvironment(mapTerrain[square(getNode(state.playerPos))]).id;
  if(!Number.isInteger(active.goal))plan=null;
  renderTerrain();paintTerritory();drawRoutes();
  $('nodes').replaceChildren();

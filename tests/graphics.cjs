@@ -77,3 +77,10 @@ assert.equal(fs.readFileSync('assets/menu-cover.jpg').subarray(0,2).toString('he
 vm.runInContext('window.georgrandLite=true',context);
 assert.ok(vm.runInContext('creature(0)',context).includes('assets/units-humans.webp'),'lite uses painted atlas, not only cartoon fallback');
 console.log('PASS menu artwork, 18 portraits and low-memory unit art');
+const battleAtlas=fs.readFileSync('assets/battle-biomes-4.9.jpg');
+assert.equal(battleAtlas.subarray(0,2).toString('hex'),'ffd8');
+assert.ok(css.includes('url("battle-biomes-4.9.jpg")'));
+const score=fs.readFileSync('assets/score-crown.wav');assert.equal(score.subarray(0,4).toString(),'RIFF');assert.equal(score.subarray(8,12).toString(),'WAVE');
+assert.equal(score.readUInt32LE(24),16000);assert.equal(score.readUInt32LE(40)/32000,32);
+assert.ok(html.includes('id="musicVolume"')&&html.includes('id="effectsVolume"'));
+console.log('PASS six battlefield backgrounds, 32-second audio asset and volume controls');

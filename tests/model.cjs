@@ -433,3 +433,8 @@ vm.runInContext(`(async()=>{
  console.log('PASS 4.7.1: repeated battle input, save/day locks, cancelled animation');
  
 })()`,ctx).then(()=>console.log('PASS all warfare regression tests')).catch(e=>{console.error(e);process.exitCode=1});
+vm.runInContext(`
+assert.deepEqual(['plain','forest','mountain','snow','swamp','cave','water','road'].map(t=>battleEnvironment(t).id),['meadow','forest','mountain','snow','marsh','cave','marsh','meadow']);
+assert.equal(soundOn,false);setSoundVolume('music',150);assert.equal(musicVolume,100);setSoundVolume('effects',-30);assert.equal(effectsVolume,0);setSoundVolume('music',35);setSoundVolume('effects',60);
+console.log('PASS biome selection and safe, persisted audio volumes');
+`,ctx);

@@ -75,7 +75,7 @@ const townSiteSymbols={hall:'♜',inn:'⚑',barracks:'⚔',archery:'➶',market:
 function townArtPath(race){return 'assets/city-'+townArtRace[race]+'.webp?v=3.5'}
 function townStage(city,sites,selected){
  const race=city.race,p=PEOPLES[race],view=$('townView');
- view.replaceChildren();view.style.setProperty('--city-accent',p.color);view.style.setProperty('--city-ground',p.land);
+ view.replaceChildren();view.dataset.race=townArtRace[race];view.style.setProperty('--city-accent',p.color);view.style.setProperty('--city-ground',p.land);
  const background=document.createElement('img');background.className='city-panorama start-illustration';background.alt='';
  background.src='assets/start-'+townArtRace[race]+'.webp?v=3.3';view.append(background);
  const shade=document.createElement('div');shade.className='city-shade';view.append(shade);
