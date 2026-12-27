@@ -87,10 +87,10 @@
   return !!v&&v.enemy!==u.enemy;
  }
  function setCooldown(u,tier){u.abilityReadyRound=battle.round+(tier===7?3:2);u.abilityUsed=(u.abilityUsed||0)+1}
- function animateAbility(u,target,tier){
+ async function animateAbility(u,target,tier){
   const a=piece(u),b=target&&piece(target);a?.classList.add('combat-ability');battleStance(a,tier===1?'guard':tier===3?'cast':'attack');if(b&&b!==a){b.classList.add('combat-impact');battleStance(b,tier===3?'idle':'hit')}
   effect(tier===5?'effect-venom':tier===7?'effect-rage':tier===4?'effect-wind':'effect-gold',target?target.at:u.at);
-  if(!shortMotion()&&a){const art=battleMotionArt(a);void battleAnimation(art,[{transform:'translateY(0) scale(1)'},{transform:'translateY(-7px) scale(1.09)'},{transform:'translateY(0) scale(1)'}],330)}
+  if(!shortMotion()&&a){const art=battleMotionArt(a),dx=(b?.offsetLeft||0)-(a?.offsetLeft||0),dy=(b?.offsetTop||0)-(a?.offsetTop||0);unitMotionFlash(b||a,u,tier===3?'cast':'impact');await animateUnitMotion(art,u,tier===1?'guard':tier===3?'cast':tier===2||tier===5?'shoot':'attack',dx||14,dy)}
   setTimeout(()=>{a?.classList.remove('combat-ability');b?.classList.remove('combat-impact')},520);
  }
  async function performAbility(u,index,automatic){
@@ -103,18 +103,18 @@
   if(tier===1){
    const protectedUnits=alliesOf(u).filter(v=>v===u||neighbours(u.at).includes(v.at));
    protectedUnits.forEach(v=>{v.guard=true});
-   setCooldown(u,tier);animateAbility(u,u,tier);
+   setCooldown(u,tier);await animateAbility(u,u,tier);
    $('battleLog').textContent=u.name+' формирует стену щитов. Соседние отряды укреплены.';
   }else if(tier===2){
    const row=rowOf(target.at),victims=enemiesOf(u).filter(v=>rowOf(v.at)===row||hexDistance(v.at,target.at)===1);
    victims.forEach(v=>damageBy(u,v,v===target?1.18:.48));
-   setCooldown(u,tier);animateAbility(u,target,tier);
+   setCooldown(u,tier);await animateAbility(u,target,tier);await Promise.all(victims.map(v=>reactToHit(piece(v),v,1,0)));
    $('battleLog').textContent=u.name+' выпускает боевой залп по '+victims.length+' вражеским отрядам.';
   }else if(tier===3){
    const amount=Math.max(18,Math.round(target.max*.27)),before=target.hp;
    target.hp=Math.min(target.max,target.hp+amount);target.poison=0;target.guard=true;
    hitNumber(target,Math.round(target.hp-before),'heal');
-   setCooldown(u,tier);animateAbility(u,target,tier);
+   setCooldown(u,tier);await animateAbility(u,target,tier);
    $('battleLog').textContent=u.name+' восстанавливает здоровье отряда «'+target.name+'» и снимает яд.';
   }else if(tier===4){
    let landing=index;
@@ -125,23 +125,23 @@
    battleFacing(u,fromEl,dx);battleStance(fromEl,'march');
    await battleAnimation(battleMotionArt(fromEl),[{transform:'none'},{transform:'translate('+dx*.5+'px,'+(dy*.5-24)+'px) scale(1.08)'},{transform:'translate('+dx+'px,'+dy+'px)'}],340);
    u.at=landing;u.gust=1.3;u.guard=true;paintField();
-   setCooldown(u,tier);effect('effect-wind',from);animateAbility(u,u,tier);
+   setCooldown(u,tier);effect('effect-wind',from);await animateAbility(u,u,tier);
    $('battleLog').textContent=u.name+' перелетает через поле и занимает новую позицию.';
   }else if(tier===5){
    target.poison=3;target.poisonDamage=6;const amount=damageBy(u,target,.72);
-   setCooldown(u,tier);animateAbility(u,target,tier);
+   setCooldown(u,tier);await animateAbility(u,target,tier);await reactToHit(piece(target),target,1,0);
    $('battleLog').textContent=u.name+' отравляет отряд «'+target.name+'» · −'+amount+' здоровья и яд на три хода.';
   }else if(tier===6){
    const path=hexPath(u.at,target.at);
-   if(path.length>1){const landing=path.length>2?path[path.length-2]:u.at;if(landing!==u.at){effect('effect-dust',u.at);u.at=landing}}
+   if(path.length>1){const landing=path.length>2?path[path.length-2]:u.at;if(landing!==u.at){effect('effect-dust',u.at);const a=piece(u),d=$('field').children[landing],dx=(d?.offsetLeft||0)-(a?.offsetLeft||0),dy=(d?.offsetTop||0)-(a?.offsetTop||0);battleFacing(u,a,dx);battleStance(a,'march');await animateUnitMotion(battleMotionArt(a),u,'march',dx,dy);u.at=landing;paintField()}}
    const amount=damageBy(u,target,1.62);
    const retreat=neighbours(target.at).filter(i=>!occupant(i)&&!wallAt(i)).sort((a,b)=>hexDistance(u.at,b)-hexDistance(u.at,a))[0];
    if(retreat!=null)target.at=retreat;
-   setCooldown(u,tier);animateAbility(u,target,tier);
+   setCooldown(u,tier);await animateAbility(u,target,tier);await reactToHit(piece(target),target,1,0);
    $('battleLog').textContent=u.name+' прорывается тараном · −'+amount+' здоровья.';
   }else{
    const amount=damageBy(u,target,u.hp/u.max<.62?2.2:1.72);
-   u.gust=1.18;setCooldown(u,tier);animateAbility(u,target,tier);
+   u.gust=1.18;setCooldown(u,tier);await animateAbility(u,target,tier);await reactToHit(piece(target),target,1,0);
    $('battleLog').textContent=u.name+' впадает в ярость · сокрушительный удар −'+amount+'.';
   }
   current.abilityMode=false;await wait(260);if(battle!==current)return true;

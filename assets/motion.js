@@ -25,7 +25,7 @@ function requestMotionAtlas(name){
  art.started=true;
  try{
   const img=new Image();
-  img.onload=()=>{art.ready=!!img.naturalWidth&&img.naturalWidth*2===img.naturalHeight;const target=$(art.target);if(target)target.dataset[art.key]=String(art.ready)};
+  img.onload=()=>{art.ready=!!img.naturalWidth&&img.naturalWidth*2===img.naturalHeight;const target=$(art.target);if(target)target.dataset[art.key]=String(art.ready);if(name==='infantry'&&$('bestiaryGrid'))$('bestiaryGrid').dataset.infantryReady=String(art.ready)};
   img.onerror=()=>{art.ready=false;const target=$(art.target);if(target)target.dataset[art.key]='false'};
   img.src=art.url;
  }catch(e){art.ready=false}
@@ -43,6 +43,7 @@ function battleFacing(u,cell,dx){
 function decorateBattleMotion(cell,u){
  const race=motionInfantryRace(u);
  const facing=u.visualFacing|| (u.enemy?-1:1);
+ styleUnitMotion(cell,u);
  cell.dataset.facing=String(facing);cell.dataset.pose=u.guard?'guard':'idle';
  cell.style.setProperty('--unit-facing',String(facing));cell.style.setProperty('--motion-phase',((u.at%7)*-.31)+'s');
  if(race!=null){cell.classList.add('motion-infantry');cell.style.setProperty('--infantry-row',(race*20)+'%');requestMotionAtlas('infantry')}

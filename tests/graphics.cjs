@@ -98,5 +98,8 @@ for(const p of ['infantry-motion-5.1.png','rider-motion-5.1.png']){
  assert.equal(b[25],6);assert.ok(css.includes('url("'+p+'")'));
 }
 assert.ok(html.includes('id="battleMotion"')&&html.includes('id="motionToggle"'));
-assert.equal(fs.readFileSync('launch-5.1.0.html','utf8'),html);
+assert.equal(fs.readFileSync('launch-5.2.0.html','utf8'),html);
 console.log('PASS two 18-frame transparent motion atlases and fast-motion controls');
+assert.ok(html.includes('id="bestiaryMotionMode"'));
+assert.ok(css.includes('.unit-motion-fx')&&css.includes('projectile-leaf')&&css.includes('.beast-preview'));
+console.log('PASS creature motion gallery and material-specific effect styling');

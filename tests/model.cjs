@@ -474,3 +474,26 @@ assert.equal(localStorage.getItem('gg.motion'),fastMotion?'fast':'full');toggleM
 assert.equal(fastMotion,originalFast);
 console.log('PASS 5.1: six race animation rows, directional riding and persisted preference');
 `,ctx);
+vm.runInContext(`
+const unitProfileSignatures=new Set(),motionSequences=new Set();
+for(let code=0;code<42;code++){
+ const p=unitMotionProfile(code),v=unitMotionProfile(code+42),s=species(code);
+ assert.equal(p.race,s.race);assert.equal(p.tier,s.tier);
+ assert.equal(p.veteran,false);assert.equal(v.veteran,true);
+ assert.equal(v.label,p.label);assert.ok(p.color.startsWith('#'));
+ unitProfileSignatures.add(JSON.stringify(p));
+ const seq=unitMotionSequence(code,s.ranged?'shoot':'attack',42,-8);motionSequences.add(JSON.stringify(seq));
+ for(const action of ['march','attack','shoot','cast','guard','hit','fallen']){
+  const a=unitMotionSequence(code,action,-42,16);
+  assert.ok(a.duration>0&&a.duration<=460);assert.ok(a.frames.length>=3);
+  assert.ok(a.frames.every(f=>!f.transform.includes('NaN')&&!f.transform.includes('Infinity')));
+  assert.deepEqual(a,unitMotionSequence(code+42,action,-42,16));
+ }
+ const march=unitMotionSequence(code,'march',-42,16);
+ assert.equal(march.frames.at(-1).transform,motionTransform(-42,16));
+}
+assert.equal(unitProfileSignatures.size,42);assert.equal(motionSequences.size,42);
+assert.equal(unitMotionProfile({kind:'hunter'}).effect,'bolt');
+assert.equal(unitMotionSequence(0,'fallen').frames.at(-1).opacity,0);
+console.log('PASS 5.2: 42 unique attack sequences, 84 troop variants, all movement/defence/hit states');
+`,ctx);

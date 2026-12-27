@@ -118,8 +118,8 @@ const delayFight=ms=>new Promise(resolve=>setTimeout(resolve,shortMotion()?12:ms
 function piece(u){return battle&&u?$('piece'+battle.units.indexOf(u)):null}
 // Animations are decorative. Hidden tabs, reduced-motion, unsupported WebKit or
 // cancellation must never prevent combat from progressing.
-async function battleAnimation(el,frames,duration){
- if(shortMotion()||!el||typeof el.animate!=='function')return;
+async function battleAnimation(el,frames,duration,preview=false){
+ if((preview?(!!document.hidden||!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches):shortMotion())||!el||typeof el.animate!=='function')return;
  let timer,animation;
  try{
   animation=el.animate(frames,{duration,easing:'ease-in-out'});
@@ -134,7 +134,7 @@ async function marchUnit(u,path){
   const dx=(dest?.offsetLeft||0)-(el?.offsetLeft||0),dy=(dest?.offsetTop||0)-(el?.offsetTop||0);
   battleFacing(u,el,dx);battleStance(el,'march');
   const art=battleMotionArt(el);
-  await battleAnimation(art,[{transform:'none'},{transform:'translate('+dx*.52+'px,'+(dy*.52-(u.tier===4?15:3))+'px)'},{transform:'translate('+dx+'px,'+dy+'px)'}],u.tier===4?270:170);
+  await animateUnitMotion(art,u,'march',dx,dy);
   u.at=at;if(battle.siege&&at%9===5&&!u.enemy)u.hp=Math.max(.1,u.hp-4);paintField();
  }
 }
@@ -146,13 +146,13 @@ async function strike(u,v,spell){
  if(!shortMotion()){
   const art=battleMotionArt(el);
   if(spell||u.ranged){
-   await battleAnimation(art,[{transform:'none'},{transform:spell?'translateY(-5px) scale(1.05)':'translateX('+(-Math.sign(dx)*4)+'px) scale(.98)'},{transform:'none'}],150);
-   const shot=document.createElement('span');shot.className='bolt'+(spell?' magic':'');el?.append(shot);
+   await animateUnitMotion(art,u,spell?'cast':'shoot',dx,dy);
+   const shot=document.createElement('span');shot.className='bolt'+(spell?' magic':'')+' projectile-'+(spell?'moon':unitMotionProfile(u).effect);shot.style.setProperty('--shot-color',spell?'#a6d9fc':unitMotionProfile(u).color);el?.append(shot);
    const angle=Math.atan2(dy,dx)*180/Math.PI,rotate=spell?'':' rotate('+angle+'deg)';
    await battleAnimation(shot,[{transform:'translate(0,0)'+rotate},{transform:'translate('+dx+'px,'+dy+'px)'+rotate}],Math.min(310,Math.max(140,Math.hypot(dx,dy)*.85)));
    shot.remove?.();
   }else{
-   await battleAnimation(art,[{transform:'none'},{transform:'translate('+(-dx*.15)+'px,'+(-dy*.12)+'px) scale(.98)'},{transform:'translate('+dx*.50+'px,'+dy*.50+'px)'},{transform:'none'}],300);
+   await animateUnitMotion(art,u,'attack',dx,dy);
   }
  }
  battleStance(el,u.guard?'guard':'idle');
@@ -177,6 +177,7 @@ async function strike(u,v,spell){
  if(u.enemy&&h.id==='eivel'&&!battle.healed&&v.hp>0){v.hp=Math.min(v.max,v.hp+25);battle.healed=true}
  const hit=document.createElement('strong');hit.className='hit';hit.textContent='−'+amount;victim?.append(hit);
  $('battleLog').textContent=u.name+' → '+v.name+' · −'+amount+' здоровья'+(v.hp?'':' · Отряд разбит');
+ unitMotionFlash(victim,u,spell?'cast':'impact');
  await reactToHit(victim,v,dx,dy,spell);
 }
 async function reactToHit(cell,u,dx=0,dy=0,magic=false){
@@ -186,7 +187,7 @@ async function reactToHit(cell,u,dx=0,dy=0,magic=false){
  const count=cell.querySelector?.('.stack');if(count)count.textContent=String(countOf(u));
  const angle=Math.atan2(dy,dx),x=Math.cos(angle)*6,y=Math.sin(angle)*4;
  try{
-  await battleAnimation(figure,dead?[{transform:'none',opacity:1},{transform:'translate('+x+'px,'+y+'px) rotate('+Math.sign(x)*15+'deg)',opacity:.85},{transform:'translateY(12px) scale(.85)',opacity:0}]:[{transform:'none'},{transform:'translate('+x+'px,'+y+'px) scale(.96)'},{transform:'none'}],dead?360:240);
+  await animateUnitMotion(figure,u,dead?'fallen':'hit',x,y);
   if(!dead)battleStance(cell,u.guard?'guard':'idle');
   else if(figure)figure.style.opacity='0';
   if(!shortMotion())await delayFight(100);
@@ -209,7 +210,7 @@ async function orderHex(i,command=''){
  else if(command==='guard'){
   u.guard=true;const el=piece(u);battleStance(el,'guard');el?.classList.add('unit-guarding');
   $('battleLog').textContent=u.name+' держит оборону. Урон снижен вдвое до следующего хода.';
-  await battleAnimation(battleMotionArt(el),[{transform:'none'},{transform:'scale(.96) translateY(3px)'},{transform:'none'}],180);
+  await animateUnitMotion(battleMotionArt(el),u,'guard');
  }else{
   if(spell)battle.spellUsed=true;
   if(!target||(!spell&&!u.ranged)){

@@ -87,7 +87,11 @@ function drawBestiary(){
  for(let tier=1;tier<=7;tier++){
   const code=enlistCode(race,tier)+(vet?42:0),s=species(code),card=document.createElement('article');
   card.className='beast-card';card.style.setProperty('--race-accent',PEOPLES[race].color);
-  card.innerHTML='<div class="beast-art">'+creature(code)+'</div><div class="beast-copy"><small>Уровень '+tier+'</small><h3>'+s.name+'</h3><span>'+s.ability+' · '+(s.ranged?'Стрелок':'Ближний бой')+'</span><div class="beast-stats"><span>Урон ×'+s.power.toFixed(2)+'</span><span>Броня '+s.armor+'%</span></div></div>';
+  card.innerHTML='<div class="beast-art" data-pose="idle"><span class="battle-figure">'+creature(code)+'<span class="battle-frame" aria-hidden="true"></span></span></div><div class="beast-copy"><small>Уровень '+tier+'</small><h3>'+s.name+'</h3><span>'+s.ability+' · '+(s.ranged?'Стрелок':'Ближний бой')+'</span><div class="beast-stats"><span>Урон ×'+s.power.toFixed(2)+'</span><span>Броня '+s.armor+'%</span></div><button type="button" class="beast-preview">Показать</button></div>';
+  const stage=card.querySelector('.beast-art'),button=card.querySelector('.beast-preview');
+  styleUnitMotion(stage,code);if(tier===1){stage.classList.add('motion-infantry');stage.style.setProperty('--infantry-row',(race*20)+'%');requestMotionAtlas('infantry')}
+  button.setAttribute('aria-label','Показать анимацию: '+s.name);
+  button.onclick=()=>previewUnitMotion(card,code,$('bestiaryMotionMode').value||'attack');
   box.append(card);
  }
 }
