@@ -1,0 +1,562 @@
+// assets/progress.js
+// Hero progression: stable talent IDs preserve existing saves.
+const relics=[
+ ['Знамя караула','Рука','power',2,'Караул'],
+ ['Плащ заставы','Плечи','ward',6,'Караул'],
+ ['Сапоги дозора','Ноги','stride',2,'Караул'],
+ ['Венец рассвета','Голова','magic',6,'Рассвет'],
+ ['Посох зари','Рука','magic',8,'Рассвет'],
+ ['Мантия солнца','Плечи','ward',8,'Рассвет'],
+ ['Кольцо каменной воли','Кольцо','power',2,''],
+ ['Печать следопыта','Кольцо','power',1,''],
+ ['Осколок короны','Голова','power',3,'']
+];
+// [name, stat, bonus/rank, prerequisite ID, required rank, max rank, hero ID, min level]
+const traits=[
+ ['Тактика','power',2,null,0,3],['Стойкость','ward',6,null,0,3],['Чародейство','magic',5,null,0,3],['Поход','stride',1,null,0,3],
+ ['Военное дело','power',4,0,2,1],['Стальная воля','ward',10,1,2,1],['Рунопись','magic',10,2,2,1],['Лёгкий шаг','stride',2,3,2,1],
+ ['Управление','income',15,null,0,3],['Разведка','sight',1,null,0,3],
+ ['Полководец','power',6,4,1,1,null,5],['Несокрушимый строй','ward',14,5,1,1,null,5],['Источник маны','mana',15,6,1,1,null,5],['Дальний марш','stride',3,7,1,1,null,5],
+ ['Казначей','income',30,8,2,1],['Хранитель державы','income',50,14,1,1,null,5],['Знаток троп','sight',2,9,2,1],['Глаз сокола','sight',2,16,1,1,null,5],
+ ['Тени подземелий','sight',2,null,0,1,'shoroh'],['Невидимый маршрут','stride',3,18,1,1,'shoroh',3],
+ ['Живое дыхание','regen',4,null,0,1,'eivel'],['Щит древней рощи','ward',12,20,1,1,'eivel',3],
+ ['Королевский сбор','income',25,null,0,1,'adelin'],['Клятва короны','power',5,22,1,1,'adelin',3],
+ ['Сбор трофеев','spoils',40,null,0,1,'morveina'],['Прах и пламя','magic',12,24,1,1,'morveina',3],
+ ['Рунная сталь','ward',9,null,0,1,'torvald'],['Молот Солнца','power',5,26,1,1,'torvald',3],
+ ['Стальной порядок','power',3,null,0,1,'raimund'],['Клятва рубежа','ward',12,28,1,1,'raimund',3],
+ ['Лесные знаки','sight',2,null,0,1,'thael'],['Путь сквозь чащу','stride',3,30,1,1,'thael',3],
+ ['Чертежи крепостей','ward',8,null,0,1,'brunna'],['Кузнечная гильдия','income',40,32,1,1,'brunna',3],
+ ['Клинок жара','power',3,null,0,1,'saira'],['Сердце вулкана','magic',12,34,1,1,'saira',3],
+ ['Пепельные знаки','magic',7,null,0,1,'varrak'],['Вечный уголь','regen',6,36,1,1,'varrak',3],
+ ['Чуткость к ветру','stride',2,null,0,1,'nereia'],['Звёздный курс','sight',3,38,1,1,'nereia',3],
+ ['Стенка прилива','ward',9,null,0,1,'maren'],['Благословение воды','regen',6,40,1,1,'maren',3]
+];
+const talentBranches=[
+ {name:'Война',desc:'Командование отрядами',ids:[0,4,10]},
+ {name:'Защита',desc:'Защита до 60%',ids:[1,5,11]},
+ {name:'Магия',desc:'Сила заклинаний и запас маны',ids:[2,6,12]},
+ {name:'Логистика',desc:'Дальние переходы',ids:[3,7,13]},
+ {name:'Управление',desc:'Лучший управляющий даёт доход',ids:[8,14,15]},
+ {name:'Разведка',desc:'Раскрытие тумана войны',ids:[9,16,17]}
+];
+const heroClass={
+ shoroh:{name:'Следопыт',desc:'Разведчик дальних земель и тайных дорог.',ids:[18,19]},
+ eivel:{name:'Хранительница',desc:'Поддержка войск и восстановление магии.',ids:[20,21]},
+ adelin:{name:'Властительница',desc:'Развитие экономики и командование армией.',ids:[22,23]},
+ morveina:{name:'Ведьма сумерек',desc:'Трофеи с побеждённых стражей и разрушительная магия.',ids:[24,25]},
+ torvald:{name:'Рунный кузнец',desc:'Крепкая оборона и мощные удары.',ids:[26,27]},
+ raimund:{name:'Маршал',desc:'Защищал западные врата в годы междоусобиц. Ведёт войска в решающие атаки.',ids:[28,29]},
+ thael:{name:'Лесной дозорный',desc:'Составляет карты древних чащ и открывает безопасные маршруты.',ids:[30,31]},
+ brunna:{name:'Инженер',desc:'Восстанавливает укрепления кланов и налаживает работу мастерских.',ids:[32,33]},
+ saira:{name:'Огненный маршал',desc:'Завоевала уважение огненных кланов в сражениях за Алую гору.',ids:[34,35]},
+ varrak:{name:'Пепельный маг',desc:'Изучает рунные печати в жерлах потухших вулканов.',ids:[36,37]},
+ nereia:{name:'Навигатор',desc:'Провела флот через штормовое море; ищет новые торговые пути.',ids:[38,39]},
+ maren:{name:'Страж прилива',desc:'Защищает серебряные острова и восстанавливает силы союзников.',ids:[40,41]}
+};
+const heroHeritage=[
+ ['Торговые гильдии','income',10],['Лунная кровь','mana',5],['Зрение леса','sight',1],
+ ['Каменная выучка','ward',4],['Пламя крови','magic',3],['Попутный ветер','stride',1]
+];
+const bonusLabel={power:'к силе армии',ward:'п.п. защиты',magic:'к силе заклинаний',stride:'очк. движения в следующий день',income:'золота в день',sight:'кл. радиуса разведки',mana:'к запасу маны',regen:'маны при смене дня',spoils:'золота за первую победу над стражей объекта'};
+const xpGoal=l=>100+50*(l-1);
+function adventurer(r=state.roster[state.activeIndex]){
+ if(!r.progress){
+  const p=r.progress={level:1,xp:0,points:0,skills:[],bag:[],gear:{}};
+  for(const item of r.artifacts||[]){
+   const id=relics.findIndex(x=>x[0]===item.name);
+   if(id>=0){p.bag.push(id);p.gear[relics[id][1]]=id}
+  }
+ }
+ const p=r.progress;
+ if(!Number.isInteger(r.originRace))r.originRace=homeRace();
+ p.skills??=[];p.bag??=[];p.gear??={};p.level??=1;p.xp??=0;p.points??=0;
+ if(p.talentVersion!==2){p.points++;p.talentVersion=2;}
+ p.schools??={};
+ return p;
+}
+function modifiers(r){
+ const p=adventurer(r),a={power:p.level-1,ward:0,magic:0,stride:0,income:0,sight:0,mana:0,regen:0,spoils:0};
+ const heritage=heroHeritage[r.originRace];if(heritage)a[heritage[1]]+=heritage[2];
+ for(const [i,rank] of p.skills.entries()){
+  const t=traits[i];if(rank&&t&&(!t[6]||t[6]===r.id))a[t[1]]+=t[2]*Math.min(rank,t[5]);
+ }
+ const sets={};
+ for(const code of Object.values(p.gear)){
+  if(!relics[code]||!p.bag.includes(code))continue;
+  const [,,stat,bonus,set]=relics[code];a[stat]+=bonus;if(set)sets[set]=(sets[set]||0)+1;
+ }
+ if(sets['Караул']===3)a.power+=5;
+ if(sets['Рассвет']===3)a.magic+=14;
+ a.ward=Math.min(60,a.ward);a.sight=Math.min(10,a.sight);a.sets=sets;return a;
+}
+function realmTalentIncome(k){
+ if(!k||k.ai||!state)return 0;
+ const roster=state.seats?state.seats.find(s=>s.playerKingdomId===k.id)?.roster:k.id===state.playerKingdomId?state.roster:null;
+ return Math.max(0,...(roster||[]).map(r=>{if(!Number.isInteger(r.originRace))r.originRace=nation(getNode(k.capitalId));return modifiers(r).income})); // best steward; no stacking
+}
+function gainXP(amount){
+ const p=adventurer();p.xp+=amount;
+ log('Получено опыта · +'+amount);
+ while(p.xp>=xpGoal(p.level)){
+  p.xp-=xpGoal(p.level);p.level++;p.points++;
+  log(heroById(state.hero).name+' · уровень '+p.level+'. Доступно очко навыков.');
+ }
+}
+function findRelic(){
+ const p=adventurer(),id=relics.findIndex((x,i)=>!p.bag.includes(i));
+ if(id<0){state.gold+=70;log('Все реликвии собраны. Получено 70 золота.');return '70 золота'}
+ p.bag.push(id);const [name,slot]=relics[id];p.gear[slot]??=id;
+ log('Найден предмет «'+name+'».');return name;
+}
+function skillAllowed(i,p,r=state.roster[state.activeIndex]){
+ const t=traits[i];if(!t)return false;
+ const [,,,parent,required,max,hero,minLevel]=t;
+ return (!hero||hero===r.id)&&p.level>=(minLevel||1)&&(p.skills[i]||0)<max&&(parent==null||(p.skills[parent]||0)>=required);
+}
+function profileEditable(){return !!state&&!battle&&!marching&&!editorMode&&!state.won&&!state.lost&&(!online||!networkBusy&&state.seat===online.seat)}
+function progressChanged(){
+ render();drawProfile();
+ if(storyActive())storyCheckpoint();
+}
+function learn(i){
+ const p=adventurer();
+ if(!profileEditable()||p.points<=0||!skillAllowed(i,p))return false;
+ p.points--;p.skills[i]=(p.skills[i]||0)+1;
+ log('Изучен талант «'+traits[i][0]+'».');progressChanged();return true;
+}
+function spellMasteryAllowed(kind,r=state.roster[state.activeIndex]){
+ const p=adventurer(r);
+ return ['Огонь','Вода','Земля','Воздух'].includes(kind)&&!!p.skills[2]&&(!p.masterSchool||p.masterSchool===kind)&&(p.schools[kind]||0)<3;
+}
+function learnSchool(kind){
+ const r=state.roster[state.activeIndex],p=adventurer(r);
+ if(!profileEditable()||!p.points||!spellMasteryAllowed(kind,r))return false;
+ p.points--;p.masterSchool=kind;p.schools[kind]=(p.schools[kind]||0)+1;
+ log('Мастерство школы «'+kind+'» · '+p.schools[kind]+'/3');progressChanged();return true;
+}
+function profileSummary(){
+ const p=adventurer();
+ $('profileOpen').textContent='Герой · Ур. '+p.level+(p.points?'  ✦ '+p.points+' очк.':'  ·  '+p.xp+' / '+xpGoal(p.level)+' опыта');
+ $('profileOpen').classList.toggle('primary',p.points>0);
+}
+let profileTab='talents';
+function selectProfileTab(tab){
+ profileTab=tab;
+ for(const [key,id] of [['talents','profileTalents'],['gear','profileGear'],['magic','profileMagic']]){
+  $(id).hidden=key!==tab;$('tab'+key[0].toUpperCase()+key.slice(1)).setAttribute('aria-pressed',String(key===tab));
+ }
+}
+function talentCard(i,r,p){
+ const [name,key,amt,parent,required,max,,minLevel]=traits[i],rank=p.skills[i]||0;
+ const box=document.createElement('div');box.className='talent-node'+(rank?' invested':'')+(!skillAllowed(i,p,r)&&rank<max?' locked':'');
+ const title=document.createElement('strong');title.textContent=name;box.append(title);
+ const detail=document.createElement('small');detail.textContent='+'+amt+' '+bonusLabel[key]+' за ранг';box.append(detail);
+ const ranks=document.createElement('div');ranks.className='talent-ranks';
+ for(let j=0;j<max;j++){const mark=document.createElement('span');mark.className=j<rank?'filled':'';ranks.append(mark)}box.append(ranks);
+ const note=document.createElement('small');note.className='talent-requirement';
+ const blocks=[];
+ if(parent!=null&&(p.skills[parent]||0)<required)blocks.push(traits[parent][0]+' '+required+' ур.');
+ if(p.level<(minLevel||1))blocks.push('Герой '+minLevel+' ур.');
+ note.textContent=rank>=max?'Изучено':blocks.length?'Нужно: '+blocks.join(' · '):'Ранг '+rank+'/'+max;box.append(note);
+ const button=townButton(box,rank>=max?'Освоено':'Изучить · 1 очко',()=>learn(i),!profileEditable()||!p.points||!skillAllowed(i,p,r),!rank&&skillAllowed(i,p,r)&&p.points>0);
+ button.setAttribute('aria-label',name+' · '+button.textContent);
+ return box;
+}
+function drawProfile(){
+ const r=state.roster[state.activeIndex],p=adventurer(r),a=modifiers(r),hero=heroById(r.id),cls=heroClass[r.id];
+ $('profileTitle').textContent=hero.name+' · Уровень '+p.level;
+ $('profileFace').innerHTML=figure(r.id)+'<img alt="" class="hero-portrait-image" src="'+heroPortrait(r.id)+'">';
+ $('profileClass').textContent=cls.name+' · '+hero.skill;
+ const heritage=heroHeritage[r.originRace];$('profileHeritage').textContent=heritage?PEOPLES[r.originRace].name+' · '+heritage[0]+': +'+heritage[2]+' '+bonusLabel[heritage[1]]:'';
+ $('profileXP').textContent='Опыт '+p.xp+' / '+xpGoal(p.level)+' · Очки навыков: '+p.points;
+ $('xpMeter').max=xpGoal(p.level);$('xpMeter').value=p.xp;
+ $('bonuses').replaceChildren();
+ for(const [label,value] of [['Сила армии','+'+a.power],['Защита',a.ward+'%'],['Магия','+'+a.magic],['Ход за день',daily(r.id)],['Разведка',8+a.sight+' кл.'],['Мана',mana(r)+'/'+maxMana(r)],['Доход','+'+a.income],['Трофеи','+'+a.spoils]]){
+  const box=document.createElement('div'),b=document.createElement('strong'),small=document.createElement('small');b.textContent=value;small.textContent=label;box.append(b);box.append(small);$('bonuses').append(box);
+ }
+ $('heroSpecialty').replaceChildren();
+ const specialTitle=document.createElement('h3');specialTitle.textContent=cls.name;const desc=document.createElement('p');desc.textContent=cls.desc;
+ $('heroSpecialty').append(specialTitle);$('heroSpecialty').append(desc);
+ const unique=document.createElement('div');unique.className='specialty-nodes';for(const id of cls.ids)unique.append(talentCard(id,r,p));$('heroSpecialty').append(unique);
+ const skills=$('skillGrid');skills.replaceChildren();
+ for(const branch of talentBranches){
+  const section=document.createElement('section'),title=document.createElement('h4'),sub=document.createElement('small');
+  title.textContent=branch.name;sub.textContent=branch.desc;section.append(title);section.append(sub);
+  for(const id of branch.ids)section.append(talentCard(id,r,p));skills.append(section);
+ }
+ const inv=$('inventory');inv.replaceChildren();$('gearSlots').replaceChildren();
+ for(const slot of ['Голова','Плечи','Рука','Кольцо','Ноги']){
+  const box=document.createElement('div'),title=document.createElement('small'),name=document.createElement('strong');title.textContent=slot;name.textContent=relics[p.gear[slot]]?.[0]||'Пусто';box.append(title);box.append(name);$('gearSlots').append(box);
+ }
+ if(!p.bag.length)inv.textContent='Пока пусто. Ищи сундуки, алтари и охраняемые руины.';
+ for(const id of p.bag){
+  if(!relics[id])continue;
+  const [name,slot,key,amt,set]=relics[id],on=p.gear[slot]===id,row=document.createElement('div'),desc=document.createElement('span');
+  desc.textContent=name+' · '+slot+' · +'+amt+' '+bonusLabel[key]+(set?' · '+set:'');row.append(desc);
+  townButton(row,on?'Снять':'Надеть',()=>{
+   if(!profileEditable())return;
+   if(on)delete p.gear[slot];else p.gear[slot]=id;progressChanged();
+  },!profileEditable(),on);inv.append(row);
+ }
+ $('setBonus').textContent='Караул '+(a.sets['Караул']||0)+'/3 · +5 силы за комплект. Рассвет '+(a.sets['Рассвет']||0)+'/3 · +14 к магии.';
+ const schoolGrid=$('schoolGrid');schoolGrid.replaceChildren();
+ const descriptions={'Огонь':'Дополнительный урон огнём.','Вода':'Дополнительное лечение.','Земля':'Сильнее гранитный щит и ядовитые шипы.','Воздух':'Сильнее шквал и благословение атаки.'};
+ for(const kind of Object.keys(descriptions)){
+  const box=document.createElement('section'),title=document.createElement('h4'),detail=document.createElement('p'),rank=p.schools[kind]||0;
+  title.textContent=kind+' · '+rank+'/3';detail.textContent=descriptions[kind]+' За ранг: −1 маны; '+(kind==='Земля'?'+4 урона шипами и +7,5 п.п. защиты щита.':kind==='Воздух'?'+4 урона шквалом и +10 п.п. атаки от благословения.':'+4 к эффекту заклинания.');box.append(title);box.append(detail);
+  const note=document.createElement('small');note.textContent=!p.skills[2]?'Нужен талант «Чародейство»':p.masterSchool&&p.masterSchool!==kind?'Выбрана школа '+p.masterSchool:rank===3?'Мастерство достигнуто':'Можно выбрать специализацию';box.append(note);
+  townButton(box,rank?'Усилить · 1 очко':'Выбрать · 1 очко',()=>learnSchool(kind),!profileEditable()||!p.points||!spellMasteryAllowed(kind,r));schoolGrid.append(box);
+ }
+ $('schoolStatus').textContent=p.masterSchool?'Твоя школа: '+p.masterSchool:'Можно выбрать одну школу после первого ранга «Чародейства».';
+ selectProfileTab(profileTab);
+}
+$('profileOpen').onclick=()=>{profileTab='talents';drawProfile();$('profile').showModal()};
+$('profileClose').onclick=()=>$('profile').close();
+$('tabTalents').onclick=()=>selectProfileTab('talents');$('tabGear').onclick=()=>selectProfileTab('gear');$('tabMagic').onclick=()=>selectProfileTab('magic');
+
+// assets/army.js
+// Legacy slots 0–17 keep their meaning. 18–41 extend each culture. 42–83 are veterans.
+const extraUnits=[
+ ['Паладины','Сокольники','Монахи','Небесные львы'],
+ ['Призраки','Вороны ночи','Пожиратели снов','Звёздные личи'],
+ ['Лесные коты','Белые совы','Терновники','Драконы рощи'],
+ ['Молотобойцы','Горные грифы','Алхимики','Титаны недр'],
+ ['Берсерки','Огнептицы','Пепельные осы','Владыки лавы'],
+ ['Скаты','Крылатки','Медузы','Кракены']
+];
+function species(code){
+ const basic=code%42,veteran=code>=42,legacy=basic<18;
+ const race=legacy?Math.floor(basic/3):Math.floor((basic-18)/4);
+ const tier=legacy?[1,2,7][basic%3]:3+(basic-18)%4;
+ const p=PEOPLES[race],index=basic%3;
+ const name=legacy?p.names[index]:extraUnits[race][tier-3];
+ return {name:(veteran?'★ ':'')+name,race,tier,veteran,ranged:tier===2||tier===5,
+ power:(legacy?p.power[index]:.96+.104*tier+race*.019)*(veteran?1.24:1),
+ armor:(legacy?p.armor[index]:5+tier+race)+(veteran?6:0),
+ fee:legacy?p.fee[index]:tier*15+race,ability:['','Щит','Стрельба','Регенерация','Полёт','Яд','Натиск','Ярость'][tier]};
+}
+function enlistCode(race,tier){return tier===7?race*3+2:tier<=2?race*3+tier-1:18+race*4+tier-3}
+// Each culture has seven original illustrated sprites in a 4×2 texture atlas.
+const creatureAtlases=['humans','noctari','elves','dwarves','ignars','marids'];
+// Preload through an HTML Image: SVG load events are not reliable in every browser.
+if(typeof document!=='undefined'&&typeof Image!=='undefined'){
+ const artCache=new Map(),registered=new WeakSet();
+ function watchArt(node){
+  if(registered.has(node))return;
+  registered.add(node);
+  const url=node.getAttribute('href');
+  if(!url)return;
+  if(!artCache.has(url)){
+   artCache.set(url,new Promise(resolve=>{
+    const img=new Image();
+    img.onload=()=>resolve(true);
+    img.onerror=()=>resolve(false);
+    img.src=url;
+   }));
+  }
+  artCache.get(url).then(ok=>{
+   if(ok&&node.isConnected)node.closest('.unit-sprite')?.classList.add('unit-ready');
+  });
+ }
+ function scanArt(root){
+  if(root.nodeType!==1)return;
+  if(root.matches('image.unit-art'))watchArt(root);
+  root.querySelectorAll('image.unit-art').forEach(watchArt);
+ }
+ new MutationObserver(records=>{
+  for(const record of records)for(const node of record.addedNodes)scanArt(node);
+ }).observe(document.documentElement,{childList:true,subtree:true});
+ scanArt(document.documentElement);
+ document.addEventListener('error',event=>{
+  const target=event.target;
+  if(target?.classList?.contains('unit-art'))target.closest('.unit-sprite')?.classList.remove('unit-ready');
+ },true);
+}
+const pendingCreaturePacks=new Set();
+function requestCreaturePack(name){
+ if(window.georgrandLite||pendingCreaturePacks.has(name)||!document.head?.appendChild)return;
+ pendingCreaturePacks.add(name);
+ const script=document.createElement('script');script.async=true;script.src='assets/illustrations-'+name+'.js?v=3.5';
+ document.head.appendChild(script);
+}
+function creature(code){
+ const s=species(code),slot=s.tier-1,col=slot%4,row=Math.floor(slot/4);
+ const cls='person unit-sprite'+(s.veteran?' veteran':'')+(s.tier===4?' winged':'')+(s.tier===7?' elite-unit':'');
+ const insignia=s.veteran?'<g class="veteran-insignia" stroke-linejoin="round"><path d="M75 5L88 8 96 5 94 18 86 23 77 18Z" fill="#222b32" stroke="#f6ce77" stroke-width="1.5"/><path d="M79 12L86 8 93 12M79 17L86 13 93 17" fill="none" stroke="#fce2a4" stroke-width="2"/></g>':'';
+ const name=creatureAtlases[s.race],embedded=!window.georgrandLite&&globalThis.GEORGRAND_ART?.[name]?.[slot];if(!embedded&&typeof document!=='undefined')requestCreaturePack(name);
+ const fallback=basicFigure(s.race*3+([1,3,6].includes(s.tier)?0:s.ranged?1:2)).replace('class="person"','class="unit-fallback" width="100" height="100"');
+ // Single, self-contained sprite eliminates a separate image request and SVG viewport clipping.
+ // If an illustration script was unavailable, use the public atlas and the same vector fallback.
+ const art=embedded?'<image href="'+embedded+'" x="0" y="0" width="100" height="100" class="unit-art" preserveAspectRatio="xMidYMid meet"/>':
+  '<svg x="0" y="0" width="100" height="100" viewBox="'+(col*256)+' '+(row*256)+' 256 256" overflow="hidden"><image href="assets/units-'+name+'.webp?v=3.5" width="1024" height="512" class="unit-art"/></svg>';
+ return '<svg class="'+cls+'" viewBox="0 0 100 100" aria-hidden="true" focusable="false">'+
+ '<ellipse class="unit-shadow" cx="50" cy="93" rx="33" ry="5.3" fill="#081914" opacity=".55"/>'+
+ (s.veteran?'<ellipse cx="50" cy="93" rx="36" ry="6.8" fill="none" stroke="#f1cc6b" opacity=".85" stroke-width="1.7"/>':'')+
+ '<g class="unit-pose">'+fallback+art+'</g>'+insignia+'</svg>';
+}
+function illustratedGuard(kind){
+ // Neutral defenders get their own visual identity while preserving combat stats.
+ return creature(kind==='hunter'?1:enlistCode(3,3));
+}
+function drawBestiary(){
+ const race=Number($('bestiaryRace').value)||0,vet=$('bestiaryVeteran').checked,box=$('bestiaryGrid');
+ box.replaceChildren();$('bestiaryTheme').textContent=PEOPLES[race].theme;
+ for(let tier=1;tier<=7;tier++){
+  const code=enlistCode(race,tier)+(vet?42:0),s=species(code),card=document.createElement('article');
+  card.className='beast-card';card.style.setProperty('--race-accent',PEOPLES[race].color);
+  card.innerHTML='<div class="beast-art" data-pose="idle"><span class="battle-figure">'+creature(code)+'<span class="battle-frame" aria-hidden="true"></span></span></div><div class="beast-copy"><small>Уровень '+tier+'</small><h3>'+s.name+'</h3><span>'+s.ability+' · '+(s.ranged?'Стрелок':'Ближний бой')+'</span><div class="beast-stats"><span>Урон ×'+s.power.toFixed(2)+'</span><span>Броня '+s.armor+'%</span></div><button type="button" class="beast-preview">Показать</button></div>';
+  const stage=card.querySelector('.beast-art'),button=card.querySelector('.beast-preview');
+  styleUnitMotion(stage,code);if(tier===1){stage.classList.add('motion-infantry');stage.style.setProperty('--infantry-row',(race*20)+'%');requestMotionAtlas('infantry')}
+  button.setAttribute('aria-label','Показать анимацию: '+s.name);
+  button.onclick=()=>previewUnitMotion(card,code,$('bestiaryMotionMode').value||'attack');
+  box.append(card);
+ }
+}
+function openBestiary(){
+ const select=$('bestiaryRace');if(!select.options.length)PEOPLES.forEach((p,i)=>{const o=document.createElement('option');o.value=i;o.textContent=p.name;select.append(o)});
+ select.value=String(state?homeRace():racePick());drawBestiary();$('bestiaryDialog').showModal();
+}
+$('bestiaryStart').onclick=openBestiary;$('bestiaryArmy').onclick=openBestiary;
+$('bestiaryRace').onchange=drawBestiary;$('bestiaryVeteran').onchange=drawBestiary;
+$('bestiaryClose').onclick=()=>$('bestiaryDialog').close();
+function formations(r){
+ const all=groups(r),out=[];
+ for(const g of all){
+  const n=Math.min(g.size-1,r.split?.[g.code]||0);
+  out.push({...g,size:g.size-n});
+  if(n)out.push({...g,size:n});
+ }
+ const order=r.order||[];
+ return out.sort((a,b)=>(order.includes(a.code)?order.indexOf(a.code):99)-(order.includes(b.code)?order.indexOf(b.code):99));
+}
+function armyPanel(){
+ const r=state.roster[state.activeIndex],list=$('formations');list.replaceChildren();
+ const a=formations(r);
+ $('unitCount').textContent='В бой выходят первые семь отрядов. Остальные ждут в резерве. Удача даёт двойной удар, высокий дух усиливает атаку.';
+ for(const g of groups(r)){
+  const s=species(g.code),row=document.createElement('div');
+  row.innerHTML='<span class="unitIcon">'+creature(g.code)+'</span><span>'+g.name+' ×'+g.size+' · Ур. '+s.tier+' · '+s.ability+'<br>Урон ×'+s.power.toFixed(2)+' · броня '+s.armor+'% · '+(a.findIndex(x=>x.code===g.code)<7?'В строю':'Резерв')+'</span>';
+  const split=r.split?.[g.code]&&g.size>1;
+  townButton(row,split?'Объединить':'Разделить',()=>{r.split??={};r.split[g.code]=split?0:Math.floor(g.size/2);armyPanel()},g.size<2);
+  townButton(row,'В начало',()=>{r.order=[g.code,...(r.order||[]).filter(x=>x!==g.code)];armyPanel()});
+  list.append(row);
+ }
+ $('armyDialog').showModal();
+}
+function musterPanel(){
+ const n=managedTown();if(!n)return;
+ const c=townData(n),r=state.roster[state.activeIndex],present=heroInTown(n),roster=present?maintainRanks(r):state.nodes[n.id].reserve,box=$('musterList');
+ box.replaceChildren();
+ const keys=['barracks','archery','market','wall','guild','forge','elite'];
+ for(let tier=1;tier<=7;tier++){
+  const id=keys[tier-1],code=enlistCode(c.race,tier),s=species(code),site=cultureSites(c.race)[id];
+  const row=document.createElement('div'),ready=c.level[id],qty=c.stock[id]||0;
+  const count=roster.filter(k=>k===code).length;
+  row.innerHTML='<span class="unitIcon">'+creature(code)+'</span><span>'+tier+' · '+s.name+' · '+s.ability+'<br>'+site.name+' · '+(ready?'доступно '+qty+' (+'+growth(c,id)+' в неделю)':'не построено')+'</span>';
+  if(!ready)townButton(row,'К зданию',()=>{$('muster').close();chooseSite(id)});
+  else{
+   townButton(row,'Нанять · '+s.fee,()=>{townTransaction([s.fee],()=>{c.stock[id]--;townRecruits(n,code,1)},s.name+' · +1');musterPanel()},qty<1||state.gold<s.fee);
+   const fee=Math.ceil(s.fee*.6);
+   townButton(row,'★ Улучшить · '+fee,()=>{townTransaction([fee],()=>{roster[roster.indexOf(code)]=code+42},'Улучшен боец · '+s.name);musterPanel()},!count||!c.level.forge||state.gold<fee);
+  }
+  box.append(row);
+ }
+ $('musterFunds').textContent='Золото · '+state.gold+'. '+(present?'Наём в отряд героя.':'Наём в гарнизон города.')+' Для улучшения нужен обычный боец и кузница. Ветеран получает +24% урона и 6% брони.';
+ $('muster').showModal();
+}
+$('armyOpen').onclick=armyPanel;$('armyClose').onclick=()=>$('armyDialog').close();
+$('musterOpen').onclick=musterPanel;$('musterClose').onclick=()=>$('muster').close();
+
+
+// assets/peoples.js
+// Town culture is a property of the site, independent of its current owner.
+const PEOPLES=[
+ {name:'Люди',theme:'Крепости золотой долины',color:'#e0b65d',sky:'#497da2',land:'#55834b',roof:'#25628b',stone:'#eec78a',
+ sites:['Двор короны','Караульный двор','Стрелковая школа','Орлиная скала'],needs:['barracks','barracks','market','hall','wall archery'],
+ names:['Копейщики','Арбалетчики','Грифоны'],power:[1,1.1,1.55],armor:[12,0,12],fee:[20,38,105],growth:[7,4,2]},
+ {name:'Ноктари',theme:'Шпили вечных сумерек',color:'#cfa9f8',sky:'#241e58',land:'#353358',roof:'#634884',stone:'#a79aba',
+ sites:['Лунный чертог','Склеп клятв','Зал эха','Разлом ночи'],needs:['guild','barracks','archery','market','guild archery'],
+ names:['Теневые рыцари','Заклинатели','Лунные змеи'],power:[1.15,1.23,1.85],armor:[0,0,0],fee:[22,42,115],growth:[6,4,2]},
+ {name:'Эльфы',theme:'Живые кроны леса',color:'#9fe58e',sky:'#287869',land:'#2b693f',roof:'#488349',stone:'#e6c182',
+ sites:['Сердце рощи','Дубовый круг','Дозор крон','Чаща снов'],needs:['hall','archery','market','archery','guild wall'],
+ names:['Дриады','Листострелы','Древни'],power:[.92,1.35,1.32],armor:[5,0,34],fee:[16,36,100],growth:[9,5,2]},
+ {name:'Гномы',theme:'Цитадели под хребтом',color:'#efad73',sky:'#536273',land:'#655047',roof:'#943e27',stone:'#b0a394',
+ sites:['Горный трон','Каменный зал','Цех грома','Сердце горы'],needs:['forge','forge','barracks','wall','forge wall'],
+ names:['Щитоносцы','Громобои','Медные големы'],power:[.95,1.12,1.43],armor:[25,12,38],fee:[25,43,130],growth:[6,3,2]},
+ {name:'Игнары',theme:'Крепости вулканов',color:'#ff9270',sky:'#52273c',land:'#59312c',roof:'#b33f21',stone:'#a75a42',
+ sites:['Алый дворец','Круг пепла','Жаровни','Гнездо жара'],needs:['market','guild','archery','barracks','forge guild'],
+ names:['Саламандры','Огнемёты','Огненные виверны'],power:[1.25,1.3,2],armor:[0,0,0],fee:[24,45,145],growth:[6,4,1]},
+ {name:'Мариды',theme:'Порт на серебряных волнах',color:'#8be2ed',sky:'#308aa4',land:'#45949b',roof:'#207496',stone:'#f2e4c0',
+ sites:['Жемчужный двор','Портовая стража','Маяк прилива','Храм глубин'],needs:['market','archery','wall','market','guild forge'],
+ names:['Тритоны','Сирены','Левиафаны'],power:[1.04,1.15,1.74],armor:[8,8,20],fee:[18,39,130],growth:[8,4,2]}
+];
+const dwellings=['barracks','archery','elite'];
+const nation=n=>Number.isInteger(n?.people)&&PEOPLES[n.people]?n.people:0;
+const homeRace=()=>nation(getNode(state.playerCapitalId||'town'));
+let chosenPeople=0;
+const racePick=()=>chosenPeople;
+function choosePeople(i){chosenPeople=PEOPLES[Number(i)]?Number(i):0;$('peopleChoice').value=String(chosenPeople);previewPeople();}
+function assignPeoples(){
+ const towns=NODES.filter(n=>n.type==='town');
+ const pick=racePick();
+ towns.forEach((n,i)=>{
+  const people=n.standard||i===0||!PEOPLES[n.people]?(pick+i)%6:n.people,template=KINGDOM_TEMPLATES[people];
+  n.people=people;n.kingdomName=template.name;n.kingdomColor=PEOPLES[people].color;
+  if(n.standard||KINGDOM_TEMPLATES.some(t=>t.capital===n.name))n.name=template.capital;
+ });
+}
+function addFreeTowns(){
+ const camp=getNode('enemycamp');
+ Object.assign(camp,{type:'town',standard:true,icon:'🏰',desc:'Цитадель соперника. Захвати её, чтобы нанять местных бойцов.'});
+ [[21,23],[31,84],[61,70],[79,10]].forEach(([x,y],i)=>{
+  const id='haven'+i,near=['village','wood','mountain','shrine'][i];
+  NODES.push({id,name:'Вольный город',standard:true,free:true,guard:6+i,links:[near],type:'town',x,y,icon:'🏰',desc:'Вольный город. Победи защитников, чтобы управлять городом.'});
+  getNode(near).links.push(id);
+ });
+}
+function cultureSites(race){
+ const p=PEOPLES[race],sites={};
+ for(const [id,s] of Object.entries(SITES))sites[id]={...s,requires:[]};
+ sites.hall.name=p.sites[0];
+ for(const [i,id] of dwellings.entries()){
+  const s=sites[id];s.name=p.sites[i+1];
+  s.text=p.names[i]+' · '+(i===1?'стрелки':i===2?'элита':'ближний бой')+' · урон ×'+p.power[i]+' · броня '+p.armor[i]+'%. Прирост +'+p.growth[i]+' в неделю.'+(i===0?' Улучшение даёт ещё 4.':'');
+ }
+ ['archery','wall','forge','guild','elite'].forEach((id,i)=>{
+  sites[id].requires=p.needs[i].split(' ').map(key=>[key,key==='hall'&&id==='guild'?2:1]);
+ });
+ sites.elite.requires.push(['hall',2]);
+ sites.elite.prices=[[250+race*10,3,2]];
+ return sites;
+}
+function treeView(){
+ const n=managedTown();if(!n)return;
+ const c=townData(n),sites=cultureSites(c.race),box=$('treeList');
+ box.replaceChildren();
+ $('treeName').textContent=PEOPLES[c.race].name+' · развитие города';
+ const chain=(key,level=1)=>{
+  const s=sites[key],done=(c.level[key]||0)>=level;
+  const el=document.createElement('div');el.className='branch';
+  const btn=townButton(el,(done?'✓ ':'')+s.name+(level>1?' II':''),()=>{$('tree').close();chooseSite(key)},false,done);
+  btn.title=done?'Построено':'Перейти к стройке';
+  if(!done&&s.requires.length){
+   const list=document.createElement('div');
+   for(const [k,l] of s.requires)list.append(chain(k,l));
+   el.append(list);
+  }
+  return el;
+ };
+ for(const id of ['elite','archery','wall','forge','guild','market','barracks','hall'])box.append(chain(id,['hall','barracks'].includes(id)?2:1));
+ $('tree').showModal();
+}
+// Numeric unit ids use three consecutive slots per culture.
+function maintainRanks(r){
+ if(!Array.isArray(r.ranks)){
+  const arrows=archers(r);
+  r.ranks=Array.from({length:r.troops},(_,i)=>homeRace()*3+Number(i>=r.troops-arrows));
+ }
+ while(r.ranks.length<r.troops)r.ranks.push(homeRace()*3);
+ while(r.ranks.length>r.troops){
+  const idx=r.ranks.findIndex((k,i)=>i>0&&k%3===0);
+  r.ranks.splice(idx<0?-1:idx,1);
+ }
+ r.ranged=r.ranks.filter(k=>species(k).ranged).length;
+ return r.ranks;
+}
+function groups(r){
+ const count=new Map();
+ for(const code of maintainRanks(r))count.set(code,(count.get(code)||0)+1);
+ return [...count].map(([code,size])=>({code,size,name:species(code).name}));
+}
+function composition(r){return groups(r).map(g=>g.name+' ×'+g.size).join(' · ')}
+const raceTraits=['Защитники с крепкой бронёй и доступной пехотой.','Сильная магия и мощная элита.','Многочисленная армия и меткие стрелки.','Тяжёлая броня и стойкие защитники.','Высокий урон и дорогие элитные существа.','Морские народы с гибкой армией и мощными левиафанами.'];
+const raceArt=['humans','noctari','elves','dwarves','ignars','marids'];
+const raceButtons=[];
+function renderRaceCards(){
+ const box=$('raceCards');box.replaceChildren();raceButtons.length=0;
+ PEOPLES.forEach((p,i)=>{
+  const b=document.createElement('button');b.className='race-card';b.type='button';
+  b.style.setProperty('--race-accent',p.color);
+  b.innerHTML='<span class="race-visual"><span class="race-symbol">♜</span><img alt="" loading="lazy" decoding="async" class="hero-portrait-image" src="'+heroPortrait(raceArt[i])+'"></span><span class="race-copy"><b>'+p.name+'</b><small>'+KINGDOM_TEMPLATES[i].capital+'</small></span>';
+  b.onclick=()=>choosePeople(i);
+  raceButtons.push(b);box.append(b);
+ });
+}
+function previewPeople(){
+ const pick=racePick(),p=PEOPLES[pick];if(!raceButtons.length)renderRaceCards();
+ raceButtons.forEach((b,i)=>{b.classList.toggle('selected',i===pick);b.setAttribute('aria-pressed',String(i===pick))});
+ $('lineage').style.setProperty('--race-accent',p.color);
+ $('lineage').innerHTML='<div class="race-description"><strong>'+p.theme+'</strong><span>'+raceTraits[pick]+'</span><span class="race-heritage">'+heroHeritage[pick][0]+': +'+heroHeritage[pick][2]+' '+bonusLabel[heroHeritage[pick][1]]+'</span></div><div class="race-units">'+p.names.map((name,i)=>'<span>'+creature(pick*3+i)+'<span>'+name+'</span></span>').join('')+'</div>';
+}
+PEOPLES.forEach((p,i)=>{
+ const o=document.createElement('option');o.value=i;o.textContent=p.name+' · '+KINGDOM_TEMPLATES[i].capital;$('peopleChoice').append(o);const t=document.createElement('option');t.textContent=p.name;t.value=i;$('townRace').append(t);
+});
+$('peopleChoice').onchange=()=>choosePeople($('peopleChoice').value);choosePeople(0);
+$('treeOpen').onclick=treeView;
+$('treeClose').onclick=()=>$('tree').close();
+
+
+// assets/magic.js
+function maxMana(r){return 20+5*adventurer(r).level+(r.runes?10:0)+modifiers(r).mana}
+function mana(r){return r.mana??=maxMana(r)}
+function restMana(r){r.mana=Math.min(maxMana(r),mana(r)+6+modifiers(r).regen)}
+const schools=[
+ ['Огонь','Угольная стрела',6,'18 урона одной цели'],
+ ['Вода','Живой источник',5,'Восстанавливает 18 здоровья союзнику',true],
+ ['Земля','Гранит',5,'Союзник получает половину урона до конца боя',true],
+ ['Воздух','Шквал',8,'12 урона всем врагам'],
+ ['Огонь','Пепельный вихрь',11,'30 урона цели и 12 соседним врагам'],
+ ['Вода','Прилив',10,'Восстанавливает 16 здоровья всем союзникам',true],
+ ['Земля','Ядовитые шипы',8,'14 урона и яд на три хода'],
+ ['Воздух','Ветер победы',9,'Усиливает атаку отряда на 40% до конца боя',true]
+];
+const schoolRank=(r,id)=>adventurer(r).schools[schools[id][0]]||0;
+const spellCost=(r,id)=>Math.max(1,schools[id][2]-schoolRank(r,id));
+function openBook(){
+ if(battle&&(battle.busy||actor().enemy))return;
+ const r=state.roster[state.activeIndex];
+ $('bookTitle').textContent='Книга заклинаний · '+mana(r)+' / '+maxMana(r);
+ const box=$('spells');box.replaceChildren();
+ schools.forEach(([kind,title,baseCost,desc,ally],id)=>{
+  const cost=spellCost(r,id),rank=schoolRank(r,id);
+  const locked=id>=4&&!r.runes;
+  const row=document.createElement('div');
+  row.textContent=kind+' · '+desc+(rank?' · Мастерство '+rank+'/3':'');
+  townButton(row,title+' · '+cost+(locked?' · Башня рун':''),()=>{
+   battle.chant=id;$('book').close();
+   $('battleLog').textContent=title+' · Выбери '+(ally?'союзника':'врага')+'. Повторно открой книгу для отмены.';
+  },locked||cost>mana(r)||!battle||battle.magicRound===battle.round);
+  box.append(row);
+ });
+ if(battle)battle.chant=null;
+ $('book').showModal();
+}
+async function enchant(id,target){
+ combatSound(true);
+ const r=state.roster[state.activeIndex],rank=schoolRank(r,id),bonus=modifiers(r).magic+rank*4;
+ const [kind,title]=schools[id],cost=spellCost(r,id);
+ if(mana(r)<cost||id>=4&&!r.runes)return;
+ r.mana=mana(r)-cost;battle.magicRound=battle.round;battle.chant=null;
+ const heal=(v,value)=>v.hp=Math.min(v.max,v.hp+value+bonus);
+ for(const v of living()){
+  if(id===3&&v.enemy)v.hp=Math.max(0,v.hp-12-bonus);
+  if(id===5&&!v.enemy)heal(v,16);
+  if(id===4&&v.enemy&&neighbours(target.at).includes(v.at))v.hp=Math.max(0,v.hp-12-rank*4);
+ }
+ if(id===1)heal(target,18);
+ if(id===2)target.stone=.5-rank*.075;
+ if(id===7)target.gust=1.4+rank*.1;
+ if(id===6)target.poison=3;
+ if([0,4,6].includes(id))target.hp=Math.max(0,target.hp-([18,0,0,0,30,0,14][id]+bonus));
+ $('battleLog').textContent=kind+' · '+title+' → '+target.name;
+ const el=piece(target);
+ if(target.hp<=0||[0,4,6].includes(id))await reactToHit(el,target,0,-1,true);
+ else await battleAnimation(battleMotionArt(el),[{filter:'brightness(1)'},{filter:'brightness(1.65)'},{filter:'brightness(1)'}],280);
+}
+$('bookClose').onclick=()=>$('book').close();
+$('bookOpen').onclick=openBook;$('bookInfo').onclick=openBook;
+
+
+
+window.georgrandLoadedParts.push(5);
+// GG_MODULE_END

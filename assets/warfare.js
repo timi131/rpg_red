@@ -192,10 +192,8 @@
   });
   if(battle.abilityMode)for(let i=0;i<boardWidth*boardHeight;i++){const cell=field.children[i];if(validAbilityTarget(actor(),i))cell.classList.add('ability-target');cell.classList.add('ability-mode')}
   if(battle.siege){
-   const s=battle.siege,scenery=document.createElement('div');scenery.className='siege-scenery';scenery.setAttribute('aria-hidden','true');field.append(scenery);
-   s.walls.forEach(i=>{const cell=field.children[i];if(!cell)return;cell.classList.add('siege-wall');const hp=s.wallHP?.[i]??1;cell.dataset.wallHp=String(hp);cell.title=i===24?'Главные ворота · '+hp+' прочность':'Стена крепости · '+hp+' прочность';if(hp===1)cell.classList.add('wall-damaged')});
-   if(s.ladderAt!=null){const cell=field.children[s.ladderAt];cell?.classList.add('ladder-bridge');if(cell&&!occupant(s.ladderAt))cell.textContent='╱╱'}
-   if(s.ladderMode)s.walls.forEach(i=>field.children[i]?.classList.add('ladder-target'));
+   paintSiegeStructures(field,battle.siege);
+   playBattlefieldEvent(field,battle);
   }
   updateWarfareControls();
  };
@@ -226,14 +224,14 @@
  root.fireCatapult=function(){
   const s=battle?.siege;if(!s||battle.busy||actor().enemy||s.last===battle.round)return;
   if(!s.walls.length&&!s.tower)return;
-  s.last=battle.round;const i=s.walls.includes(24)?24:s.walls[0];if(i==null){s.tower--;effect('effect-siege',25);$('battleLog').textContent='Катапульта разрушила башню.';paintField();return}effect('effect-siege',i);
+  s.last=battle.round;const i=s.walls.includes(24)?24:s.walls[0];if(i==null){s.tower--;queueBattlefieldEvent(battle,25,'catapult');$('battleLog').textContent='Катапульта разрушила башню.';paintField();return}queueBattlefieldEvent(battle,i,'catapult');
   if(i===24){s.gateHP=0;s.gateOpen=true;s.walls=s.walls.filter(j=>j!==24);$('battleLog').textContent='Каменное ядро разбивает главные ворота!'}
   else{s.wallHP[i]=Math.max(0,(s.wallHP[i]||2)-1);if(!s.wallHP[i])s.walls=s.walls.filter(j=>j!==i);$('battleLog').textContent='Каменное ядро повреждает крепостную стену.'}
   paintField();
  };
  root.towerShot=function(){
   const s=battle?.siege;if(!s||!s.tower||s.shot===battle.round)return;
-  const target=living().filter(u=>!u.enemy).sort((a,b)=>b.hp-a.hp)[0];if(target)effect('effect-arrow',target.at,'effect-siege-shot');baseTowerShot();
+  const target=living().filter(u=>!u.enemy).sort((a,b)=>b.hp-a.hp)[0];if(target)queueBattlefieldEvent(battle,target.at,'tower');baseTowerShot();
  };
  root.ramGate=async function(){
   const s=battle?.siege,u=battle&&actor();
@@ -241,8 +239,8 @@
   if(!neighbours(24).includes(u.at)){showToast('Подведи отряд к главным воротам.');return false}
   const power=u.tier===6?2:1;s.gateHP=Math.max(0,(s.gateHP??1)-power);
   if(!s.gateHP){s.gateOpen=true;s.walls=s.walls.filter(i=>i!==24)}
-  effect('effect-dust',24);$('battleLog').textContent=s.gateOpen?'Таран проломил ворота!':'Таран расшатывает ворота. Прочность: '+s.gateHP;
-  paintField();await baseOrderHex(u.at,'guard');return true;
+  $('battleLog').textContent=s.gateOpen?'Таран проломил ворота!':'Таран расшатывает ворота. Прочность: '+s.gateHP;
+  paintField();queueBattlefieldEvent(battle,24,'ram');await baseOrderHex(u.at,'guard');return true;
  };
  root.performWarfareAbility=performAbility;root.warfareAbilityNames=abilityNames;
  $('catapult').onclick=root.fireCatapult;$('ramGate').onclick=()=>root.ramGate();

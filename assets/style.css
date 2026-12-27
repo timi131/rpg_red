@@ -1587,3 +1587,105 @@ body:not(.gg-menu) main{padding:8px;max-width:1900px}
 .bestiary-header #bestiaryClose{min-width:82px;min-height:44px}
 @media(max-width:720px){.bestiary-tools{gap:10px 12px}.bestiary-tools label:last-child{flex-basis:100%}.bestiary-tools label:last-child select{flex:1;min-width:0}}
 .beast-projectile{position:absolute;left:54%;top:43%;width:17px;height:5px;border-radius:50%;background:var(--shot-color,#e4cb98);box-shadow:0 0 7px var(--shot-color);pointer-events:none;z-index:5}
+
+/* 5.3 — painted tactical environments. Layer borders remain independent of hitboxes. */
+#battleModal .modal-card{border-color:#786b55;background:linear-gradient(180deg,#222727,#171d1d)}
+.battle-display-options{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}
+#battleGridToggle,#battleMotion{min-height:36px;border-color:#706851;padding:5px 8px;font:11px system-ui}
+#battleTitle{color:#e5d7b8;font-weight:600;letter-spacing:.015em}
+#initiative{color:#e8d8ae;background:#252b28;border-block:1px solid #6c66534d;padding:7px;margin:6px 0}
+#field{aspect-ratio:1.85;overflow:hidden;border-radius:4px;box-shadow:0 6px 16px #0b100f8c;--grid-edge:#d6d3bb6b;--grid-fill:#1f272419;--grid-move:#9eb6828c;--grid-active:#ebd5a5;--grid-friend:#8dbeb5bd;--grid-enemy:#df8f76c4;--grid-line-width:1px}
+#field[data-grid="soft"]{--grid-edge:#d6d3bb24;--grid-fill:#1f272408}
+#field[data-biome][data-terrain-art="true"]:not(.siege-field){background-image:linear-gradient(180deg,#191f1c15,#141a1644),url("battle-terrain-5.3.jpg");background-size:100% 100%,200% 300%;background-position:center,var(--land-x) var(--land-y)}
+#field.siege-field[data-siege-art="true"]{background-image:linear-gradient(180deg,#181e1c08,#0f19192f),url("battle-sieges-5.3.jpg");background-size:100% 100%,200% 300%;background-position:center,var(--fort-x,0%) var(--fort-y,0%);background-repeat:no-repeat}
+#field[data-realm="humans"]{--fort-x:0%;--fort-y:0%}
+#field[data-realm="noctari"]{--fort-x:100%;--fort-y:0%}
+#field[data-realm="elves"]{--fort-x:0%;--fort-y:50%}
+#field[data-realm="dwarves"]{--fort-x:100%;--fort-y:50%}
+#field[data-realm="ignars"]{--fort-x:0%;--fort-y:100%}
+#field[data-realm="marids"]{--fort-x:100%;--fort-y:100%}
+#field.siege-field[data-siege-art="true"]:before,#field.siege-field[data-siege-art="true"]:after{display:none}
+#field .hex{box-shadow:none;background:transparent;border:0}
+#field[data-biome] .hex:before,#field.siege-field .hex:before{background:var(--grid-edge)}
+#field[data-biome] .hex:after,#field[data-biome] .hex:nth-child(3n):after,#field.siege-field .hex:after{inset:var(--grid-line-width);background:var(--grid-fill)}
+#field[data-biome] .hex.step:before,#field.siege-field .hex.step:before{background:#a9c49cab}
+#field[data-biome] .hex.step:after,#field.siege-field .hex.step:after{background:var(--grid-move)}
+#field[data-biome] .hex.ally:before{background:var(--grid-friend)}
+#field[data-biome] .hex.ally:after{background:#294f465c}
+#field[data-biome] .hex.foe:before{background:var(--grid-enemy)}
+#field[data-biome] .hex.foe:after{background:#6b383353}
+#field[data-biome] .hex.acting:before{background:var(--grid-active)}
+#field[data-biome] .hex.acting:after{inset:3px;background:#a9935270}
+#field[data-biome] .hex:focus-visible:before{background:#fff0c1}
+#field[data-biome] .hex:focus-visible{outline:2px solid #fff0c1;outline-offset:1px}
+@media(hover:hover){#field[data-biome] .hex:not(.acting):hover:before{background:#fff0b6b0}#field[data-biome] .hex:not(.acting):hover:after{background:#b4a36f4a}}
+#field .hex .battle-figure{filter:drop-shadow(0 3px 2px #0a100f59)}
+#field .hex .vital{top:84%;height:3px;border-radius:1px}
+#field .hex .stack{bottom:1%;font-weight:700;min-width:16px;text-align:center;box-shadow:0 1px 3px #101617bb}
+#field .hex .captain{color:#f4d28b}
+.battle-legend{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:5px 14px;padding:7px 0 2px;font:11px system-ui;color:#c5c6b8}
+.battle-legend span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.battle-legend span:before{content:'';width:8px;height:8px;border:1px solid currentColor;transform:rotate(30deg);background:#898b6455}
+.battle-legend .legend-move:before{background:#9eb682}.battle-legend .legend-own:before{background:#6ea89f}.battle-legend .legend-foe:before{background:#ba7765}.battle-legend .legend-active:before{background:#e8cd8e}
+.battle-atmosphere{position:absolute;inset:0;pointer-events:none;z-index:0;background:radial-gradient(ellipse at 50% 49%,transparent 42%,#0a111335 100%);opacity:.9}
+#field[data-weather="mist"] .battle-atmosphere{background:radial-gradient(ellipse at 4% 12%,#d1d8cc26,transparent 46%),radial-gradient(ellipse at 92% 87%,#c2d0c823,transparent 37%)}
+#field[data-weather="snow"] .battle-atmosphere{background:radial-gradient(ellipse at 90% 5%,#edf6fa4d,transparent 53%),radial-gradient(ellipse at 50% 60%,transparent 36%,#2d4d6133)}
+#field[data-weather="embers"] .battle-atmosphere{background:radial-gradient(ellipse at 88% 7%,#c8864b2d,transparent 42%),radial-gradient(ellipse at 50% 60%,transparent 38%,#0e11165c)}
+#field.siege-field .battle-atmosphere{background:radial-gradient(ellipse at 51% 58%,transparent 49%,#13171645)}
+#field .siege-sprite{display:none;position:absolute;pointer-events:none;z-index:1;background:url("battle-walls-5.3.png");background-size:300% 200%;background-position:var(--wall-x) var(--wall-y);background-repeat:no-repeat;filter:drop-shadow(0 3px 2px #12201c8c)}
+#field[data-wall-art="true"] .siege-sprite{display:block}
+#field[data-wall-art="true"] .siege-fallback{visibility:hidden}
+#field[data-wall-art="true"] .siege-wall{box-shadow:none;border:0;background:transparent}
+#field[data-wall-art="true"] .siege-wall:after{background:#87745e47!important}
+#field .hex>.siege-sprite{width:123%;height:135%;left:-11.5%;bottom:4%;z-index:1}
+#field .hex>.sprite-rubble{height:80%;bottom:3%;z-index:0;opacity:.94}
+#field .hex>.sprite-ladder{height:110%;bottom:5%;z-index:0}
+#field .siege-breach:not(.acting):not(.ally):not(.foe):after{background:#77664e3d}
+#field .siege-wall.wall-damaged:before{background:#d7ac76!important}
+#field .siege-fallback{position:relative;z-index:2;color:#fff4db;font:600 10px system-ui;text-shadow:0 1px 3px #111}
+#field .ladder-bridge{background:transparent!important}
+#field[data-wall-art="true"] .ladder-bridge:after{background:#b48e5766!important}
+#field.siege-field[data-wall-art="true"] .siege-scenery:before{display:none}
+#field .siege-scenery{background:none;pointer-events:none;z-index:0}
+#field .siege-scenery .siege-sprite{width:15%;height:35%;right:0%}
+#field .tower-north{top:-8%}
+#field .tower-south{bottom:-2%;opacity:.9}
+#field .hex.moat:not(.step):not(.ally):not(.foe):after{background:#294a507a}
+#field .hex.ladder-target:before{background:#ffe5a4!important}
+#field .hex.ladder-target:after{background:#b9a17075!important}
+.siege-projectile{position:absolute;z-index:7;pointer-events:none;width:13px;height:13px;margin:-6px;background:radial-gradient(circle at 30% 25%,#d8c6a9,#776859 60%,#392d24);border-radius:50%;box-shadow:0 2px 6px #10100ed9}
+.siege-projectile.projectile-tower{width:12px;height:3px;border-radius:2px;background:#e8c994}
+.battle-burst{position:absolute;width:18%;aspect-ratio:1;z-index:6;pointer-events:none;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(ellipse,#d8c49caa,transparent 67%);animation:siege-dust .62s ease-out both}
+.battle-burst:after{position:absolute;content:'';inset:20%;background:radial-gradient(circle at 12% 12%,#c0a789 0 4%,transparent 6%),radial-gradient(circle at 80% 34%,#998271 0 5%,transparent 7%),radial-gradient(circle at 30% 85%,#d7c5a6 0 4%,transparent 6%)}
+.burst-tower{background:radial-gradient(ellipse,#f3d9a8b3,transparent 64%);width:10%}
+@keyframes siege-dust{0%{opacity:0;transform:translate(-50%,-50%) scale(.3)}24%{opacity:.9;transform:translate(-50%,-50%) scale(.8)}100%{opacity:0;transform:translate(-50%,-50%) scale(1.9)}}
+.gg-fast-motion .battle-burst,.gg-fast-motion .siege-projectile{display:none}
+@media(prefers-reduced-motion:reduce){.battle-burst,.siege-projectile{display:none}}
+@media(max-width:600px){
+ #field{aspect-ratio:1.55}
+ .battle-legend{gap:4px 9px;padding-top:5px;font-size:10px}
+ #battleGridToggle,#battleMotion{min-height:40px;padding:4px 6px;font-size:10px}
+ .battle-meta{gap:4px}
+ #field .hex .vital{height:2px}
+ #field .hex .stack{font-size:11px}
+}
+/* Edge rows keep heads within the board while preserving their original cell hitbox. */
+#field .hex:nth-child(-n+9) .battle-frame{top:-4%;height:100%;width:115%;left:-7.5%}
+#field .hex:nth-child(-n+9) .battle-figure .person{top:0;height:100%}
+#field .hex:nth-child(-n+9)>.siege-sprite{height:110%;bottom:0}
+/* Explicitly replace the old biome rules, including their more specific :not(). */
+#field[data-biome]:not(.siege-field) .hex:before{background:var(--grid-edge)}
+#field[data-biome]:not(.siege-field) .hex:after,#field[data-biome]:not(.siege-field) .hex:nth-child(3n):after{background:var(--grid-fill);inset:1px}
+#field[data-biome]:not(.siege-field) .hex.step:before{background:#a9c49cab}
+#field[data-biome]:not(.siege-field) .hex.step:after{background:var(--grid-move)}
+#field[data-biome]:not(.siege-field) .hex.ally:before{background:var(--grid-friend)}
+#field[data-biome]:not(.siege-field) .hex.ally:after{background:#294f465c}
+#field[data-biome]:not(.siege-field) .hex.foe:before{background:var(--grid-enemy)}
+#field[data-biome]:not(.siege-field) .hex.foe:after{background:#6b383353}
+#field[data-biome]:not(.siege-field) .hex.acting:before{background:var(--grid-active)}
+#field[data-biome]:not(.siege-field) .hex.acting:after{background:#a9935270;inset:3px}
+#field{--grid-move:#a0bb8360}
+#field[data-grid="soft"]{--grid-edge:#e5dfc824;--grid-fill:transparent}
+/* Avoid washing out terrain beneath move highlights. */
+#field{--grid-edge:#d6d3bb36;--grid-move:#a0bb8355;--grid-friend:#8dbeb580;--grid-enemy:#df8f7680;--grid-active:#ebd5a5d8}
+#field[data-biome]:not(.siege-field) .hex.step:before,#field.siege-field .hex.step:before{background:#a9c49c50}

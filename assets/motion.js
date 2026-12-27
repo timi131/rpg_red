@@ -56,5 +56,6 @@ function motionRiderSpec(slot,direction){
 function registerMotionControls(){
  for(const id of ['motionToggle','battleMotion'])if($(id))$(id).onclick=toggleMotion;
  refreshMotionSettings();
+ if($('battleGridToggle'))$('battleGridToggle').onclick=toggleBattlefieldGrid;setBattlefieldGrid();
  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopBattleMotion()});
 }

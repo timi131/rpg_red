@@ -98,8 +98,17 @@ for(const p of ['infantry-motion-5.1.png','rider-motion-5.1.png']){
  assert.equal(b[25],6);assert.ok(css.includes('url("'+p+'")'));
 }
 assert.ok(html.includes('id="battleMotion"')&&html.includes('id="motionToggle"'));
-assert.equal(fs.readFileSync('launch-5.2.0.html','utf8'),html);
+assert.equal(fs.readFileSync('launch-5.3.0.html','utf8'),html);
 console.log('PASS two 18-frame transparent motion atlases and fast-motion controls');
 assert.ok(html.includes('id="bestiaryMotionMode"'));
 assert.ok(css.includes('.unit-motion-fx')&&css.includes('projectile-leaf')&&css.includes('.beast-preview'));
 console.log('PASS creature motion gallery and material-specific effect styling');
+for(const file of ['battle-terrain-5.3.jpg','battle-sieges-5.3.jpg']){
+ const b=fs.readFileSync('assets/'+file);assert.equal(b.subarray(0,2).toString('hex'),'ffd8');assert.ok(css.includes('url("'+file+'")'));
+}
+const wallAtlas=fs.readFileSync('assets/battle-walls-5.3.png');
+assert.equal(wallAtlas.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
+assert.equal(wallAtlas.readUInt32BE(16),768);assert.equal(wallAtlas.readUInt32BE(20),512);assert.equal(wallAtlas[25],6);
+assert.ok(css.includes('url("battle-walls-5.3.png")'));
+assert.ok(html.includes('id="battleGridToggle"')&&html.includes('class="battle-legend"'));
+console.log('PASS 5.3 six terrain and six siege panels, transparent structure atlas and tactical grid control');

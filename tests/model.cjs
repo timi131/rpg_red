@@ -497,3 +497,14 @@ assert.equal(unitMotionProfile({kind:'hunter'}).effect,'bolt');
 assert.equal(unitMotionSequence(0,'fallen').frames.at(-1).opacity,0);
 console.log('PASS 5.2: 42 unique attack sequences, 84 troop variants, all movement/defence/hit states');
 `,ctx);
+vm.runInContext(`
+const demoSiege={walls:[6,15,24,33,42],wallHP:{6:2,15:1,24:1,33:2,42:2},gateOpen:false,ladderAt:null,tower:2};
+assert.equal(siegeTileState(demoSiege,6),'wall');assert.equal(siegeTileState(demoSiege,15),'damaged');
+assert.equal(siegeTileState(demoSiege,24),'gate');assert.equal(siegeTileState(demoSiege,7),null);
+demoSiege.gateOpen=true;demoSiege.walls=demoSiege.walls.filter(i=>i!==24);
+assert.equal(siegeTileState(demoSiege,24),'rubble');demoSiege.ladderAt=6;assert.equal(siegeTileState(demoSiege,6),'ladder');
+const wasGrid=battlefieldGrid;toggleBattlefieldGrid();assert.equal(battlefieldGrid,!wasGrid);assert.equal(localStorage.getItem('gg.battle.grid'),battlefieldGrid?'visible':'soft');toggleBattlefieldGrid();assert.equal(battlefieldGrid,wasGrid);
+assert.equal(Object.keys(battlefieldAtmosphere).length,6);
+assert.equal(new Set(Object.values(siegeSpriteSlot)).size,6);
+console.log('PASS 5.3: intact/damaged/gate/breach/ladder states, unique sprite slots and persisted grid setting');
+`,ctx);

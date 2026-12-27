@@ -113,6 +113,7 @@ function paintField(){
   field.append(cell);
  }
  updateBattleBars();
+ applyBattlefieldPresentation(field,battle);
 }
 const delayFight=ms=>new Promise(resolve=>setTimeout(resolve,shortMotion()?12:ms));
 function piece(u){return battle&&u?$('piece'+battle.units.indexOf(u)):null}
