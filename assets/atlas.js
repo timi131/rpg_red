@@ -9,18 +9,23 @@ function paintAtlas(){
 }
 function layoutAtlas(){
  const box=$('mapCanvas');
- box.style.aspectRatio=WORLD_W+'/'+WORLD_H;
- $('mapWorld').classList.toggle('mini',mapZoom<.58);
- $('mapWorld').style.setProperty('--pin',Math.min(2.35,Math.max(.68,(mapZoom < .58 ? .78 : 1)/mapZoom)));
- const x=box.clientWidth-WORLD_W*mapZoom,y=box.clientHeight-WORLD_H*mapZoom;
+ const b=mapBounds(),iso=isometricMap(),world=$('mapWorld');
+ box.style.aspectRatio=b.w+'/'+b.h;
+ box.classList.toggle('isometric',iso);
+ world.classList.toggle('mini',mapZoom<.46);
+ world.style.setProperty('--pin',Math.min(2.35,Math.max(.68,(mapZoom < .46 ? .78 : 1)/mapZoom)));
+ const x=box.clientWidth-b.w*mapZoom,y=box.clientHeight-b.h*mapZoom;
  mapPanX=x>=0?x/2:Math.min(0,Math.max(x,mapPanX));
  mapPanY=y>=0?y/2:Math.min(0,Math.max(y,mapPanY));
+ world.style.transform=iso?`matrix(${mapZoom},${mapZoom*.5},${-mapZoom},${mapZoom*.5},${mapPanX+WORLD_H*mapZoom},${mapPanY})`:`translate(${mapPanX}px,${mapPanY}px) scale(${mapZoom})`;
+ $('mapZoomLabel').textContent=Math.round(mapZoom*100)+'%';
+ $('mapPerspective').textContent=iso?'Вид 3/4':'Вид сверху';
+ $('mapPerspective').setAttribute('aria-pressed',String(iso));$('mapPerspective').hidden=editorMode;
 }
 function centerHero(){
  const p=getNode(state.playerPos);if(!p)return;
- mapZoom=Math.max($('mapCanvas').clientWidth<560?.54:.645,Math.min($('mapCanvas').clientWidth/WORLD_W,$('mapCanvas').clientHeight/WORLD_H));
- mapPanX=$('mapCanvas').clientWidth/2-p.x*WORLD_W/100*mapZoom;
- mapPanY=$('mapCanvas').clientHeight/2-p.y*WORLD_H/100*mapZoom;
+ mapZoom=Math.max($('mapCanvas').clientWidth<560?(isometricMap()?.46:.54):(isometricMap()?.74:.645),mapFitScale());
+ const focus=mapFocus(p);mapPanX=focus.x;mapPanY=focus.y;
  applyMapTransform();
 }
 $('locate').onclick=centerHero;

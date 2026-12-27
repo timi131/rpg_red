@@ -159,8 +159,7 @@ async function travel(){
    token.classList.toggle('west',b.x<a.x);
    const duration=shortMotion()?0:(a.x!==b.x&&a.y!==b.y?360:270);
    const start=performance.now(),ox=mapPanX,oy=mapPanY;
-   const tx=$('mapCanvas').clientWidth/2-b.x*WORLD_W*mapZoom/100;
-   const ty=$('mapCanvas').clientHeight/2-b.y*WORLD_H*mapZoom/100;
+   const focus=mapFocus(b),tx=focus.x,ty=focus.y;
    await new Promise((done,fail)=>{
     let finished=false,timer;
     function frame(t){
@@ -197,13 +196,12 @@ async function travel(){
 }
 function followHero(){
  const p=getNode(state.playerPos);
- mapPanX=$('mapCanvas').clientWidth/2-p.x*WORLD_W/100*mapZoom;
- mapPanY=$('mapCanvas').clientHeight/2-p.y*WORLD_H/100*mapZoom;
+ const focus=mapFocus(p);mapPanX=focus.x;mapPanY=focus.y;
  applyMapTransform();
 }
 function tapMap(e){
- const box=$('mapWorld').getBoundingClientRect();
- const i=cellAt(Math.floor((e.clientX-box.left)/mapZoom/100),Math.floor((e.clientY-box.top)/mapZoom/100));if(editorMode&&!editorPanMode&&i>=0)editorCellClick(i);else inspectCell(i);
+ const box=$('mapCanvas').getBoundingClientRect(),p=mapScreenToWorld(e.clientX-box.left,e.clientY-box.top);
+ const i=cellAt(Math.floor(p.x/100),Math.floor(p.y/100));if(editorMode&&!editorPanMode&&i>=0)editorCellClick(i);else inspectCell(i);
 }
 function drawRoutes(){
  const canvas=$('fog');
@@ -250,13 +248,17 @@ function miniMap(){
   ctx.fillStyle=state.nodes[n.id]?.owner?kingdomColor(state.nodes[n.id].owner):'#766f5d';ctx.fillRect(n.x*m.width/100-3,n.y*m.height/100-3,6,6);
  }
  ctx.lineWidth=2;ctx.strokeStyle='#fff5d8';
- ctx.strokeRect(-mapPanX*w/(100*mapZoom),-mapPanY*h/(100*mapZoom),$('mapCanvas').clientWidth*w/(100*mapZoom),$('mapCanvas').clientHeight*h/(100*mapZoom));
+ const box=$('mapCanvas');
+ ctx.beginPath();
+ for(const [x,y,index] of [[0,0,0],[box.clientWidth,0,1],[box.clientWidth,box.clientHeight,2],[0,box.clientHeight,3]]){
+  const p=mapScreenToWorld(x,y);if(index===0)ctx.moveTo(p.x*w/100,p.y*h/100);else ctx.lineTo(p.x*w/100,p.y*h/100);
+ }
+ ctx.closePath();ctx.stroke();
  ctx.fillStyle=kingdomColor(state.playerKingdomId);ctx.fillRect(col(here())*w-2,row(here())*h-2,w+4,h+4);
 }
 $('miniMap').onclick=e=>{
  const r=e.currentTarget.getBoundingClientRect();
- mapPanX=$('mapCanvas').clientWidth/2-(e.clientX-r.left)/r.width*WORLD_W*mapZoom;
- mapPanY=$('mapCanvas').clientHeight/2-(e.clientY-r.top)/r.height*WORLD_H*mapZoom;
+ const focus=mapFocus({x:(e.clientX-r.left)/r.width*100,y:(e.clientY-r.top)/r.height*100});mapPanX=focus.x;mapPanY=focus.y;
  applyMapTransform();
 };
 

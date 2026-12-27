@@ -84,3 +84,9 @@ const score=fs.readFileSync('assets/score-crown.wav');assert.equal(score.subarra
 assert.equal(score.readUInt32LE(24),16000);assert.equal(score.readUInt32LE(40)/32000,32);
 assert.ok(html.includes('id="musicVolume"')&&html.includes('id="effectsVolume"'));
 console.log('PASS six battlefield backgrounds, 32-second audio asset and volume controls');
+const capitals=fs.readFileSync('assets/capitals-5.0.png');
+assert.equal(capitals.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
+assert.equal(capitals.readUInt32BE(16),768);assert.equal(capitals.readUInt32BE(20),512);
+assert.equal(capitals[25],6,'alpha channel retained');
+assert.ok(css.includes('.map-art-sprite .map-capital-sheet{height:200%}'));
+console.log('PASS six isometric capital sprites with alpha');

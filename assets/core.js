@@ -151,6 +151,38 @@ function newGame(options={}){
 function getNode(id){return NODES.find(n=>n.id===id)||fieldNode(id)}
 let editorMode=false,editorPanMode=false,selectedEditorNode=null,connectMode=false,pendingLinkNode=null;
 let mapZoom=0.72,mapPanX=0,mapPanY=0,panPointer=null;
+let mapPerspective=true;
+try{mapPerspective=localStorage.getItem('gg.mapPerspective')!=='flat'}catch(e){}
+const isometricMap=()=>mapPerspective&&!editorMode;
+function projectMap(x,y,iso=isometricMap()){
+ return iso?{x:x-y+WORLD_H,y:(x+y)*.5}:{x,y};
+}
+function unprojectMap(x,y,iso=isometricMap()){
+ return iso?{x:y+(x-WORLD_H)*.5,y:y-(x-WORLD_H)*.5}:{x,y};
+}
+function mapBounds(iso=isometricMap()){
+ return iso?{w:WORLD_W+WORLD_H,h:(WORLD_W+WORLD_H)*.5}:{w:WORLD_W,h:WORLD_H};
+}
+function mapFitScale(){
+ const b=mapBounds(),box=$('mapCanvas');
+ return Math.max(.001,Math.min(box.clientWidth/b.w,box.clientHeight/b.h));
+}
+function mapScreenToWorld(x,y){
+ return unprojectMap((x-mapPanX)/mapZoom,(y-mapPanY)/mapZoom);
+}
+function mapFocus(n){
+ const p=projectMap(n.x*WORLD_W/100,n.y*WORLD_H/100),box=$('mapCanvas');
+ return {x:box.clientWidth/2-p.x*mapZoom,y:box.clientHeight/2-p.y*mapZoom};
+}
+function setMapPerspective(){
+ if(editorMode||marching)return;
+ const box=$('mapCanvas'),focus=mapScreenToWorld(box.clientWidth/2,box.clientHeight/2);
+ mapPerspective=!mapPerspective;try{localStorage.setItem('gg.mapPerspective',mapPerspective?'iso':'flat')}catch(e){}
+ mapZoom=Math.max(mapFitScale(),mapZoom);
+ const p=projectMap(focus.x,focus.y);
+ mapPanX=box.clientWidth/2-p.x*mapZoom;mapPanY=box.clientHeight/2-p.y*mapZoom;
+ render();applyMapTransform();
+}
 const TERRAIN={cave:{icon:'',label:'Подземные земли'},plain:{icon:'',label:'Равнина'},forest:{icon:'🌲',label:'Лес'},mountain:{icon:'⛰️',label:'Горы'},water:{icon:'🌊',label:'Вода'},road:{icon:'🛤️',label:'Дорога'},swamp:{icon:'☘️',label:'Болото'},snow:{icon:'❄️',label:'Снег'}};
 const OBJECTS={
  gold:{name:'Золотая шахта',icon:'⛏️',guard:5,rate:40,desc:'После захвата приносит 40 золота каждое утро.'},
@@ -200,20 +232,18 @@ function renderTerrain(){
 }
 function applyMapTransform(){
  layoutAtlas();miniMap();
- $('mapWorld').style.transform=`translate(${mapPanX}px,${mapPanY}px) scale(${mapZoom})`;
- $('mapZoomLabel').textContent=Math.round(mapZoom*100)+'%';
 }
 function fitMap(){
  const box=$('mapCanvas');if(!box)return;
- mapZoom=Math.min(box.clientWidth/WORLD_W,box.clientHeight/WORLD_H);
- mapZoom=Math.min(1.6,mapZoom);
- mapPanX=(box.clientWidth-WORLD_W*mapZoom)/2;mapPanY=(box.clientHeight-WORLD_H*mapZoom)/2;
+ const b=mapBounds();
+ mapZoom=Math.min(1.6,mapFitScale());
+ mapPanX=(box.clientWidth-b.w*mapZoom)/2;mapPanY=(box.clientHeight-b.h*mapZoom)/2;
  applyMapTransform();
 }
 function zoomAt(factor,cx,cy){
  const box=$('mapCanvas').getBoundingClientRect(),x=cx-box.left,y=cy-box.top;
  const wx=(x-mapPanX)/mapZoom,wy=(y-mapPanY)/mapZoom;
- const next=Math.max(Math.min($('mapCanvas').clientWidth/WORLD_W,$('mapCanvas').clientHeight/WORLD_H),Math.min(2.2,mapZoom*factor));
+ const next=Math.max(mapFitScale(),Math.min(2.2,mapZoom*factor));
  mapZoom=next;mapPanX=x-wx*mapZoom;mapPanY=y-wy*mapZoom;applyMapTransform();
 }
 function setEditorStatus(message){$('editorStatus').textContent=message}
@@ -226,7 +256,7 @@ function toggleEditor(){
  $('editorToggle').textContent=editorMode?'Закрыть редактор':'Редактор карты';
  document.body.classList.toggle('editing',editorMode);
  $('exitEditor').hidden=!editorMode;
- requestAnimationFrame(editorMode?fitMap:centerHero);
+ if(editorMode)fitMap();else centerHero();
  if(!editorMode){connectMode=false;editorPanMode=false;pendingLinkNode=null;$('connectMode').classList.remove('primary');$('editorPanToggle').classList.remove('primary');$('editorPanToggle').textContent='Перемещать карту'}
  setEditorStatus(editorMode?'Режим рисования: выбери кисть и нажимай на клетки карты.':'Редактор закрыт.');
  render();
@@ -450,6 +480,7 @@ function render(){
   if(isPlayerOwner(d.owner))b.classList.add('owned');else if(d.owner)b.classList.add('enemyOwned');
   if(d.owner)b.style.setProperty('--kingdom-color',kingdomColor(d.owner));
   if(d.guard>0)b.classList.add('guarded');
+  b.style.setProperty('--depth',String(Math.round(n.x+n.y)+1));
   b.title=n.name+(n.type==='town'?' · '+PEOPLES[nation(n)].name:'')+(d.owner?' · '+kingdomLabel(d.owner):'');
   b.setAttribute('aria-label',b.title);
   const icon=document.createElement('span'),label=document.createElement('span');
@@ -1101,6 +1132,7 @@ $('mapNameInput').oninput=e=>{currentMapName=e.target.value.slice(0,40)};
 $('zoomIn').onclick=()=>zoomAt(1.2,$('mapCanvas').getBoundingClientRect().left+$('mapCanvas').clientWidth/2,$('mapCanvas').getBoundingClientRect().top+$('mapCanvas').clientHeight/2);
 $('zoomOut').onclick=()=>zoomAt(1/1.2,$('mapCanvas').getBoundingClientRect().left+$('mapCanvas').clientWidth/2,$('mapCanvas').getBoundingClientRect().top+$('mapCanvas').clientHeight/2);
 $('zoomFit').onclick=fitMap;
+$('mapPerspective').onclick=setMapPerspective;
 $('mapCanvas').addEventListener('wheel',e=>{e.preventDefault();zoomAt(e.deltaY<0?1.12:1/1.12,e.clientX,e.clientY)},{passive:false});
 const mapPointers=new Map();
 let suppressMapClick=false;
@@ -1171,18 +1203,23 @@ function paintAtlas(){
 }
 function layoutAtlas(){
  const box=$('mapCanvas');
- box.style.aspectRatio=WORLD_W+'/'+WORLD_H;
- $('mapWorld').classList.toggle('mini',mapZoom<.58);
- $('mapWorld').style.setProperty('--pin',Math.min(2.35,Math.max(.68,(mapZoom < .58 ? .78 : 1)/mapZoom)));
- const x=box.clientWidth-WORLD_W*mapZoom,y=box.clientHeight-WORLD_H*mapZoom;
+ const b=mapBounds(),iso=isometricMap(),world=$('mapWorld');
+ box.style.aspectRatio=b.w+'/'+b.h;
+ box.classList.toggle('isometric',iso);
+ world.classList.toggle('mini',mapZoom<.46);
+ world.style.setProperty('--pin',Math.min(2.35,Math.max(.68,(mapZoom < .46 ? .78 : 1)/mapZoom)));
+ const x=box.clientWidth-b.w*mapZoom,y=box.clientHeight-b.h*mapZoom;
  mapPanX=x>=0?x/2:Math.min(0,Math.max(x,mapPanX));
  mapPanY=y>=0?y/2:Math.min(0,Math.max(y,mapPanY));
+ world.style.transform=iso?`matrix(${mapZoom},${mapZoom*.5},${-mapZoom},${mapZoom*.5},${mapPanX+WORLD_H*mapZoom},${mapPanY})`:`translate(${mapPanX}px,${mapPanY}px) scale(${mapZoom})`;
+ $('mapZoomLabel').textContent=Math.round(mapZoom*100)+'%';
+ $('mapPerspective').textContent=iso?'Вид 3/4':'Вид сверху';
+ $('mapPerspective').setAttribute('aria-pressed',String(iso));$('mapPerspective').hidden=editorMode;
 }
 function centerHero(){
  const p=getNode(state.playerPos);if(!p)return;
- mapZoom=Math.max($('mapCanvas').clientWidth<560?.54:.645,Math.min($('mapCanvas').clientWidth/WORLD_W,$('mapCanvas').clientHeight/WORLD_H));
- mapPanX=$('mapCanvas').clientWidth/2-p.x*WORLD_W/100*mapZoom;
- mapPanY=$('mapCanvas').clientHeight/2-p.y*WORLD_H/100*mapZoom;
+ mapZoom=Math.max($('mapCanvas').clientWidth<560?(isometricMap()?.46:.54):(isometricMap()?.74:.645),mapFitScale());
+ const focus=mapFocus(p);mapPanX=focus.x;mapPanY=focus.y;
  applyMapTransform();
 }
 $('locate').onclick=centerHero;
@@ -1361,8 +1398,7 @@ async function travel(){
    token.classList.toggle('west',b.x<a.x);
    const duration=shortMotion()?0:(a.x!==b.x&&a.y!==b.y?360:270);
    const start=performance.now(),ox=mapPanX,oy=mapPanY;
-   const tx=$('mapCanvas').clientWidth/2-b.x*WORLD_W*mapZoom/100;
-   const ty=$('mapCanvas').clientHeight/2-b.y*WORLD_H*mapZoom/100;
+   const focus=mapFocus(b),tx=focus.x,ty=focus.y;
    await new Promise((done,fail)=>{
     let finished=false,timer;
     function frame(t){
@@ -1399,13 +1435,12 @@ async function travel(){
 }
 function followHero(){
  const p=getNode(state.playerPos);
- mapPanX=$('mapCanvas').clientWidth/2-p.x*WORLD_W/100*mapZoom;
- mapPanY=$('mapCanvas').clientHeight/2-p.y*WORLD_H/100*mapZoom;
+ const focus=mapFocus(p);mapPanX=focus.x;mapPanY=focus.y;
  applyMapTransform();
 }
 function tapMap(e){
- const box=$('mapWorld').getBoundingClientRect();
- const i=cellAt(Math.floor((e.clientX-box.left)/mapZoom/100),Math.floor((e.clientY-box.top)/mapZoom/100));if(editorMode&&!editorPanMode&&i>=0)editorCellClick(i);else inspectCell(i);
+ const box=$('mapCanvas').getBoundingClientRect(),p=mapScreenToWorld(e.clientX-box.left,e.clientY-box.top);
+ const i=cellAt(Math.floor(p.x/100),Math.floor(p.y/100));if(editorMode&&!editorPanMode&&i>=0)editorCellClick(i);else inspectCell(i);
 }
 function drawRoutes(){
  const canvas=$('fog');
@@ -1452,13 +1487,17 @@ function miniMap(){
   ctx.fillStyle=state.nodes[n.id]?.owner?kingdomColor(state.nodes[n.id].owner):'#766f5d';ctx.fillRect(n.x*m.width/100-3,n.y*m.height/100-3,6,6);
  }
  ctx.lineWidth=2;ctx.strokeStyle='#fff5d8';
- ctx.strokeRect(-mapPanX*w/(100*mapZoom),-mapPanY*h/(100*mapZoom),$('mapCanvas').clientWidth*w/(100*mapZoom),$('mapCanvas').clientHeight*h/(100*mapZoom));
+ const box=$('mapCanvas');
+ ctx.beginPath();
+ for(const [x,y,index] of [[0,0,0],[box.clientWidth,0,1],[box.clientWidth,box.clientHeight,2],[0,box.clientHeight,3]]){
+  const p=mapScreenToWorld(x,y);if(index===0)ctx.moveTo(p.x*w/100,p.y*h/100);else ctx.lineTo(p.x*w/100,p.y*h/100);
+ }
+ ctx.closePath();ctx.stroke();
  ctx.fillStyle=kingdomColor(state.playerKingdomId);ctx.fillRect(col(here())*w-2,row(here())*h-2,w+4,h+4);
 }
 $('miniMap').onclick=e=>{
  const r=e.currentTarget.getBoundingClientRect();
- mapPanX=$('mapCanvas').clientWidth/2-(e.clientX-r.left)/r.width*WORLD_W*mapZoom;
- mapPanY=$('mapCanvas').clientHeight/2-(e.clientY-r.top)/r.height*WORLD_H*mapZoom;
+ const focus=mapFocus({x:(e.clientX-r.left)/r.width*100,y:(e.clientY-r.top)/r.height*100});mapPanX=focus.x;mapPanY=focus.y;
  applyMapTransform();
 };
 
@@ -3373,7 +3412,7 @@ function materialPattern(ctx,kind){
  materialPatterns.set(kind,tile);return ctx.createPattern(tile,'repeat');
 }
 function mapArtSpec(n){
- if(n.type==='town')return {url:'assets/city-'+townArtRace[nation(n)]+'.webp?v=3.4',slot:0};
+ if(n.type==='town')return {url:'assets/capitals-5.0.png',slot:nation(n),rows:2};
  if(Object.hasOwn(mapResourceSlots,n.type))return {url:'assets/map-resources.webp?v=3.5',slot:mapResourceSlots[n.type]};
  if(Object.hasOwn(mapWorldSlots,n.type))return {url:'assets/map-world.webp?v=3.5',slot:mapWorldSlots[n.type]};
  return null;
@@ -3385,7 +3424,8 @@ function renderMapObject(n,icon){
  icon.append(fallback);
  if(spec){
   const sprite=document.createElement('span');sprite.className='map-art-sprite';
-  const img=document.createElement('img');img.className='start-illustration map-art-sheet';img.alt='';
+  const img=document.createElement('img');img.className='start-illustration map-art-sheet'+(spec.rows===2?' map-capital-sheet':'');img.alt='';
+  if(spec.rows===2)img.addEventListener('error',()=>{if(!img.classList.contains('map-capital-sheet'))return;img.classList.remove('map-capital-sheet');img.style.setProperty('--map-sx','0%');img.style.setProperty('--map-sy','0%');img.src='assets/city-'+townArtRace[nation(n)]+'.webp?v=3.4'});
   img.style.setProperty('--map-sx',-(spec.slot%3)*100+'%');img.style.setProperty('--map-sy',-Math.floor(spec.slot/3)*100+'%');
   sprite.append(img);icon.append(sprite);img.src=spec.url;
  }
@@ -3403,7 +3443,7 @@ const mapThemes={
 function mapVisualTheme(){return currentStoryMap()||mapThemes[worldSettings.scenario]||mapThemes.ridge}
 function paintLiteAtlas(){
  loadMapArt();const materials=atlasReady(materialAtlas),relief=atlasReady(reliefAtlas);
- const canvas=$('atlas'),key='lite/'+WORLD_W+'/'+WORLD_H+'/'+currentMapName+'/'+materials+'/'+relief+'/'+mapTerrain.join(',');
+ const canvas=$('atlas'),key='lite/'+WORLD_W+'/'+WORLD_H+'/'+currentMapName+'/'+materials+'/'+relief+'/'+isometricMap()+'/'+mapTerrain.join(',');
  if(canvas.dataset.key===key)return true;
  const scale=Math.max(1,Math.ceil(Math.max(WORLD_W,WORLD_H)/1100));
  canvas.width=Math.ceil(WORLD_W/scale);canvas.height=Math.ceil(WORLD_H/scale);
@@ -3444,11 +3484,14 @@ function paintLiteAtlas(){
  // large material-pattern buffers or thousands of overlapping decorations.
  if(relief&&mapTerrain.length<=4096){
   const unit=reliefAtlas.naturalWidth/3;
-  for(let i=0;i<mapTerrain.length;i++){
+  const order=Array.from({length:mapTerrain.length},(_,i)=>i);
+  if(isometricMap())order.sort((a,b)=>col(a)+row(a)-col(b)-row(b));
+  for(const i of order){
    const t=mapTerrain[i],r=mapRand(i,17),slot=t==='forest'?Math.floor(r*3):t==='mountain'?3+Number(r>.8):t==='swamp'?6:t==='cave'?8:-1;
    if(slot<0)continue;
    const size=t==='mountain'?142:120,x=col(i)*100+(100-size)/2,y=row(i)*100+(100-size)/2;
-   ctx.drawImage(reliefAtlas,(slot%3)*unit,Math.floor(slot/3)*unit,unit,unit,x,y,size,size);
+   ctx.save();if(isometricMap()){ctx.translate(x+size/2,y+size*.7);ctx.transform(.5,-.5,1,1,0,0);ctx.translate(-size/2,-size*.7)}else ctx.translate(x,y);
+   ctx.drawImage(reliefAtlas,(slot%3)*unit,Math.floor(slot/3)*unit,unit,unit,0,0,size,size);ctx.restore();
   }
  }
  canvas.dataset.key=key;return true;
@@ -3456,7 +3499,7 @@ function paintLiteAtlas(){
 function paintMapAtlas(){
  loadMapArt();
  const storyTheme=currentStoryMap(),theme=mapVisualTheme(),canvas=$('atlas'),ready=atlasReady(landscapeAtlas),materials=atlasReady(materialAtlas),wilderness=atlasReady(groundAtlas),storyArt=atlasReady(storyLandscapeAtlas),relief=atlasReady(reliefAtlas);
- const key=[WORLD_W,WORLD_H,mapTerrain.join(','),currentMapName,storyTheme?.name,worldSettings.scenario,ready,materials,wilderness,storyArt,relief].join('/');
+ const key=[WORLD_W,WORLD_H,mapTerrain.join(','),currentMapName,storyTheme?.name,worldSettings.scenario,ready,materials,wilderness,storyArt,relief,isometricMap()].join('/');
  if(canvas.dataset.key===key)return;canvas.dataset.key=key;
  const w=WORLD_W,h=WORLD_H,limit=window.matchMedia?.('(pointer: coarse)').matches?2100:3200,scale=Math.max(1,Math.ceil(Math.max(w,h)/limit));
  canvas.width=Math.ceil(w/scale);canvas.height=Math.ceil(h/scale);
@@ -3469,7 +3512,9 @@ function paintMapAtlas(){
   const art=special?storyLandscapeAtlas:relief?reliefAtlas:wilderness?groundAtlas:ready?landscapeAtlas:null;
   if(!art)return false;
   const i=special?storySlot:relief||wilderness?slot:old,unit=art.naturalWidth/3;
-  ctx.save();ctx.translate(x+(flip?size:0),y);if(flip)ctx.scale(-1,1);
+  ctx.save();
+  if(isometricMap()){ctx.translate(x+size/2,y+size*.7);ctx.transform(.5,-.5,1,1,0,0);ctx.translate(-size/2,-size*.7)}else ctx.translate(x,y);
+  if(flip){ctx.translate(size,0);ctx.scale(-1,1)}
   ctx.drawImage(art,(i%3)*unit,Math.floor(i/3)*unit,unit,unit,0,0,size,size);ctx.restore();return true;
  }
  function fallback(kind,x,y){
@@ -3604,7 +3649,7 @@ function paintMapAtlas(){
    const s=55+rand(i,94)*22;plants.push({slot:(slot+1)%3,old:3,x:x+rand(i,95)*43-7,y:y+rand(i,96)*38+16,size:s,flip:rand(i,97)>.5,kind,cx:x,cy:y,storySlot});
   }
  }
- plants.sort((a,b)=>a.y+a.size-b.y-b.size);
+ plants.sort((a,b)=>isometricMap()?(a.x+a.y+a.size)-(b.x+b.y+b.size):a.y+a.size-b.y-b.size);
  for(const p of plants)if(!sprite(p.slot,p.old,p.x,p.y,p.size,p.flip,p.storySlot))fallback(p.kind,p.cx,p.cy);
  // Atmospheric color grade unifies ground, roads and sprites.
  ctx.fillStyle=theme?.grade||'#1b281b13';ctx.fillRect(0,0,w,h);
@@ -3637,8 +3682,14 @@ function riderSpec(race,direction='se'){
  const [pose,flip,tilt]=riderPoses[direction]||riderPoses.se;
  return {pose,flip,tilt,slot:clamp(Number(race)||0,0,8),url:riderPath(pose)};
 }
+function mapRiderDirection(direction){
+ if(!isometricMap())return direction;
+ const directions={e:[1,0],se:[1,1],s:[0,1],sw:[-1,1],w:[-1,0],nw:[-1,-1],n:[0,-1],ne:[1,-1]};
+ const [dx,dy]=directions[direction]||directions.se;
+ return riderDirection(dx-dy,(dx+dy)*.5,direction);
+}
 function riderSprite(container,slot,direction='se',fallbackId='raider'){
- const spec=riderSpec(slot,direction);
+ const spec=riderSpec(slot,mapRiderDirection(direction));
  let wrap=container.querySelector?.('.rider-art'),img=wrap?.querySelector?.('img.rider-sheet');
  // Some embedded game surfaces provide no querySelector -- create the same markup.
  if(!wrap?.classList?.contains('rider-art')||!img?.classList?.contains('rider-sheet')){
@@ -4088,7 +4139,7 @@ function launchMode(quick=false){
   state=previousState;plan=null;
   $('heroSelect').classList.add('active');$('gameScreen').classList.remove('active');$('resources').hidden=true;$('gameTools').hidden=true;
   showSetupPanel();setupStage=2;showSetupStage();
-  $('setupError').textContent='Не удалось открыть карту (4.9.0): '+String(e&&e.message||e).slice(0,180)+'.';
+  $('setupError').textContent='Не удалось открыть карту (5.0.0): '+String(e&&e.message||e).slice(0,180)+'.';
   $('setupError').hidden=false;$('setupRetry').hidden=false;
  }finally{launchPending=false;$('launchOverlay').hidden=true;}
 }

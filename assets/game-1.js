@@ -150,6 +150,38 @@ function newGame(options={}){
 function getNode(id){return NODES.find(n=>n.id===id)||fieldNode(id)}
 let editorMode=false,editorPanMode=false,selectedEditorNode=null,connectMode=false,pendingLinkNode=null;
 let mapZoom=0.72,mapPanX=0,mapPanY=0,panPointer=null;
+let mapPerspective=true;
+try{mapPerspective=localStorage.getItem('gg.mapPerspective')!=='flat'}catch(e){}
+const isometricMap=()=>mapPerspective&&!editorMode;
+function projectMap(x,y,iso=isometricMap()){
+ return iso?{x:x-y+WORLD_H,y:(x+y)*.5}:{x,y};
+}
+function unprojectMap(x,y,iso=isometricMap()){
+ return iso?{x:y+(x-WORLD_H)*.5,y:y-(x-WORLD_H)*.5}:{x,y};
+}
+function mapBounds(iso=isometricMap()){
+ return iso?{w:WORLD_W+WORLD_H,h:(WORLD_W+WORLD_H)*.5}:{w:WORLD_W,h:WORLD_H};
+}
+function mapFitScale(){
+ const b=mapBounds(),box=$('mapCanvas');
+ return Math.max(.001,Math.min(box.clientWidth/b.w,box.clientHeight/b.h));
+}
+function mapScreenToWorld(x,y){
+ return unprojectMap((x-mapPanX)/mapZoom,(y-mapPanY)/mapZoom);
+}
+function mapFocus(n){
+ const p=projectMap(n.x*WORLD_W/100,n.y*WORLD_H/100),box=$('mapCanvas');
+ return {x:box.clientWidth/2-p.x*mapZoom,y:box.clientHeight/2-p.y*mapZoom};
+}
+function setMapPerspective(){
+ if(editorMode||marching)return;
+ const box=$('mapCanvas'),focus=mapScreenToWorld(box.clientWidth/2,box.clientHeight/2);
+ mapPerspective=!mapPerspective;try{localStorage.setItem('gg.mapPerspective',mapPerspective?'iso':'flat')}catch(e){}
+ mapZoom=Math.max(mapFitScale(),mapZoom);
+ const p=projectMap(focus.x,focus.y);
+ mapPanX=box.clientWidth/2-p.x*mapZoom;mapPanY=box.clientHeight/2-p.y*mapZoom;
+ render();applyMapTransform();
+}
 const TERRAIN={cave:{icon:'',label:'Подземные земли'},plain:{icon:'',label:'Равнина'},forest:{icon:'🌲',label:'Лес'},mountain:{icon:'⛰️',label:'Горы'},water:{icon:'🌊',label:'Вода'},road:{icon:'🛤️',label:'Дорога'},swamp:{icon:'☘️',label:'Болото'},snow:{icon:'❄️',label:'Снег'}};
 const OBJECTS={
  gold:{name:'Золотая шахта',icon:'⛏️',guard:5,rate:40,desc:'После захвата приносит 40 золота каждое утро.'},
@@ -199,20 +231,18 @@ function renderTerrain(){
 }
 function applyMapTransform(){
  layoutAtlas();miniMap();
- $('mapWorld').style.transform=`translate(${mapPanX}px,${mapPanY}px) scale(${mapZoom})`;
- $('mapZoomLabel').textContent=Math.round(mapZoom*100)+'%';
 }
 function fitMap(){
  const box=$('mapCanvas');if(!box)return;
- mapZoom=Math.min(box.clientWidth/WORLD_W,box.clientHeight/WORLD_H);
- mapZoom=Math.min(1.6,mapZoom);
- mapPanX=(box.clientWidth-WORLD_W*mapZoom)/2;mapPanY=(box.clientHeight-WORLD_H*mapZoom)/2;
+ const b=mapBounds();
+ mapZoom=Math.min(1.6,mapFitScale());
+ mapPanX=(box.clientWidth-b.w*mapZoom)/2;mapPanY=(box.clientHeight-b.h*mapZoom)/2;
  applyMapTransform();
 }
 function zoomAt(factor,cx,cy){
  const box=$('mapCanvas').getBoundingClientRect(),x=cx-box.left,y=cy-box.top;
  const wx=(x-mapPanX)/mapZoom,wy=(y-mapPanY)/mapZoom;
- const next=Math.max(Math.min($('mapCanvas').clientWidth/WORLD_W,$('mapCanvas').clientHeight/WORLD_H),Math.min(2.2,mapZoom*factor));
+ const next=Math.max(mapFitScale(),Math.min(2.2,mapZoom*factor));
  mapZoom=next;mapPanX=x-wx*mapZoom;mapPanY=y-wy*mapZoom;applyMapTransform();
 }
 function setEditorStatus(message){$('editorStatus').textContent=message}
@@ -225,7 +255,7 @@ function toggleEditor(){
  $('editorToggle').textContent=editorMode?'Закрыть редактор':'Редактор карты';
  document.body.classList.toggle('editing',editorMode);
  $('exitEditor').hidden=!editorMode;
- requestAnimationFrame(editorMode?fitMap:centerHero);
+ if(editorMode)fitMap();else centerHero();
  if(!editorMode){connectMode=false;editorPanMode=false;pendingLinkNode=null;$('connectMode').classList.remove('primary');$('editorPanToggle').classList.remove('primary');$('editorPanToggle').textContent='Перемещать карту'}
  setEditorStatus(editorMode?'Режим рисования: выбери кисть и нажимай на клетки карты.':'Редактор закрыт.');
  render();

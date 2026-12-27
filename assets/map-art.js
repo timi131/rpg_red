@@ -51,7 +51,7 @@ function materialPattern(ctx,kind){
  materialPatterns.set(kind,tile);return ctx.createPattern(tile,'repeat');
 }
 function mapArtSpec(n){
- if(n.type==='town')return {url:'assets/city-'+townArtRace[nation(n)]+'.webp?v=3.4',slot:0};
+ if(n.type==='town')return {url:'assets/capitals-5.0.png',slot:nation(n),rows:2};
  if(Object.hasOwn(mapResourceSlots,n.type))return {url:'assets/map-resources.webp?v=3.5',slot:mapResourceSlots[n.type]};
  if(Object.hasOwn(mapWorldSlots,n.type))return {url:'assets/map-world.webp?v=3.5',slot:mapWorldSlots[n.type]};
  return null;
@@ -63,7 +63,8 @@ function renderMapObject(n,icon){
  icon.append(fallback);
  if(spec){
   const sprite=document.createElement('span');sprite.className='map-art-sprite';
-  const img=document.createElement('img');img.className='start-illustration map-art-sheet';img.alt='';
+  const img=document.createElement('img');img.className='start-illustration map-art-sheet'+(spec.rows===2?' map-capital-sheet':'');img.alt='';
+  if(spec.rows===2)img.addEventListener('error',()=>{if(!img.classList.contains('map-capital-sheet'))return;img.classList.remove('map-capital-sheet');img.style.setProperty('--map-sx','0%');img.style.setProperty('--map-sy','0%');img.src='assets/city-'+townArtRace[nation(n)]+'.webp?v=3.4'});
   img.style.setProperty('--map-sx',-(spec.slot%3)*100+'%');img.style.setProperty('--map-sy',-Math.floor(spec.slot/3)*100+'%');
   sprite.append(img);icon.append(sprite);img.src=spec.url;
  }
@@ -81,7 +82,7 @@ const mapThemes={
 function mapVisualTheme(){return currentStoryMap()||mapThemes[worldSettings.scenario]||mapThemes.ridge}
 function paintLiteAtlas(){
  loadMapArt();const materials=atlasReady(materialAtlas),relief=atlasReady(reliefAtlas);
- const canvas=$('atlas'),key='lite/'+WORLD_W+'/'+WORLD_H+'/'+currentMapName+'/'+materials+'/'+relief+'/'+mapTerrain.join(',');
+ const canvas=$('atlas'),key='lite/'+WORLD_W+'/'+WORLD_H+'/'+currentMapName+'/'+materials+'/'+relief+'/'+isometricMap()+'/'+mapTerrain.join(',');
  if(canvas.dataset.key===key)return true;
  const scale=Math.max(1,Math.ceil(Math.max(WORLD_W,WORLD_H)/1100));
  canvas.width=Math.ceil(WORLD_W/scale);canvas.height=Math.ceil(WORLD_H/scale);
@@ -122,11 +123,14 @@ function paintLiteAtlas(){
  // large material-pattern buffers or thousands of overlapping decorations.
  if(relief&&mapTerrain.length<=4096){
   const unit=reliefAtlas.naturalWidth/3;
-  for(let i=0;i<mapTerrain.length;i++){
+  const order=Array.from({length:mapTerrain.length},(_,i)=>i);
+  if(isometricMap())order.sort((a,b)=>col(a)+row(a)-col(b)-row(b));
+  for(const i of order){
    const t=mapTerrain[i],r=mapRand(i,17),slot=t==='forest'?Math.floor(r*3):t==='mountain'?3+Number(r>.8):t==='swamp'?6:t==='cave'?8:-1;
    if(slot<0)continue;
    const size=t==='mountain'?142:120,x=col(i)*100+(100-size)/2,y=row(i)*100+(100-size)/2;
-   ctx.drawImage(reliefAtlas,(slot%3)*unit,Math.floor(slot/3)*unit,unit,unit,x,y,size,size);
+   ctx.save();if(isometricMap()){ctx.translate(x+size/2,y+size*.7);ctx.transform(.5,-.5,1,1,0,0);ctx.translate(-size/2,-size*.7)}else ctx.translate(x,y);
+   ctx.drawImage(reliefAtlas,(slot%3)*unit,Math.floor(slot/3)*unit,unit,unit,0,0,size,size);ctx.restore();
   }
  }
  canvas.dataset.key=key;return true;
@@ -134,7 +138,7 @@ function paintLiteAtlas(){
 function paintMapAtlas(){
  loadMapArt();
  const storyTheme=currentStoryMap(),theme=mapVisualTheme(),canvas=$('atlas'),ready=atlasReady(landscapeAtlas),materials=atlasReady(materialAtlas),wilderness=atlasReady(groundAtlas),storyArt=atlasReady(storyLandscapeAtlas),relief=atlasReady(reliefAtlas);
- const key=[WORLD_W,WORLD_H,mapTerrain.join(','),currentMapName,storyTheme?.name,worldSettings.scenario,ready,materials,wilderness,storyArt,relief].join('/');
+ const key=[WORLD_W,WORLD_H,mapTerrain.join(','),currentMapName,storyTheme?.name,worldSettings.scenario,ready,materials,wilderness,storyArt,relief,isometricMap()].join('/');
  if(canvas.dataset.key===key)return;canvas.dataset.key=key;
  const w=WORLD_W,h=WORLD_H,limit=window.matchMedia?.('(pointer: coarse)').matches?2100:3200,scale=Math.max(1,Math.ceil(Math.max(w,h)/limit));
  canvas.width=Math.ceil(w/scale);canvas.height=Math.ceil(h/scale);
@@ -147,7 +151,9 @@ function paintMapAtlas(){
   const art=special?storyLandscapeAtlas:relief?reliefAtlas:wilderness?groundAtlas:ready?landscapeAtlas:null;
   if(!art)return false;
   const i=special?storySlot:relief||wilderness?slot:old,unit=art.naturalWidth/3;
-  ctx.save();ctx.translate(x+(flip?size:0),y);if(flip)ctx.scale(-1,1);
+  ctx.save();
+  if(isometricMap()){ctx.translate(x+size/2,y+size*.7);ctx.transform(.5,-.5,1,1,0,0);ctx.translate(-size/2,-size*.7)}else ctx.translate(x,y);
+  if(flip){ctx.translate(size,0);ctx.scale(-1,1)}
   ctx.drawImage(art,(i%3)*unit,Math.floor(i/3)*unit,unit,unit,0,0,size,size);ctx.restore();return true;
  }
  function fallback(kind,x,y){
@@ -282,7 +288,7 @@ function paintMapAtlas(){
    const s=55+rand(i,94)*22;plants.push({slot:(slot+1)%3,old:3,x:x+rand(i,95)*43-7,y:y+rand(i,96)*38+16,size:s,flip:rand(i,97)>.5,kind,cx:x,cy:y,storySlot});
   }
  }
- plants.sort((a,b)=>a.y+a.size-b.y-b.size);
+ plants.sort((a,b)=>isometricMap()?(a.x+a.y+a.size)-(b.x+b.y+b.size):a.y+a.size-b.y-b.size);
  for(const p of plants)if(!sprite(p.slot,p.old,p.x,p.y,p.size,p.flip,p.storySlot))fallback(p.kind,p.cx,p.cy);
  // Atmospheric color grade unifies ground, roads and sprites.
  ctx.fillStyle=theme?.grade||'#1b281b13';ctx.fillRect(0,0,w,h);

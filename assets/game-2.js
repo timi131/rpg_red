@@ -214,6 +214,7 @@ function render(){
   if(isPlayerOwner(d.owner))b.classList.add('owned');else if(d.owner)b.classList.add('enemyOwned');
   if(d.owner)b.style.setProperty('--kingdom-color',kingdomColor(d.owner));
   if(d.guard>0)b.classList.add('guarded');
+  b.style.setProperty('--depth',String(Math.round(n.x+n.y)+1));
   b.title=n.name+(n.type==='town'?' · '+PEOPLES[nation(n)].name:'')+(d.owner?' · '+kingdomLabel(d.owner):'');
   b.setAttribute('aria-label',b.title);
   const icon=document.createElement('span'),label=document.createElement('span');

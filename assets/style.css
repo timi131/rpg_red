@@ -1468,3 +1468,41 @@ body:not(.gg-menu) main{padding:8px;max-width:1900px}
 .gg-lite #townView::after,.gg-lite #mapCanvas::after{animation:none}
 .gg-lite #field .hex.ally,.gg-lite #field .hex.foe{filter:none}
 @media(prefers-reduced-motion:reduce){#townView::after,#mapCanvas::after{animation:none!important}}
+
+/* 5.0 — orthographic 2:1 projection; tactical coordinates remain unchanged. */
+#mapCanvas.isometric{background:radial-gradient(ellipse at 48% 45%,#34463c,#162220 75%);isolation:isolate}
+#mapCanvas.isometric #mapWorld #nodes .map-node{transform:translate(-50%,-50%) matrix(.5,-.5,1,1,0,0) scale(var(--pin));z-index:var(--depth,2);transform-origin:center}
+#mapCanvas.isometric #mapWorld #nodes .map-node:is(:hover,:focus-visible){z-index:500}
+#mapCanvas.isometric #mapWorld #nodes .allied-hero.stacked-hero{transform:translate(-50%,-50%) matrix(.5,-.5,1,1,0,0) scale(var(--pin)) translate(var(--hero-offset),9px)}
+#mapCanvas.isometric #mapWorld #heroToken{transform:translate(-50%,-50%) matrix(.5,-.5,1,1,0,0) scale(var(--pin)) translate(-24px,-12px)}
+#mapCanvas.isometric #mapWorld #heroToken.traveller{transform:translate(-50%,-50%) matrix(.5,-.5,1,1,0,0) scale(var(--pin))}
+#mapCanvas.isometric #mapWorld #enemyToken{transform:translate(-50%,-50%) matrix(.5,-.5,1,1,0,0) scale(var(--pin)) translate(25px,-7px)}
+#mapCanvas.isometric #mapWorld .map-object .icon{filter:saturate(.88) contrast(1.08) drop-shadow(0 5px 3px #111c16aa)}
+#mapCanvas.isometric #mapWorld #nodes .map-town{width:128px;height:128px}
+#mapCanvas.isometric #mapWorld.mini #nodes .map-town{width:76px;height:76px}
+#mapCanvas.isometric #mapWorld #nodes .map-town .place{top:84%}
+#mapCanvas.isometric #mapWorld .map-node.player.map-town .place{display:block}
+#mapPerspective[aria-pressed="true"]{border-color:#b8a174;color:#e3cda0;background:#354039}
+#mapPerspective{white-space:nowrap;min-width:76px}
+#mapCanvas.isometric #mapWorld #heroToken:before{left:16%;right:16%;bottom:5%;border-width:1px}
+#mapCanvas.isometric #mapWorld .map-town .map-art-sprite{filter:drop-shadow(0 2px 2px #121a1599)}
+#townView[data-race] .city-panorama{animation:town-breath 26s ease-in-out infinite alternate}
+@keyframes town-breath{from{transform:scale(1.01)}to{transform:scale(1.045) translateY(-.5%)}}
+#townView .city-site.built .city-building-sprite{transition:filter .25s,transform .25s}
+#townView .city-site.built:is(:hover,:focus-visible) .city-building-sprite{transform:translateY(-3px)}
+@media(max-width:760px),(max-width:1000px) and (pointer:coarse){
+ #mapTop .map-controls{grid-template-columns:40px minmax(32px,1fr) 40px minmax(66px,1.3fr) minmax(74px,1.3fr)}
+ #mapPerspective{min-width:0;font-size:11px}
+ #mapCanvas.isometric #mapWorld #nodes .map-town{width:103px;height:103px}
+ #mapCanvas.isometric #mapWorld.mini #nodes .map-town{width:64px;height:64px}
+}
+.gg-lite #townView[data-race] .city-panorama{animation:none}
+@media(prefers-reduced-motion:reduce){#townView[data-race] .city-panorama{animation:none}}
+
+.map-art-sprite .map-capital-sheet{height:200%}
+#mapCanvas.isometric #mapWorld #heroToken:not(.traveller){transform:translate(-50%,-50%) matrix(.5,-.5,1,1,0,0) scale(var(--pin)) translate(-40px,-13px)}
+#mapCanvas.isometric #mapWorld #nodes .map-town .place{top:92%}
+@media(max-width:760px),(max-width:1000px) and (pointer:coarse){
+ #mapCanvas.isometric{height:clamp(265px,48dvh,430px)}
+}
+@media(max-height:500px) and (orientation:landscape) and (pointer:coarse){#mapCanvas.isometric{height:clamp(150px,calc(100dvh - 166px),300px)}}

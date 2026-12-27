@@ -14,8 +14,14 @@ function riderSpec(race,direction='se'){
  const [pose,flip,tilt]=riderPoses[direction]||riderPoses.se;
  return {pose,flip,tilt,slot:clamp(Number(race)||0,0,8),url:riderPath(pose)};
 }
+function mapRiderDirection(direction){
+ if(!isometricMap())return direction;
+ const directions={e:[1,0],se:[1,1],s:[0,1],sw:[-1,1],w:[-1,0],nw:[-1,-1],n:[0,-1],ne:[1,-1]};
+ const [dx,dy]=directions[direction]||directions.se;
+ return riderDirection(dx-dy,(dx+dy)*.5,direction);
+}
 function riderSprite(container,slot,direction='se',fallbackId='raider'){
- const spec=riderSpec(slot,direction);
+ const spec=riderSpec(slot,mapRiderDirection(direction));
  let wrap=container.querySelector?.('.rider-art'),img=wrap?.querySelector?.('img.rider-sheet');
  // Some embedded game surfaces provide no querySelector -- create the same markup.
  if(!wrap?.classList?.contains('rider-art')||!img?.classList?.contains('rider-sheet')){

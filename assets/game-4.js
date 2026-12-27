@@ -166,6 +166,7 @@ $('mapNameInput').oninput=e=>{currentMapName=e.target.value.slice(0,40)};
 $('zoomIn').onclick=()=>zoomAt(1.2,$('mapCanvas').getBoundingClientRect().left+$('mapCanvas').clientWidth/2,$('mapCanvas').getBoundingClientRect().top+$('mapCanvas').clientHeight/2);
 $('zoomOut').onclick=()=>zoomAt(1/1.2,$('mapCanvas').getBoundingClientRect().left+$('mapCanvas').clientWidth/2,$('mapCanvas').getBoundingClientRect().top+$('mapCanvas').clientHeight/2);
 $('zoomFit').onclick=fitMap;
+$('mapPerspective').onclick=setMapPerspective;
 $('mapCanvas').addEventListener('wheel',e=>{e.preventDefault();zoomAt(e.deltaY<0?1.12:1/1.12,e.clientX,e.clientY)},{passive:false});
 const mapPointers=new Map();
 let suppressMapClick=false;

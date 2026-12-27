@@ -438,3 +438,19 @@ assert.deepEqual(['plain','forest','mountain','snow','swamp','cave','water','roa
 assert.equal(soundOn,false);setSoundVolume('music',150);assert.equal(musicVolume,100);setSoundVolume('effects',-30);assert.equal(effectsVolume,0);setSoundVolume('music',35);setSoundVolume('effects',60);
 console.log('PASS biome selection and safe, persisted audio volumes');
 `,ctx);
+vm.runInContext(`
+for(const iso of [false,true])for(const x of [0,123,599,WORLD_W])for(const y of [0,234,701,WORLD_H]){
+ const p=projectMap(x,y,iso),q=unprojectMap(p.x,p.y,iso);
+ assert.ok(Math.abs(q.x-x)<1e-8&&Math.abs(q.y-y)<1e-8);
+}
+mapPerspective=true;editorMode=false;
+assert.equal(isometricMap(),true);assert.equal(mapBounds().w,WORLD_W+WORLD_H);
+assert.equal(mapRiderDirection('se'),'s');assert.equal(mapRiderDirection('ne'),'e');
+mapZoom=.65;mapPanX=-400;mapPanY=-200;
+const testPoint=projectMap(350,550),point=mapScreenToWorld(testPoint.x*mapZoom+mapPanX,testPoint.y*mapZoom+mapPanY);
+assert.equal(point.x,350);assert.equal(point.y,550);
+editorMode=true;assert.equal(isometricMap(),false);assert.equal(mapBounds().w,WORLD_W);editorMode=false;
+for(let race=0;race<6;race++)assert.equal(mapArtSpec({type:'town',race}).rows,2);
+assert.equal(mapArtSpec({type:'town',race:0}).url,'assets/capitals-5.0.png');
+console.log('PASS reversible map projection, direction, editor and six capital sprites');
+`,ctx);
