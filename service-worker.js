@@ -1,11 +1,11 @@
-/* Georgrand 4.7.1 — small offline shell; API and player data are never cached. */
-const VERSION='georgrand-pwa-4.7.1';
+/* Georgrand 4.8.0 — small offline shell; API and player data are never cached. */
+const VERSION='georgrand-pwa-4.8.0';
 const CACHE_PREFIX='georgrand-pwa-';
 const root=new URL('./',self.registration.scope);
 const shell=new URL('index.html',root).href;
 const maxEntry=45000;
-const RELEASE='4.7.1';
-const essential=["assets/style.css?v=4.7.1","assets/launch-4.7.1-1.js?v=cf4e2a1e2d29","assets/launch-4.7.1-2.js?v=f5abc78b35db","assets/launch-4.7.1-3.js?v=b055fdb61473","assets/launch-4.7.1-4.js?v=20cbcfb415f6","assets/launch-4.7.1-5.js?v=d38ef6b920e6","assets/launch-4.7.1-6.js?v=72cd9e010788","assets/launch-4.7.1-7.js?v=2430e117ec92","assets/launch-4.7.1-8.js?v=130dab378e67","assets/launch-4.7.1-9.js?v=4aacae54a81a","assets/launch-4.7.1-final.js?v=933d2afa73c9"];
+const RELEASE='4.8.0';
+const essential=["assets/style.css?v=e4792c1d50ab","assets/launch-4.8.0-1.js?v=237a3fc394e4","assets/launch-4.8.0-2.js?v=f5abc78b35db","assets/launch-4.8.0-3.js?v=b055fdb61473","assets/launch-4.8.0-4.js?v=20cbcfb415f6","assets/launch-4.8.0-5.js?v=3b5238d698bb","assets/launch-4.8.0-6.js?v=72cd9e010788","assets/launch-4.8.0-7.js?v=c7bad1735f59","assets/launch-4.8.0-8.js?v=dde35a0d75cd","assets/launch-4.8.0-9.js?v=4aacae54a81a","assets/launch-4.8.0-final.js?v=933d2afa73c9"];
 const staticFiles=['manifest.webmanifest','assets/app-icon-180.png','assets/app-icon-192.png','assets/app-icon-512.png'];
 function isEntry(url){
  const path=url.pathname.slice(root.pathname.length);

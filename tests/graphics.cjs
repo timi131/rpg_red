@@ -1,6 +1,6 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const dummy={onclick:null,onchange:null};
-const context=vm.createContext({$:(id)=>dummy});
+const context=vm.createContext({$:(id)=>dummy,window:{georgrandLite:false}});
 const people=fs.readFileSync('assets/peoples.js','utf8').split('const dwellings=')[0];
 const art=fs.readdirSync('assets').filter(p=>p.startsWith('illustrations-')).map(p=>fs.readFileSync('assets/'+p,'utf8')).join('\n');
 const code=[people,fs.readFileSync('assets/figures.js','utf8'),fs.readFileSync('assets/heritage.js','utf8'),art,fs.readFileSync('assets/army.js','utf8')].join('\n');
@@ -69,6 +69,11 @@ const portraits=Object.values(pack.GEORGRAND_PORTRAITS);
 assert.equal(portraits.length,18);assert.equal(new Set(portraits).size,18);
 for(const uri of portraits){assert.ok(uri.startsWith('data:image/jpeg;base64,'));assert.equal(Buffer.from(uri.split(',')[1],'base64').subarray(0,2).toString('hex'),'ffd8')}
 const html=fs.readFileSync('index.html','utf8');
-const menu=[...html.matchAll(/class="mode-art"[^>]+src="data:image\/jpeg;base64,([^"]+)"/g)];
-assert.equal(menu.length,3);for(const [,data] of menu)assert.equal(Buffer.from(data,'base64').subarray(0,2).toString('hex'),'ffd8');
-console.log('PASS embedded mobile artwork and all 18 distinct portraits');
+const menu=[...html.matchAll(/class="mode-art[^"]*"[^>]+src="(assets\/menu-[^"?]+\.jpg)(?:\?[^"]*)?"/g)];
+assert.equal(menu.length,3);for(const [,file] of menu)assert.equal(fs.readFileSync(file).subarray(0,2).toString('hex'),'ffd8');
+const css=fs.readFileSync('assets/style.css','utf8');
+assert.ok(css.includes('url("menu-cover.jpg?v=4.8.0")'),'cover is relative to stylesheet, not assets/assets');
+assert.equal(fs.readFileSync('assets/menu-cover.jpg').subarray(0,2).toString('hex'),'ffd8');
+vm.runInContext('window.georgrandLite=true',context);
+assert.ok(vm.runInContext('creature(0)',context).includes('assets/units-humans.webp'),'lite uses painted atlas, not only cartoon fallback');
+console.log('PASS menu artwork, 18 portraits and low-memory unit art');

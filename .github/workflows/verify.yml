@@ -21,3 +21,6 @@ jobs:
 
       - name: Check service worker cache integrity
         run: node tests/service-worker.cjs
+
+      - name: Check illustrated game assets
+        run: node tests/graphics.cjs

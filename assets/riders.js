@@ -33,7 +33,6 @@ function riderSprite(container,slot,direction='se',fallbackId='raider'){
  wrap.style.setProperty('--rider-tilt',spec.tilt+'deg');
  img.style.setProperty('--rider-x',-(spec.slot%3)*100+'%');
  img.style.setProperty('--rider-y',-Math.floor(spec.slot/3)*100+'%');
- if(window.georgrandLite){img.classList.remove('loaded');return}
  if(img.getAttribute?.('src')!==spec.url){img.classList.remove('loaded');img.src=spec.url;}
  if(img.complete&&img.naturalWidth)img.classList.add('loaded');
 }
