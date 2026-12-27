@@ -90,3 +90,13 @@ assert.equal(capitals.readUInt32BE(16),768);assert.equal(capitals.readUInt32BE(2
 assert.equal(capitals[25],6,'alpha channel retained');
 assert.ok(css.includes('.map-art-sprite .map-capital-sheet{height:200%}'));
 console.log('PASS six isometric capital sprites with alpha');
+
+for(const p of ['infantry-motion-5.1.png','rider-motion-5.1.png']){
+ const b=fs.readFileSync('assets/'+p);
+ assert.equal(b.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
+ assert.equal(b.readUInt32BE(16),480);assert.equal(b.readUInt32BE(20),960);
+ assert.equal(b[25],6);assert.ok(css.includes('url("'+p+'")'));
+}
+assert.ok(html.includes('id="battleMotion"')&&html.includes('id="motionToggle"'));
+assert.equal(fs.readFileSync('launch-5.1.0.html','utf8'),html);
+console.log('PASS two 18-frame transparent motion atlases and fast-motion controls');

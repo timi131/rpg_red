@@ -429,7 +429,13 @@ vm.runInContext(`(async()=>{
  window.matchMedia=()=>({matches:false});
  await battleAnimation({animate(){throw Error('unsupported animation')}},[],1);
  await battleAnimation({animate(){return {finished:Promise.reject(Error('cancelled'))}}},[],1);
+ let cancelled=false;
+ let release;const done=new Promise(resolve=>release=resolve);
+ const animated=battleAnimation({animate(){return {finished:done,cancel(){cancelled=true;release()}}}},[],500);
+ assert.equal(activeBattleAnimations.size,1);stopBattleMotion();await animated;
+ assert.equal(cancelled,true);assert.equal(activeBattleAnimations.size,0);
  window.matchMedia=()=>({matches:true});
+ console.log('PASS 5.1: active battle animations can be cancelled');
  console.log('PASS 4.7.1: repeated battle input, save/day locks, cancelled animation');
  
 })()`,ctx).then(()=>console.log('PASS all warfare regression tests')).catch(e=>{console.error(e);process.exitCode=1});
@@ -453,4 +459,18 @@ editorMode=true;assert.equal(isometricMap(),false);assert.equal(mapBounds().w,WO
 for(let race=0;race<6;race++)assert.equal(mapArtSpec({type:'town',race}).rows,2);
 assert.equal(mapArtSpec({type:'town',race:0}).url,'assets/capitals-5.0.png');
 console.log('PASS reversible map projection, direction, editor and six capital sprites');
+`,ctx);
+
+vm.runInContext(`
+for(let race=0;race<6;race++){
+ assert.equal(motionInfantryRace({code:enlistCode(race,1)}),race);
+ assert.equal(motionInfantryRace({code:enlistCode(race,2)}),null);
+ assert.equal(motionRiderSpec(race,'e').row,race*20);
+ assert.equal(motionRiderSpec(race,'w').mirror,-1);
+}
+assert.equal(motionRiderSpec(6,'e'),null);assert.equal(motionRiderSpec(0,'n'),null);
+const originalFast=fastMotion;toggleMotion();assert.equal(fastMotion,!originalFast);
+assert.equal(localStorage.getItem('gg.motion'),fastMotion?'fast':'full');toggleMotion();
+assert.equal(fastMotion,originalFast);
+console.log('PASS 5.1: six race animation rows, directional riding and persisted preference');
 `,ctx);

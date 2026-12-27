@@ -1506,3 +1506,44 @@ body:not(.gg-menu) main{padding:8px;max-width:1900px}
  #mapCanvas.isometric{height:clamp(265px,48dvh,430px)}
 }
 @media(max-height:500px) and (orientation:landscape) and (pointer:coarse){#mapCanvas.isometric{height:clamp(150px,calc(100dvh - 166px),300px)}}
+
+/* 5.1 — optional frame animation, separate from the tactical grid and hit targets. */
+.battle-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 6px}
+.battle-meta .battle-environment{margin:0}
+#battleMotion{min-height:32px;padding:4px 8px;white-space:nowrap;font:11px system-ui}
+#field .battle-figure{display:block;position:absolute;inset:0;pointer-events:none;transform-origin:50% 80%;z-index:2}
+#field .battle-frame{display:none;position:absolute;left:-19%;top:-37%;width:138%;height:130%;background-image:url("infantry-motion-5.1.png");background-size:300% 600%;background-position:0% var(--infantry-row,0%);background-repeat:no-repeat;transform:scaleX(var(--unit-facing,1));transform-origin:50% 90%;filter:drop-shadow(0 3px 2px #111b)}
+#field[data-infantry-ready="true"] .motion-infantry .battle-frame{display:block}
+#field[data-infantry-ready="true"] .motion-infantry .battle-figure .unit-sprite .unit-pose{visibility:hidden}
+#field[data-infantry-ready="true"] .motion-infantry[data-pose="attack"] .battle-frame{background-position:50% var(--infantry-row)}
+#field[data-infantry-ready="true"] .motion-infantry:is([data-pose="guard"],[data-pose="hit"],[data-pose="fallen"]) .battle-frame{background-position:100% var(--infantry-row)}
+#field .hex[data-facing="1"] .battle-figure .person{transform:scaleX(1)}
+#field .hex[data-facing="-1"] .battle-figure .person{transform:scaleX(-1)}
+#field .hex:has(.battle-figure){z-index:2}
+#field .hex.acting,#field .hex.unit-marching,#field .hex.combat-melee,#field .hex.combat-ranged{z-index:5}
+#field .hex .stack,#field .hex .vital,#field .hex .captain{z-index:3}
+#field .hex .unit-sprite.unit-ready .model-details{display:none}
+#field .hex.unit-guarding .vital{background:#e5c783}
+#field .hex.unit-guarding:before{background:#d2bd85b0}
+#field .hex.unit-guarding .stack{border-color:#e3c587}
+#field .hex[data-pose="fallen"] .battle-frame{filter:grayscale(.4) drop-shadow(0 2px 2px #131913)}
+#field .hex.combat-impact:after{animation:gg-hit-ground .24s ease-out both;background:#9f896d!important}
+@keyframes gg-hit-ground{0%{opacity:.9}100%{opacity:.15}}
+#field .bolt:not(.magic){background:linear-gradient(90deg,transparent,#e8d1a0 33%,#e9d8b3);width:22px;height:2px;box-shadow:none}
+#field .bolt:not(.magic):after{top:-3px;border-top-width:4px;border-bottom-width:4px;border-left-width:7px}
+#field .bolt.magic{filter:saturate(.7);box-shadow:0 0 8px 4px #99bfcfcc}
+@media(prefers-reduced-motion:no-preference){
+ #field .hex.acting[data-pose="idle"] .battle-frame{animation:infantry-idle 2.8s ease-in-out infinite alternate;animation-delay:var(--motion-phase,0s)}
+ #field .hex[data-pose="march"] .battle-frame{animation:infantry-march .18s ease-in-out infinite alternate}
+ @keyframes infantry-idle{from{transform:scaleX(var(--unit-facing,1)) scaleY(1)}to{transform:scaleX(var(--unit-facing,1)) scaleY(1.025) translateY(-1px)}}
+ @keyframes infantry-march{from{transform:scaleX(var(--unit-facing,1)) translateY(0)}to{transform:scaleX(var(--unit-facing,1)) translateY(-4px)}}
+}
+.rider-art .rider-motion{display:none;position:absolute;inset:0;background-image:url("rider-motion-5.1.png");background-size:300% 600%;background-repeat:no-repeat;background-position:0% var(--rider-motion-row,0%);transform:scaleX(var(--rider-motion-mirror,1));pointer-events:none}
+#mapWorld[data-rider-ready="true"] #heroToken.walking[data-motion-side="true"] .rider-sheet{visibility:hidden}
+#mapWorld[data-rider-ready="true"] #heroToken.walking[data-motion-side="true"] .rider-motion{display:block;animation:horse-trot .38s steps(1,end) infinite}
+#mapWorld[data-rider-ready="true"] #heroToken.walking[data-motion-side="true"] .rider-art{transform:none;animation:none}
+@keyframes horse-trot{0%{background-position:0% var(--rider-motion-row)}33.33%{background-position:50% var(--rider-motion-row)}66.67%{background-position:100% var(--rider-motion-row)}}
+#heroToken.walking:after{content:'';position:absolute;left:8%;right:8%;bottom:3%;height:13%;border-radius:50%;background:#c9b79744;pointer-events:none;animation:footfall-dust .3s ease-out infinite}
+@keyframes footfall-dust{from{transform:scale(.7);opacity:.65}to{transform:scale(1.2);opacity:0}}
+.gg-fast-motion #field *, .gg-fast-motion #heroToken *, .gg-fast-motion #heroToken:after{animation:none!important;transition:none!important}
+@media(prefers-reduced-motion:reduce){#field *,#heroToken *,#heroToken:after{animation:none!important;transition:none!important}}

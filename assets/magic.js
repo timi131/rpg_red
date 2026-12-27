@@ -50,7 +50,9 @@ async function enchant(id,target){
  if(id===6)target.poison=3;
  if([0,4,6].includes(id))target.hp=Math.max(0,target.hp-([18,0,0,0,30,0,14][id]+bonus));
  $('battleLog').textContent=kind+' · '+title+' → '+target.name;
- await battleAnimation(piece(target),[{filter:'brightness(3)'},{filter:'brightness(1)'}],360);
+ const el=piece(target);
+ if(target.hp<=0||[0,4,6].includes(id))await reactToHit(el,target,0,-1,true);
+ else await battleAnimation(battleMotionArt(el),[{filter:'brightness(1)'},{filter:'brightness(1.65)'},{filter:'brightness(1)'}],280);
 }
 $('bookClose').onclick=()=>$('book').close();
 $('bookOpen').onclick=openBook;$('bookInfo').onclick=openBook;

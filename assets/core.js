@@ -717,6 +717,67 @@ function siteArt(kind){
  return '<svg viewBox="0 0 100 100" aria-hidden="true"><ellipse cx="50" cy="84" rx="46" ry="10" fill="#13292166"/><g stroke="#3c3229" stroke-width="2.5" stroke-linejoin="round">'+art+'</g></svg>';
 }
 
+// assets/motion.js
+// Optional 2D motion system. Game state and turn resolution do not depend on art.
+const motionAssets={
+ infantry:{url:'assets/infantry-motion-5.1.png',target:'field',key:'infantryReady',started:false,ready:false},
+ rider:{url:'assets/rider-motion-5.1.png',target:'mapWorld',key:'riderReady',started:false,ready:false}
+};
+let fastMotion=false;
+try{fastMotion=localStorage.getItem('gg.motion')==='fast'}catch(e){}
+const activeBattleAnimations=new Set();
+function motionReduced(){return fastMotion||!!document.hidden||!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches}
+function refreshMotionSettings(){
+ document.body?.classList?.toggle('gg-fast-motion',fastMotion);
+ for(const id of ['motionToggle','battleMotion']){const el=$(id);if(!el)continue;el.textContent=fastMotion?'⚡ Быстрые ходы':'Анимации: вкл.';el.setAttribute('aria-pressed',String(!fastMotion))}
+}
+function toggleMotion(){
+ fastMotion=!fastMotion;try{localStorage.setItem('gg.motion',fastMotion?'fast':'full')}catch(e){}
+ if(fastMotion)stopBattleMotion();
+ refreshMotionSettings();
+}
+function stopBattleMotion(){
+ for(const animation of activeBattleAnimations){try{animation.cancel()}catch(e){}}
+ activeBattleAnimations.clear();
+}
+function requestMotionAtlas(name){
+ const art=motionAssets[name];if(!art||art.started||typeof Image==='undefined')return;
+ art.started=true;
+ try{
+  const img=new Image();
+  img.onload=()=>{art.ready=!!img.naturalWidth&&img.naturalWidth*2===img.naturalHeight;const target=$(art.target);if(target)target.dataset[art.key]=String(art.ready)};
+  img.onerror=()=>{art.ready=false;const target=$(art.target);if(target)target.dataset[art.key]='false'};
+  img.src=art.url;
+ }catch(e){art.ready=false}
+}
+function motionInfantryRace(u){
+ if(!u||u.code==null)return null;
+ const s=species(u.code);return s.tier===1?s.race:null;
+}
+function battleMotionArt(cell){return cell?.querySelector?.('.battle-figure')||cell}
+function battleStance(cell,stance){if(cell)cell.dataset.pose=stance}
+function battleFacing(u,cell,dx){
+ if(!u||!cell||!dx)return;
+ u.visualFacing=dx<0?-1:1;cell.style.setProperty('--unit-facing',String(u.visualFacing));cell.dataset.facing=String(u.visualFacing);
+}
+function decorateBattleMotion(cell,u){
+ const race=motionInfantryRace(u);
+ const facing=u.visualFacing|| (u.enemy?-1:1);
+ cell.dataset.facing=String(facing);cell.dataset.pose=u.guard?'guard':'idle';
+ cell.style.setProperty('--unit-facing',String(facing));cell.style.setProperty('--motion-phase',((u.at%7)*-.31)+'s');
+ if(race!=null){cell.classList.add('motion-infantry');cell.style.setProperty('--infantry-row',(race*20)+'%');requestMotionAtlas('infantry')}
+ if(u.guard)cell.classList.add('unit-guarding');
+}
+function motionRiderSpec(slot,direction){
+ if(slot<0||slot>=6||direction==='n'||direction==='s')return null;
+ return {row:slot*20,mirror:['w','sw','nw'].includes(direction)?-1:1};
+}
+function registerMotionControls(){
+ for(const id of ['motionToggle','battleMotion'])if($(id))$(id).onclick=toggleMotion;
+ refreshMotionSettings();
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)stopBattleMotion()});
+}
+
 // assets/skirmish.js
 // Odd-row hex coordinates. Units alternate, skipping fallen stacks.
 const boardWidth=9, boardHeight=5;
@@ -823,7 +884,8 @@ function paintField(){
    cell.classList.add(v.enemy?'foe':'ally');
    if(v===u)cell.classList.add('acting');
    cell.id='piece'+battle.units.indexOf(v);
-   cell.innerHTML=(v.code==null?illustratedGuard(v.kind):creature(v.code))+(v.kind===state.hero?'<i class="captain">♛</i>':'')+'<span class="stack">'+(v.guard?'◆ ':'')+countOf(v)+'</span><span class="vital" style="width:'+v.hp/v.max*72+'%"></span>';
+   decorateBattleMotion(cell,v);
+   cell.innerHTML='<span class="battle-figure">'+(v.code==null?illustratedGuard(v.kind):creature(v.code))+'<span class="battle-frame" aria-hidden="true"></span></span>'+(v.kind===state.hero?'<i class="captain">♛</i>':'')+'<span class="stack">'+(v.guard?'◆ ':'')+countOf(v)+'</span><span class="vital" style="width:'+v.hp/v.max*72+'%"></span>';
    cell.title=v.name+' · '+Math.ceil(v.hp)+' здоровья · '+(v.ranged?'Стрелки':'Ближний бой');
    cell.setAttribute('aria-label',cell.title);
   }else if(own&&((u.tier===4&&Math.abs(y-Math.floor(u.at/9))+Math.abs(i%9-u.at%9)<=4)||hexPath(u.at,i).length===2))cell.classList.add('step');
@@ -841,16 +903,19 @@ async function battleAnimation(el,frames,duration){
  if(shortMotion()||!el||typeof el.animate!=='function')return;
  let timer,animation;
  try{
-  animation=el.animate(frames,{duration});
-  await Promise.race([Promise.resolve(animation.finished).catch(()=>{}),new Promise(done=>{timer=setTimeout(done,duration+350)})]);
+  animation=el.animate(frames,{duration,easing:'ease-in-out'});
+  activeBattleAnimations.add(animation);
+  await Promise.race([Promise.resolve(animation.finished).catch(()=>{}),new Promise(done=>{timer=setTimeout(done,duration+150)})]);
  }catch(e){/* optional motion */}
- finally{if(timer!=null)clearTimeout(timer);try{animation?.cancel?.()}catch(e){}}
+ finally{if(timer!=null)clearTimeout(timer);activeBattleAnimations.delete(animation);try{animation?.cancel?.()}catch(e){}}
 }
 async function marchUnit(u,path){
  for(const at of path){
   const el=piece(u),dest=$('field').children[at];
   const dx=(dest?.offsetLeft||0)-(el?.offsetLeft||0),dy=(dest?.offsetTop||0)-(el?.offsetTop||0);
-  await battleAnimation(el,[{transform:'none'},{transform:'translate('+dx+'px,'+dy+'px)'}],180);
+  battleFacing(u,el,dx);battleStance(el,'march');
+  const art=battleMotionArt(el);
+  await battleAnimation(art,[{transform:'none'},{transform:'translate('+dx*.52+'px,'+(dy*.52-(u.tier===4?15:3))+'px)'},{transform:'translate('+dx+'px,'+dy+'px)'}],u.tier===4?270:170);
   u.at=at;if(battle.siege&&at%9===5&&!u.enemy)u.hp=Math.max(.1,u.hp-4);paintField();
  }
 }
@@ -858,14 +923,20 @@ async function strike(u,v,spell){
  combatSound(spell);
  const el=piece(u),victim=piece(v);
  const dx=(victim?.offsetLeft||0)-(el?.offsetLeft||0),dy=(victim?.offsetTop||0)-(el?.offsetTop||0);
+ battleFacing(u,el,dx);battleStance(el,spell?'cast':u.ranged?'shoot':'attack');
  if(!shortMotion()){
+  const art=battleMotionArt(el);
   if(spell||u.ranged){
-   const shot=document.createElement('span');shot.className='bolt'+(spell?' magic':'');
-   el?.append(shot);
-   await battleAnimation(shot,[{transform:'translate(0,0)'},{transform:'translate('+dx+'px,'+dy+'px)'}],300);
+   await battleAnimation(art,[{transform:'none'},{transform:spell?'translateY(-5px) scale(1.05)':'translateX('+(-Math.sign(dx)*4)+'px) scale(.98)'},{transform:'none'}],150);
+   const shot=document.createElement('span');shot.className='bolt'+(spell?' magic':'');el?.append(shot);
+   const angle=Math.atan2(dy,dx)*180/Math.PI,rotate=spell?'':' rotate('+angle+'deg)';
+   await battleAnimation(shot,[{transform:'translate(0,0)'+rotate},{transform:'translate('+dx+'px,'+dy+'px)'+rotate}],Math.min(310,Math.max(140,Math.hypot(dx,dy)*.85)));
    shot.remove?.();
-  }else await battleAnimation(el,[{transform:'none'},{transform:'translate('+dx*.48+'px,'+dy*.48+'px)'},{transform:'none'}],275);
+  }else{
+   await battleAnimation(art,[{transform:'none'},{transform:'translate('+(-dx*.15)+'px,'+(-dy*.12)+'px) scale(.98)'},{transform:'translate('+dx*.50+'px,'+dy*.50+'px)'},{transform:'none'}],300);
+  }
  }
+ battleStance(el,u.guard?'guard':'idle');
  const h=heroById(state.hero);
  let amount=spell?h.spellDamage+modifiers(state.roster[state.activeIndex]).magic+(state.roster[state.activeIndex].runes?10:0)+(h.id==='shoroh'?4:0):(u.enemy?battle.enemyPower*1.9:battle.playerPower*1.45)*(u.ranged?.75:1)*(.7+.3*countOf(u)/u.count);
  if(!spell&&u.enemy&&battle.enemyRanks?.length)amount*=Math.min(1,.5+u.count/battle.enemyRanks.length);
@@ -887,7 +958,20 @@ async function strike(u,v,spell){
  if(u.enemy&&h.id==='eivel'&&!battle.healed&&v.hp>0){v.hp=Math.min(v.max,v.hp+25);battle.healed=true}
  const hit=document.createElement('strong');hit.className='hit';hit.textContent='−'+amount;victim?.append(hit);
  $('battleLog').textContent=u.name+' → '+v.name+' · −'+amount+' здоровья'+(v.hp?'':' · Отряд разбит');
- await delayFight(470);
+ await reactToHit(victim,v,dx,dy,spell);
+}
+async function reactToHit(cell,u,dx=0,dy=0,magic=false){
+ if(!cell)return;
+ const dead=u.hp<=0,figure=battleMotionArt(cell);battleStance(cell,dead?'fallen':'hit');cell.classList.add(magic?'combat-spell-impact':'combat-impact');
+ const bar=cell.querySelector?.('.vital');if(bar)bar.style.width=Math.max(0,u.hp/u.max*72)+'%';
+ const count=cell.querySelector?.('.stack');if(count)count.textContent=String(countOf(u));
+ const angle=Math.atan2(dy,dx),x=Math.cos(angle)*6,y=Math.sin(angle)*4;
+ try{
+  await battleAnimation(figure,dead?[{transform:'none',opacity:1},{transform:'translate('+x+'px,'+y+'px) rotate('+Math.sign(x)*15+'deg)',opacity:.85},{transform:'translateY(12px) scale(.85)',opacity:0}]:[{transform:'none'},{transform:'translate('+x+'px,'+y+'px) scale(.96)'},{transform:'none'}],dead?360:240);
+  if(!dead)battleStance(cell,u.guard?'guard':'idle');
+  else if(figure)figure.style.opacity='0';
+  if(!shortMotion())await delayFight(100);
+ }finally{cell.classList.remove('combat-impact','combat-spell-impact')}
 }
 async function orderHex(i,command=''){
  if(!battle||battle.busy||!Number.isInteger(i)||i<0||i>=boardWidth*boardHeight||wallAt(i))return;
@@ -904,7 +988,9 @@ async function orderHex(i,command=''){
  try{paintField();
  if(cast)await enchant(battle.chant,target);
  else if(command==='guard'){
-  u.guard=true;$('battleLog').textContent=u.name+' держит оборону. Урон снижен вдвое до следующего хода.';
+  u.guard=true;const el=piece(u);battleStance(el,'guard');el?.classList.add('unit-guarding');
+  $('battleLog').textContent=u.name+' держит оборону. Урон снижен вдвое до следующего хода.';
+  await battleAnimation(battleMotionArt(el),[{transform:'none'},{transform:'scale(.96) translateY(3px)'},{transform:'none'}],180);
  }else{
   if(spell)battle.spellUsed=true;
   if(!target||(!spell&&!u.ranged)){
@@ -1188,6 +1274,7 @@ if(typeof document!=='undefined'){
  document.addEventListener('load',event=>{if((event.target?.classList?.contains('start-illustration')||event.target?.classList?.contains('hero-portrait-image')))event.target.classList.add('loaded')},true);
  document.addEventListener('error',event=>{if((event.target?.classList?.contains('start-illustration')||event.target?.classList?.contains('hero-portrait-image')))event.target.classList.remove('loaded')},true);
 }
+registerMotionControls();
 renderHeroCards();
 
 
@@ -1376,7 +1463,7 @@ function inspectCell(i,allowTravel=true){
  drawRoutes();
 }
 let marching=false;
-const shortMotion=()=>window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+const shortMotion=()=>motionReduced();
 async function travel(){
  if(!plan||marching||battle||!state)return;
  const {steps,goal}=plan;
@@ -1404,7 +1491,7 @@ async function travel(){
     function frame(t){
      if(finished)return;
      try{
-     const f=duration?Math.min(1,Math.max(0,(t-start)/duration)):1;
+     const f=duration&&!shortMotion()?Math.min(1,Math.max(0,(t-start)/duration)):1;
      token.style.left=(a.x+(b.x-a.x)*f)+'%';token.style.top=(a.y+(b.y-a.y)*f)+'%';
      mapPanX=ox+(tx-ox)*f;mapPanY=oy+(ty-oy)*f;
      applyMapTransform();
@@ -2353,7 +2440,9 @@ async function enchant(id,target){
  if(id===6)target.poison=3;
  if([0,4,6].includes(id))target.hp=Math.max(0,target.hp-([18,0,0,0,30,0,14][id]+bonus));
  $('battleLog').textContent=kind+' · '+title+' → '+target.name;
- await battleAnimation(piece(target),[{filter:'brightness(3)'},{filter:'brightness(1)'}],360);
+ const el=piece(target);
+ if(target.hp<=0||[0,4,6].includes(id))await reactToHit(el,target,0,-1,true);
+ else await battleAnimation(battleMotionArt(el),[{filter:'brightness(1)'},{filter:'brightness(1.65)'},{filter:'brightness(1)'}],280);
 }
 $('bookClose').onclick=()=>$('book').close();
 $('bookOpen').onclick=openBook;$('bookInfo').onclick=openBook;
@@ -3699,10 +3788,15 @@ function riderSprite(container,slot,direction='se',fallbackId='raider'){
   img=document.createElement('img');img.className='start-illustration rider-sheet';img.alt='';
   img.addEventListener('load',()=>{if(img.naturalWidth)img.classList.add('loaded')});
   img.addEventListener('error',()=>img.classList.remove('loaded'));
-  wrap.append(img);container.append(fallback,wrap);
+  const walkingFrame=document.createElement('span');walkingFrame.className='rider-motion';walkingFrame.setAttribute('aria-hidden','true');
+  wrap.append(img,walkingFrame);container.append(fallback,wrap);
  }
  container.classList.add('rider-token');
  container.dataset.direction=direction;
+ const motion=motionRiderSpec(spec.slot,mapRiderDirection(direction));
+ container.dataset.motionSide=String(!!motion);
+ if(motion){wrap.style.setProperty('--rider-motion-row',motion.row+'%');wrap.style.setProperty('--rider-motion-mirror',String(motion.mirror))}
+ if(container.id==='heroToken')requestMotionAtlas('rider');
  wrap.style.setProperty('--rider-flip',spec.flip?-1:1);
  wrap.style.setProperty('--rider-tilt',spec.tilt+'deg');
  img.style.setProperty('--rider-x',-(spec.slot%3)*100+'%');
@@ -4139,7 +4233,7 @@ function launchMode(quick=false){
   state=previousState;plan=null;
   $('heroSelect').classList.add('active');$('gameScreen').classList.remove('active');$('resources').hidden=true;$('gameTools').hidden=true;
   showSetupPanel();setupStage=2;showSetupStage();
-  $('setupError').textContent='Не удалось открыть карту (5.0.0): '+String(e&&e.message||e).slice(0,180)+'.';
+  $('setupError').textContent='Не удалось открыть карту (5.1.0): '+String(e&&e.message||e).slice(0,180)+'.';
   $('setupError').hidden=false;$('setupRetry').hidden=false;
  }finally{launchPending=false;$('launchOverlay').hidden=true;}
 }
@@ -4347,9 +4441,9 @@ mainMenu();
  }
  function setCooldown(u,tier){u.abilityReadyRound=battle.round+(tier===7?3:2);u.abilityUsed=(u.abilityUsed||0)+1}
  function animateAbility(u,target,tier){
-  const a=piece(u),b=target&&piece(target);a?.classList.add('combat-ability');if(b)b.classList.add('combat-impact');
+  const a=piece(u),b=target&&piece(target);a?.classList.add('combat-ability');battleStance(a,tier===1?'guard':tier===3?'cast':'attack');if(b&&b!==a){b.classList.add('combat-impact');battleStance(b,tier===3?'idle':'hit')}
   effect(tier===5?'effect-venom':tier===7?'effect-rage':tier===4?'effect-wind':'effect-gold',target?target.at:u.at);
-  if(!shortMotion()&&a){const art=a.querySelector('.unit-sprite');void battleAnimation(art,[{transform:'translateY(0) scale(1)'},{transform:'translateY(-7px) scale(1.09)'},{transform:'translateY(0) scale(1)'}],330)}
+  if(!shortMotion()&&a){const art=battleMotionArt(a);void battleAnimation(art,[{transform:'translateY(0) scale(1)'},{transform:'translateY(-7px) scale(1.09)'},{transform:'translateY(0) scale(1)'}],330)}
   setTimeout(()=>{a?.classList.remove('combat-ability');b?.classList.remove('combat-impact')},520);
  }
  async function performAbility(u,index,automatic){
@@ -4379,7 +4473,11 @@ mainMenu();
    let landing=index;
    if(target&&target!==u){const options=neighbours(target.at).filter(i=>!occupant(i)&&!wallAt(i)&&hexDistance(u.at,i)<=4);landing=options.sort((a,b)=>hexDistance(u.at,a)-hexDistance(u.at,b))[0]}
    if(landing==null||occupant(landing)||wallAt(landing)){current.busy=false;paintField();return false}
-   const from=u.at;u.at=landing;u.gust=1.3;u.guard=true;
+   const from=u.at,fromEl=piece(u),dest=$('field').children[landing];
+   const dx=(dest?.offsetLeft||0)-(fromEl?.offsetLeft||0),dy=(dest?.offsetTop||0)-(fromEl?.offsetTop||0);
+   battleFacing(u,fromEl,dx);battleStance(fromEl,'march');
+   await battleAnimation(battleMotionArt(fromEl),[{transform:'none'},{transform:'translate('+dx*.5+'px,'+(dy*.5-24)+'px) scale(1.08)'},{transform:'translate('+dx+'px,'+dy+'px)'}],340);
+   u.at=landing;u.gust=1.3;u.guard=true;paintField();
    setCooldown(u,tier);effect('effect-wind',from);animateAbility(u,u,tier);
    $('battleLog').textContent=u.name+' перелетает через поле и занимает новую позицию.';
   }else if(tier===5){
@@ -4399,7 +4497,7 @@ mainMenu();
    u.gust=1.18;setCooldown(u,tier);animateAbility(u,target,tier);
    $('battleLog').textContent=u.name+' впадает в ярость · сокрушительный удар −'+amount+'.';
   }
-  current.abilityMode=false;await wait(140);if(battle!==current)return true;
+  current.abilityMode=false;await wait(260);if(battle!==current)return true;
   await advanceBattleTurn(current);return true;
   }catch(error){recoverBattle(current,error);return false}
  }
@@ -4456,8 +4554,7 @@ mainMenu();
  };
  root.beginSkirmish=function(){baseBeginSkirmish();if(battle)battle.units.forEach(u=>{u.abilityReadyRound=1;u.abilityUsed=0});updateWarfareControls()};
  root.strike=async function(u,v,spell){
-  const attacker=piece(u),victim=piece(v);attacker?.classList.add(spell?'combat-cast':u.ranged?'combat-ranged':'combat-melee');victim?.classList.add('combat-impact');
-  if(spell)effect('effect-arcane',v.at);else if(u.ranged)effect('effect-arrow',v.at);
+  const attacker=piece(u),victim=piece(v);attacker?.classList.add(spell?'combat-cast':u.ranged?'combat-ranged':'combat-melee');
   try{return await baseStrike(u,v,spell)}
   finally{attacker?.classList.remove('combat-cast','combat-ranged','combat-melee');victim?.classList.remove('combat-impact')}
  };

@@ -103,7 +103,8 @@ function paintField(){
    cell.classList.add(v.enemy?'foe':'ally');
    if(v===u)cell.classList.add('acting');
    cell.id='piece'+battle.units.indexOf(v);
-   cell.innerHTML=(v.code==null?illustratedGuard(v.kind):creature(v.code))+(v.kind===state.hero?'<i class="captain">♛</i>':'')+'<span class="stack">'+(v.guard?'◆ ':'')+countOf(v)+'</span><span class="vital" style="width:'+v.hp/v.max*72+'%"></span>';
+   decorateBattleMotion(cell,v);
+   cell.innerHTML='<span class="battle-figure">'+(v.code==null?illustratedGuard(v.kind):creature(v.code))+'<span class="battle-frame" aria-hidden="true"></span></span>'+(v.kind===state.hero?'<i class="captain">♛</i>':'')+'<span class="stack">'+(v.guard?'◆ ':'')+countOf(v)+'</span><span class="vital" style="width:'+v.hp/v.max*72+'%"></span>';
    cell.title=v.name+' · '+Math.ceil(v.hp)+' здоровья · '+(v.ranged?'Стрелки':'Ближний бой');
    cell.setAttribute('aria-label',cell.title);
   }else if(own&&((u.tier===4&&Math.abs(y-Math.floor(u.at/9))+Math.abs(i%9-u.at%9)<=4)||hexPath(u.at,i).length===2))cell.classList.add('step');
@@ -121,16 +122,19 @@ async function battleAnimation(el,frames,duration){
  if(shortMotion()||!el||typeof el.animate!=='function')return;
  let timer,animation;
  try{
-  animation=el.animate(frames,{duration});
-  await Promise.race([Promise.resolve(animation.finished).catch(()=>{}),new Promise(done=>{timer=setTimeout(done,duration+350)})]);
+  animation=el.animate(frames,{duration,easing:'ease-in-out'});
+  activeBattleAnimations.add(animation);
+  await Promise.race([Promise.resolve(animation.finished).catch(()=>{}),new Promise(done=>{timer=setTimeout(done,duration+150)})]);
  }catch(e){/* optional motion */}
- finally{if(timer!=null)clearTimeout(timer);try{animation?.cancel?.()}catch(e){}}
+ finally{if(timer!=null)clearTimeout(timer);activeBattleAnimations.delete(animation);try{animation?.cancel?.()}catch(e){}}
 }
 async function marchUnit(u,path){
  for(const at of path){
   const el=piece(u),dest=$('field').children[at];
   const dx=(dest?.offsetLeft||0)-(el?.offsetLeft||0),dy=(dest?.offsetTop||0)-(el?.offsetTop||0);
-  await battleAnimation(el,[{transform:'none'},{transform:'translate('+dx+'px,'+dy+'px)'}],180);
+  battleFacing(u,el,dx);battleStance(el,'march');
+  const art=battleMotionArt(el);
+  await battleAnimation(art,[{transform:'none'},{transform:'translate('+dx*.52+'px,'+(dy*.52-(u.tier===4?15:3))+'px)'},{transform:'translate('+dx+'px,'+dy+'px)'}],u.tier===4?270:170);
   u.at=at;if(battle.siege&&at%9===5&&!u.enemy)u.hp=Math.max(.1,u.hp-4);paintField();
  }
 }
@@ -138,14 +142,20 @@ async function strike(u,v,spell){
  combatSound(spell);
  const el=piece(u),victim=piece(v);
  const dx=(victim?.offsetLeft||0)-(el?.offsetLeft||0),dy=(victim?.offsetTop||0)-(el?.offsetTop||0);
+ battleFacing(u,el,dx);battleStance(el,spell?'cast':u.ranged?'shoot':'attack');
  if(!shortMotion()){
+  const art=battleMotionArt(el);
   if(spell||u.ranged){
-   const shot=document.createElement('span');shot.className='bolt'+(spell?' magic':'');
-   el?.append(shot);
-   await battleAnimation(shot,[{transform:'translate(0,0)'},{transform:'translate('+dx+'px,'+dy+'px)'}],300);
+   await battleAnimation(art,[{transform:'none'},{transform:spell?'translateY(-5px) scale(1.05)':'translateX('+(-Math.sign(dx)*4)+'px) scale(.98)'},{transform:'none'}],150);
+   const shot=document.createElement('span');shot.className='bolt'+(spell?' magic':'');el?.append(shot);
+   const angle=Math.atan2(dy,dx)*180/Math.PI,rotate=spell?'':' rotate('+angle+'deg)';
+   await battleAnimation(shot,[{transform:'translate(0,0)'+rotate},{transform:'translate('+dx+'px,'+dy+'px)'+rotate}],Math.min(310,Math.max(140,Math.hypot(dx,dy)*.85)));
    shot.remove?.();
-  }else await battleAnimation(el,[{transform:'none'},{transform:'translate('+dx*.48+'px,'+dy*.48+'px)'},{transform:'none'}],275);
+  }else{
+   await battleAnimation(art,[{transform:'none'},{transform:'translate('+(-dx*.15)+'px,'+(-dy*.12)+'px) scale(.98)'},{transform:'translate('+dx*.50+'px,'+dy*.50+'px)'},{transform:'none'}],300);
+  }
  }
+ battleStance(el,u.guard?'guard':'idle');
  const h=heroById(state.hero);
  let amount=spell?h.spellDamage+modifiers(state.roster[state.activeIndex]).magic+(state.roster[state.activeIndex].runes?10:0)+(h.id==='shoroh'?4:0):(u.enemy?battle.enemyPower*1.9:battle.playerPower*1.45)*(u.ranged?.75:1)*(.7+.3*countOf(u)/u.count);
  if(!spell&&u.enemy&&battle.enemyRanks?.length)amount*=Math.min(1,.5+u.count/battle.enemyRanks.length);
@@ -167,7 +177,20 @@ async function strike(u,v,spell){
  if(u.enemy&&h.id==='eivel'&&!battle.healed&&v.hp>0){v.hp=Math.min(v.max,v.hp+25);battle.healed=true}
  const hit=document.createElement('strong');hit.className='hit';hit.textContent='−'+amount;victim?.append(hit);
  $('battleLog').textContent=u.name+' → '+v.name+' · −'+amount+' здоровья'+(v.hp?'':' · Отряд разбит');
- await delayFight(470);
+ await reactToHit(victim,v,dx,dy,spell);
+}
+async function reactToHit(cell,u,dx=0,dy=0,magic=false){
+ if(!cell)return;
+ const dead=u.hp<=0,figure=battleMotionArt(cell);battleStance(cell,dead?'fallen':'hit');cell.classList.add(magic?'combat-spell-impact':'combat-impact');
+ const bar=cell.querySelector?.('.vital');if(bar)bar.style.width=Math.max(0,u.hp/u.max*72)+'%';
+ const count=cell.querySelector?.('.stack');if(count)count.textContent=String(countOf(u));
+ const angle=Math.atan2(dy,dx),x=Math.cos(angle)*6,y=Math.sin(angle)*4;
+ try{
+  await battleAnimation(figure,dead?[{transform:'none',opacity:1},{transform:'translate('+x+'px,'+y+'px) rotate('+Math.sign(x)*15+'deg)',opacity:.85},{transform:'translateY(12px) scale(.85)',opacity:0}]:[{transform:'none'},{transform:'translate('+x+'px,'+y+'px) scale(.96)'},{transform:'none'}],dead?360:240);
+  if(!dead)battleStance(cell,u.guard?'guard':'idle');
+  else if(figure)figure.style.opacity='0';
+  if(!shortMotion())await delayFight(100);
+ }finally{cell.classList.remove('combat-impact','combat-spell-impact')}
 }
 async function orderHex(i,command=''){
  if(!battle||battle.busy||!Number.isInteger(i)||i<0||i>=boardWidth*boardHeight||wallAt(i))return;
@@ -184,7 +207,9 @@ async function orderHex(i,command=''){
  try{paintField();
  if(cast)await enchant(battle.chant,target);
  else if(command==='guard'){
-  u.guard=true;$('battleLog').textContent=u.name+' держит оборону. Урон снижен вдвое до следующего хода.';
+  u.guard=true;const el=piece(u);battleStance(el,'guard');el?.classList.add('unit-guarding');
+  $('battleLog').textContent=u.name+' держит оборону. Урон снижен вдвое до следующего хода.';
+  await battleAnimation(battleMotionArt(el),[{transform:'none'},{transform:'scale(.96) translateY(3px)'},{transform:'none'}],180);
  }else{
   if(spell)battle.spellUsed=true;
   if(!target||(!spell&&!u.ranged)){

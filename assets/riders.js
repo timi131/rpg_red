@@ -31,10 +31,15 @@ function riderSprite(container,slot,direction='se',fallbackId='raider'){
   img=document.createElement('img');img.className='start-illustration rider-sheet';img.alt='';
   img.addEventListener('load',()=>{if(img.naturalWidth)img.classList.add('loaded')});
   img.addEventListener('error',()=>img.classList.remove('loaded'));
-  wrap.append(img);container.append(fallback,wrap);
+  const walkingFrame=document.createElement('span');walkingFrame.className='rider-motion';walkingFrame.setAttribute('aria-hidden','true');
+  wrap.append(img,walkingFrame);container.append(fallback,wrap);
  }
  container.classList.add('rider-token');
  container.dataset.direction=direction;
+ const motion=motionRiderSpec(spec.slot,mapRiderDirection(direction));
+ container.dataset.motionSide=String(!!motion);
+ if(motion){wrap.style.setProperty('--rider-motion-row',motion.row+'%');wrap.style.setProperty('--rider-motion-mirror',String(motion.mirror))}
+ if(container.id==='heroToken')requestMotionAtlas('rider');
  wrap.style.setProperty('--rider-flip',spec.flip?-1:1);
  wrap.style.setProperty('--rider-tilt',spec.tilt+'deg');
  img.style.setProperty('--rider-x',-(spec.slot%3)*100+'%');

@@ -88,9 +88,9 @@
  }
  function setCooldown(u,tier){u.abilityReadyRound=battle.round+(tier===7?3:2);u.abilityUsed=(u.abilityUsed||0)+1}
  function animateAbility(u,target,tier){
-  const a=piece(u),b=target&&piece(target);a?.classList.add('combat-ability');if(b)b.classList.add('combat-impact');
+  const a=piece(u),b=target&&piece(target);a?.classList.add('combat-ability');battleStance(a,tier===1?'guard':tier===3?'cast':'attack');if(b&&b!==a){b.classList.add('combat-impact');battleStance(b,tier===3?'idle':'hit')}
   effect(tier===5?'effect-venom':tier===7?'effect-rage':tier===4?'effect-wind':'effect-gold',target?target.at:u.at);
-  if(!shortMotion()&&a){const art=a.querySelector('.unit-sprite');void battleAnimation(art,[{transform:'translateY(0) scale(1)'},{transform:'translateY(-7px) scale(1.09)'},{transform:'translateY(0) scale(1)'}],330)}
+  if(!shortMotion()&&a){const art=battleMotionArt(a);void battleAnimation(art,[{transform:'translateY(0) scale(1)'},{transform:'translateY(-7px) scale(1.09)'},{transform:'translateY(0) scale(1)'}],330)}
   setTimeout(()=>{a?.classList.remove('combat-ability');b?.classList.remove('combat-impact')},520);
  }
  async function performAbility(u,index,automatic){
@@ -120,7 +120,11 @@
    let landing=index;
    if(target&&target!==u){const options=neighbours(target.at).filter(i=>!occupant(i)&&!wallAt(i)&&hexDistance(u.at,i)<=4);landing=options.sort((a,b)=>hexDistance(u.at,a)-hexDistance(u.at,b))[0]}
    if(landing==null||occupant(landing)||wallAt(landing)){current.busy=false;paintField();return false}
-   const from=u.at;u.at=landing;u.gust=1.3;u.guard=true;
+   const from=u.at,fromEl=piece(u),dest=$('field').children[landing];
+   const dx=(dest?.offsetLeft||0)-(fromEl?.offsetLeft||0),dy=(dest?.offsetTop||0)-(fromEl?.offsetTop||0);
+   battleFacing(u,fromEl,dx);battleStance(fromEl,'march');
+   await battleAnimation(battleMotionArt(fromEl),[{transform:'none'},{transform:'translate('+dx*.5+'px,'+(dy*.5-24)+'px) scale(1.08)'},{transform:'translate('+dx+'px,'+dy+'px)'}],340);
+   u.at=landing;u.gust=1.3;u.guard=true;paintField();
    setCooldown(u,tier);effect('effect-wind',from);animateAbility(u,u,tier);
    $('battleLog').textContent=u.name+' перелетает через поле и занимает новую позицию.';
   }else if(tier===5){
@@ -140,7 +144,7 @@
    u.gust=1.18;setCooldown(u,tier);animateAbility(u,target,tier);
    $('battleLog').textContent=u.name+' впадает в ярость · сокрушительный удар −'+amount+'.';
   }
-  current.abilityMode=false;await wait(140);if(battle!==current)return true;
+  current.abilityMode=false;await wait(260);if(battle!==current)return true;
   await advanceBattleTurn(current);return true;
   }catch(error){recoverBattle(current,error);return false}
  }
@@ -197,8 +201,7 @@
  };
  root.beginSkirmish=function(){baseBeginSkirmish();if(battle)battle.units.forEach(u=>{u.abilityReadyRound=1;u.abilityUsed=0});updateWarfareControls()};
  root.strike=async function(u,v,spell){
-  const attacker=piece(u),victim=piece(v);attacker?.classList.add(spell?'combat-cast':u.ranged?'combat-ranged':'combat-melee');victim?.classList.add('combat-impact');
-  if(spell)effect('effect-arcane',v.at);else if(u.ranged)effect('effect-arrow',v.at);
+  const attacker=piece(u),victim=piece(v);attacker?.classList.add(spell?'combat-cast':u.ranged?'combat-ranged':'combat-melee');
   try{return await baseStrike(u,v,spell)}
   finally{attacker?.classList.remove('combat-cast','combat-ranged','combat-melee');victim?.classList.remove('combat-impact')}
  };

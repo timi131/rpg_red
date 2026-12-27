@@ -137,7 +137,7 @@ function inspectCell(i,allowTravel=true){
  drawRoutes();
 }
 let marching=false;
-const shortMotion=()=>window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+const shortMotion=()=>motionReduced();
 async function travel(){
  if(!plan||marching||battle||!state)return;
  const {steps,goal}=plan;
@@ -165,7 +165,7 @@ async function travel(){
     function frame(t){
      if(finished)return;
      try{
-     const f=duration?Math.min(1,Math.max(0,(t-start)/duration)):1;
+     const f=duration&&!shortMotion()?Math.min(1,Math.max(0,(t-start)/duration)):1;
      token.style.left=(a.x+(b.x-a.x)*f)+'%';token.style.top=(a.y+(b.y-a.y)*f)+'%';
      mapPanX=ox+(tx-ox)*f;mapPanY=oy+(ty-oy)*f;
      applyMapTransform();
