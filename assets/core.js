@@ -1928,27 +1928,110 @@ const townArtSites=['hall','inn','barracks','archery','market','guild','forge','
 const townSceneOrder=['archery','hall','guild','barracks','inn','market','forge','wall','elite'];
 const townSiteSymbols={hall:'♜',inn:'⚑',barracks:'⚔',archery:'➶',market:'⚖',guild:'✦',forge:'⚒',wall:'▰',elite:'♛'};
 function townArtPath(race){return 'assets/city-'+townArtRace[race]+'.webp?v=3.5'}
+// City presentation v5.4.0: state-derived scenery; no new game/save fields.
+const cityPanoramaFiles=['city-panorama-north-5.4.jpg','city-panorama-wild-5.4.jpg','city-panorama-coast-5.4.jpg'];
+const cityScenePositions={
+ archery:[13,19,20,37],hall:[37,13,25,43],guild:[64,18,21,38],barracks:[86,20,21,38],
+ inn:[10,56,20,39],market:[30,54,20,41],forge:[50,55,20,40],wall:[70,54,20,41],elite:[89,55,20,40]
+};
+const cityLivingSites={hall:'lantern',inn:'lantern',barracks:'lantern',market:'lantern',forge:'smoke',guild:'arcane',elite:'arcane'};
+const cityImageCache=new Map();
+let cityViewMode='scene',cityBuildFlash=null;
+try{cityViewMode=localStorage.getItem('gg.city.view')==='list'?'list':'scene'}catch(e){}
+function cityPanoramaSpec(race){return {file:cityPanoramaFiles[Math.floor(race/2)]||cityPanoramaFiles[0],row:race%2?100:0}}
+function townSiteState(city,site,key,day,funds){
+ const level=city.level[key]||0;
+ const price=site.prices[level-(key==='hall'||key==='barracks'?1:0)];
+ const needs=price?site.requires.filter(([id,n])=>(city.level[id]||0)<n):[];
+ let status='complete';
+ if(price)status=needs.length?'locked':city.built===day?'tomorrow':price.some((n,i)=>n>(funds[i]||0))?'poor':'ready';
+ const label=level?'Ур. '+level+(status==='ready'?' · улучшить':''):({ready:'Построить',locked:'Нужны здания',tomorrow:'Завтра',poor:'Нет ресурсов',complete:'Свободно'}[status]);
+ return {level,status,label};
+}
+function requestCityImage(file,view,flag){
+ const existing=cityImageCache.get(file);
+ if(existing){view.dataset[flag]=String(existing.state==='ready');if(existing.state==='loading')existing.listeners.push({view,flag});return}
+ if(typeof Image==='undefined')return;
+ const rec={state:'loading',listeners:[{view,flag}]};cityImageCache.set(file,rec);
+ function finish(ok){
+  rec.state=ok?'ready':'failed';
+  for(const entry of rec.listeners){const e=entry.view;if(e.dataset[flag+'File']===file)e.dataset[flag]=String(ok)}
+  rec.listeners.length=0;
+ }
+ try{const img=new Image();img.onload=()=>finish(!!img.naturalWidth&&!!img.naturalHeight);img.onerror=()=>finish(false);img.src='assets/'+file}catch(e){finish(false)}
+}
+function applyCityViewMode(){
+ const view=$('townView'),scroll=$('townScroll');
+ if(view)view.dataset.view=cityViewMode;
+ if(scroll)scroll.dataset.view=cityViewMode;
+ for(const [id,mode] of [['citySceneMode','scene'],['cityListMode','list']]){
+  const el=$(id);if(el){el.setAttribute('aria-pressed',String(cityViewMode===mode));el.classList.toggle('active',cityViewMode===mode)}
+ }
+ if(cityViewMode==='list'&&scroll)scroll.scrollLeft=0;
+}
+function setCityViewMode(mode){
+ if(mode!=='scene'&&mode!=='list')return;
+ cityViewMode=mode;try{localStorage.setItem('gg.city.view',mode)}catch(e){}
+ applyCityViewMode();
+}
+function selectCitySite(key){
+ chooseSite(key);
+ // The action panel is often below the panorama on vertical phone screens.
+ if(window.matchMedia?.('(max-width: 720px)').matches)$('townSitePanel')?.scrollIntoView?.({block:'start',behavior:motionReduced()?'auto':'smooth'});
+}
+function citySiteButton(key,city,sites,selected,flash){
+ const race=city.race,site=sites[key],st=townSiteState(city,site,key,state.day,[state.gold,state.wood,state.crystal]);
+ const btn=document.createElement('button');btn.type='button';
+ btn.className='city-site '+(st.level?'built':'unbuilt')+(key===selected?' selected':'')+(key==='hall'?' city-seat':'')+(flash===key?' new-building':'');
+ btn.dataset.site=key;btn.dataset.level=String(st.level);btn.dataset.buildState=st.status;
+ btn.setAttribute('aria-label',site.name+(st.level?' · уровень '+st.level:' · не построено')+' · '+st.label);
+ btn.setAttribute('aria-pressed',String(key===selected));
+ const slot=townArtSites.indexOf(key),[x,y,w,h]=cityScenePositions[key];
+ btn.style.setProperty('--sprite-x',-(slot%3)*100+'%');btn.style.setProperty('--sprite-y',-Math.floor(slot/3)*100+'%');
+ btn.style.setProperty('--site-x',x+'%');btn.style.setProperty('--site-y',y+'%');btn.style.setProperty('--site-w',w+'%');btn.style.setProperty('--site-h',h+'%');
+ btn.style.setProperty('--plot-x',(race%3)*50+'%');btn.style.setProperty('--plot-y',Math.floor(race/3)*100+'%');
+ btn.style.setProperty('--structure-scale',String(Math.min(1.15,1+(st.level-1)*.075)));
+ const life=st.level&&cityLivingSites[key]?'<span class="city-life life-'+cityLivingSites[key]+'" aria-hidden="true"></span>':'';
+ btn.innerHTML='<span class="city-building"><span class="city-building-symbol" aria-hidden="true">'+townSiteSymbols[key]+'</span><span class="city-building-sprite"><img class="start-illustration city-building-art" alt="" src="'+townArtPath(race)+'"></span><span class="city-plot" aria-hidden="true"></span>'+life+'</span><span class="city-site-label"><b>'+site.name+'</b><small>'+st.label+'</small></span>';
+ btn.onclick=()=>selectCitySite(key);return btn;
+}
 function townStage(city,sites,selected){
- const race=city.race,p=PEOPLES[race],view=$('townView');
- view.replaceChildren();view.dataset.race=townArtRace[race];view.style.setProperty('--city-accent',p.color);view.style.setProperty('--city-ground',p.land);
- const background=document.createElement('img');background.className='city-panorama start-illustration';background.alt='';
- background.src='assets/start-'+townArtRace[race]+'.webp?v=3.3';view.append(background);
- const shade=document.createElement('div');shade.className='city-shade';view.append(shade);
+ const race=city.race,p=PEOPLES[race],view=$('townView'),scroll=$('townScroll');
+ // Selection alone does not recreate the picture, restart ambient effects, or lose pan.
+ const sceneKey=JSON.stringify([managedCityId,race,state.day,city.built,state.gold,state.wood,state.crystal,townArtSites.map(id=>city.level[id]||0)]);
+ if(view.dataset.sceneKey===sceneKey&&view.children[3]){
+  for(const btn of view.children[3].children){const active=btn.dataset.site===selected;btn.classList.toggle('selected',active);btn.setAttribute('aria-pressed',String(active))}
+  applyCityViewMode();return;
+ }
+ const oldCity=view.dataset.cityId,oldPan=scroll?.scrollLeft||0;
+ view.replaceChildren();view.dataset.sceneKey=sceneKey;view.dataset.cityId=managedCityId||'';view.dataset.race=townArtRace[race];
+ view.style.setProperty('--city-accent',p.color);view.style.setProperty('--city-ground',p.land);
+ const spec=cityPanoramaSpec(race);
+ view.dataset.panoramaReadyFile=spec.file;view.dataset.plotsReadyFile='city-plots-5.4.png';
+ view.style.setProperty('--panorama-row',spec.row+'%');
+ const background=document.createElement('div');background.className='city-panorama';background.setAttribute('aria-hidden','true');
+ const fallback=document.createElement('img');fallback.className='start-illustration city-panorama-fallback';fallback.alt='';
+ fallback.src='assets/start-'+townArtRace[race]+'.webp?v=3.3';background.append(fallback);
+ const art=document.createElement('div');art.className='city-panorama-art';background.append(art);view.append(background);
+ const shade=document.createElement('div');shade.className='city-shade';shade.setAttribute('aria-hidden','true');view.append(shade);
  const skylineInfo=document.createElement('div');skylineInfo.className='city-stage-info';
  const total=townArtSites.filter(id=>city.level[id]>0).length;
  skylineInfo.innerHTML='<span>'+p.theme+'</span><strong>Построено '+total+' из '+townArtSites.length+'</strong>';view.append(skylineInfo);
  const grid=document.createElement('div');grid.className='city-sites';view.append(grid);
- for(const key of townSceneOrder){
-  const site=sites[key],level=city.level[key]||0,btn=document.createElement('button');
-  btn.type='button';btn.className='city-site'+(level?' built':' unbuilt')+(key===selected?' selected':'')+(key==='hall'?' city-seat':'');
-  btn.dataset.site=key;
-  btn.setAttribute('aria-label',site.name+(level?' · уровень '+level:' · не построено'));
-  btn.setAttribute('aria-pressed',String(key===selected));
-  const slot=townArtSites.indexOf(key);
-  btn.style.setProperty('--sprite-x',-(slot%3)*100+'%');btn.style.setProperty('--sprite-y',-Math.floor(slot/3)*100+'%');
-  btn.innerHTML='<span class="city-building"><span class="city-building-symbol" aria-hidden="true">'+townSiteSymbols[key]+'</span><span class="city-building-sprite"><img class="start-illustration city-building-art" alt="" src="'+townArtPath(race)+'"></span></span><span class="city-site-label"><b>'+site.name+'</b><small>'+(level?'Уровень '+level:'＋ Построить')+'</small></span>';
-  btn.onclick=()=>chooseSite(key);grid.append(btn);
- }
+ const flash=cityBuildFlash?.city===managedCityId?cityBuildFlash.site:null;
+ for(const key of townSceneOrder)grid.append(citySiteButton(key,city,sites,selected,flash));
+ if(flash)cityBuildFlash=null;
+ const ambient=document.createElement('div');ambient.className='city-ambient';ambient.setAttribute('aria-hidden','true');
+ ambient.innerHTML='<span class="city-drift"></span><span class="city-walker walker-near"></span><span class="city-walker walker-far"></span>';
+ view.append(ambient);
+ requestCityImage(spec.file,view,'panoramaReady');requestCityImage('city-plots-5.4.png',view,'plotsReady');
+ applyCityViewMode();
+ if(scroll&&cityViewMode==='scene')scroll.scrollLeft=oldCity===managedCityId?oldPan:0;
+}
+function registerCityViewControls(){
+ $('citySceneMode').onclick=()=>setCityViewMode('scene');
+ $('cityListMode').onclick=()=>setCityViewMode('list');
+ applyCityViewMode();
 }
 
 // assets/town.js
@@ -2012,7 +2095,9 @@ function openCity(id){
  if(!state||battle||editorMode||marching||state.lost||state.won||online&&(networkBusy||state.seat!==online.seat))return;
  const n=typeof id==='string'?ownedTown(id):atTown();
  if(!n)return;
- managedCityId=n.id;tutorialRecord('city');
+ managedCityId=n.id;
+ $('townView').dataset.sceneKey='';
+ tutorialRecord('city');
  $('gameScreen').inert=true;$('gameTools').inert=true;chosenSite='hall';$('cityModal').classList.add('open');$('townNotice').textContent='';
  showTown();refreshTutorial();
 }
@@ -2060,7 +2145,7 @@ function showTown(){
   const need=b.requires.filter(([k,l])=>(c.level[k]||0)<l);
   const reason=need.length?'Нужно построить — '+need.map(([k,l])=>sites[k].name+' ур. '+l).join(', '):c.built===state.day?'Строительство доступно завтра':!afford(p)?'Не хватает ресурсов':'';
   townButton(panel,(lvl?'Улучшить':'Построить')+' · '+priceLabel(p),()=>townTransaction(p,()=>{
-   c.level[id]=lvl+1;c.built=state.day;tutorialRecord('build');
+   c.level[id]=lvl+1;c.built=state.day;cityBuildFlash={city:n.id,site:id};tutorialRecord('build');
    if(!lvl&&id!=='hall')c.stock[id]=growth(c,id);
    if(id==='barracks')c.stock.barracks+=4;
    if(id==='wall')d.garrison+=5;
@@ -2101,6 +2186,7 @@ function showTown(){
 function archers(r){
  return Math.max(0,Math.min(r.troops-1,r.ranged??Math.floor(r.troops/3)));
 }
+registerCityViewControls();
 $('closeCity').onclick=closeCity;
 $('cityRoute').onclick=routeToManagedCity;
 $('capitalOpen').onclick=()=>{const n=ownedTown(state.playerCapitalId)||NODES.find(n=>ownedTown(n.id));if(n)openCity(n.id)};
@@ -4500,7 +4586,7 @@ function launchMode(quick=false){
   state=previousState;plan=null;
   $('heroSelect').classList.add('active');$('gameScreen').classList.remove('active');$('resources').hidden=true;$('gameTools').hidden=true;
   showSetupPanel();setupStage=2;showSetupStage();
-  $('setupError').textContent='Не удалось открыть карту (5.3.0): '+String(e&&e.message||e).slice(0,180)+'.';
+  $('setupError').textContent='Не удалось открыть карту (5.4.0): '+String(e&&e.message||e).slice(0,180)+'.';
   $('setupError').hidden=false;$('setupRetry').hidden=false;
  }finally{launchPending=false;$('launchOverlay').hidden=true;}
 }

@@ -58,7 +58,9 @@ function openCity(id){
  if(!state||battle||editorMode||marching||state.lost||state.won||online&&(networkBusy||state.seat!==online.seat))return;
  const n=typeof id==='string'?ownedTown(id):atTown();
  if(!n)return;
- managedCityId=n.id;tutorialRecord('city');
+ managedCityId=n.id;
+ $('townView').dataset.sceneKey='';
+ tutorialRecord('city');
  $('gameScreen').inert=true;$('gameTools').inert=true;chosenSite='hall';$('cityModal').classList.add('open');$('townNotice').textContent='';
  showTown();refreshTutorial();
 }
@@ -106,7 +108,7 @@ function showTown(){
   const need=b.requires.filter(([k,l])=>(c.level[k]||0)<l);
   const reason=need.length?'Нужно построить — '+need.map(([k,l])=>sites[k].name+' ур. '+l).join(', '):c.built===state.day?'Строительство доступно завтра':!afford(p)?'Не хватает ресурсов':'';
   townButton(panel,(lvl?'Улучшить':'Построить')+' · '+priceLabel(p),()=>townTransaction(p,()=>{
-   c.level[id]=lvl+1;c.built=state.day;tutorialRecord('build');
+   c.level[id]=lvl+1;c.built=state.day;cityBuildFlash={city:n.id,site:id};tutorialRecord('build');
    if(!lvl&&id!=='hall')c.stock[id]=growth(c,id);
    if(id==='barracks')c.stock.barracks+=4;
    if(id==='wall')d.garrison+=5;
@@ -147,6 +149,7 @@ function showTown(){
 function archers(r){
  return Math.max(0,Math.min(r.troops-1,r.ranged??Math.floor(r.troops/3)));
 }
+registerCityViewControls();
 $('closeCity').onclick=closeCity;
 $('cityRoute').onclick=routeToManagedCity;
 $('capitalOpen').onclick=()=>{const n=ownedTown(state.playerCapitalId)||NODES.find(n=>ownedTown(n.id));if(n)openCity(n.id)};

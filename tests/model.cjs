@@ -67,11 +67,13 @@ for(let race=0;race<6;race++){
  assert.equal(grid.children.length,9);assert.equal(townData(town).race,race);
  assert.ok(grid.children.every(b=>b.innerHTML.includes(townArtPath(race))));
  const market=grid.children.find(b=>b.dataset.site==='market');
- assert.ok(market.className.includes('unbuilt'));market.onclick();
+ assert.ok(market.className.includes('unbuilt'));assert.equal(market.dataset.buildState,'ready');market.onclick();assert.equal(stage.children[3],grid,'selecting does not reconstruct the scene');
  const buy=$('siteActions').children.find(b=>b.textContent?.startsWith('Построить'));
  assert.ok(buy&&!buy.disabled);buy.onclick();
  assert.equal(townData(town).level.market,1);
  assert.ok(stage.children[3].children.find(b=>b.dataset.site==='market').className.split(' ').includes('built'));
+ assert.equal(stage.children[3].children.find(b=>b.dataset.site==='market').dataset.level,'1');
+ assert.ok(stage.children[3].children.find(b=>b.dataset.site==='market').className.includes('new-building'));
  assert.equal(state.gold,90);closeCity();
 }
 console.log('PASS six illustrated cities and real construction transactions');
