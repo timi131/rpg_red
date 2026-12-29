@@ -435,10 +435,60 @@ function validateMapData(data){
  data.nodes.forEach(n=>{n.links=(Array.isArray(n.links)?n.links:[]).filter(id=>ids.has(id))});
  return data;
 }
+// Read the documented h3m2json v2 export. Imported towns use Georgrand rules.
+function adaptHeroesMap(data){
+ const {size,overworldTiles,objects}=data;
+ if(data._version!==2||!['RoE','AB','SoD'].includes(data.format)){
+  throw Error('Нужен экспорт h3m2json v2 для RoE, AB или SoD.');
+ }
+ if(![36,72,108,144].includes(size)||!Array.isArray(overworldTiles)||overworldTiles.length!==size*size||!Array.isArray(objects)){
+  throw Error('В файле отсутствует полная карта поверхности.');
+ }
+ const terrains={dirt:'plain',desert:'plain',grass:'plain',snow:'snow',swamp:'swamp',rough:'plain',
+  subterranean:'cave',lava:'plain',water:'water',rock:'mountain'};
+ const terrain=overworldTiles.map(tile=>{
+  const kind=tile&&Object.hasOwn(terrains,tile.terrain)&&terrains[tile.terrain];
+  if(!kind)throw Error('Неизвестная местность в файле Heroes III.');
+  return tile.road&&kind!=='water'&&kind!=='mountain'?'road':kind;
+ });
+ const starts=Object.values(data.players||{}).filter(p=>p?.startingTown?.z===0);
+ const preferred=starts.find(p=>p.canBeHuman)||starts[0];
+ const towns=[];
+ const used=new Set();
+ for(const obj of objects){
+  if(!obj||![77,98].includes(obj.class)&&obj.group!=='town'||obj.z!==0||!Number.isInteger(obj.x)||!Number.isInteger(obj.y))continue;
+  // The exported object anchor is two columns to the right of the town entrance.
+  const x=obj.x-2,y=obj.y;
+  if(x<0||x>=size||y<0||y>=size)continue;
+  const i=y*size+x;
+  if(used.has(i)||!Number.isFinite(costs[terrain[i]]))continue;
+  used.add(i);
+  towns.push({x,y,index:obj.index});
+ }
+ if(towns.length<2||towns.length>500)throw Error('На поверхности нужно от 2 до 500 городов.');
+ function isStart(t,p){
+  const start=p?.startingTown;
+  // h3m2json adjusts startingTown.x to the object anchor.
+  return start&&(start.object!=null&&start.object===t.index||start.x===t.x+2&&start.y===t.y);
+ }
+ const first=towns.findIndex(t=>isStart(t,preferred));
+ if(first>0)towns.unshift(...towns.splice(first,1));
+ const rival=towns.findIndex((t,i)=>i>0&&starts.some(p=>p!==preferred&&isStart(t,p)));
+ if(rival>1)towns.splice(1,0,...towns.splice(rival,1));
+ const nodes=towns.map((t,i)=>({
+  id:i===0?'town':i===1?'enemycamp':'importtown_'+i,
+  name:i===0?'Стартовая столица':i===1?'Вражеская столица':'Город '+(i+1),
+  type:'town',icon:'🏰',people:i%6,free:i>1&&!starts.some(p=>isStart(t,p)),
+  x:(t.x+.5)*100/size,y:(t.y+.5)*100/size,links:[],desc:'Город на импортированной карте.'
+ }));
+ return {format:'georgrand-map-v1',name:typeof data.name==='string'?data.name.replace(/[<>&]/g,''):'Карта Heroes III',
+  grid:{columns:size,rows:size},terrain,nodes,settings:{type:'continent',kingdoms:nodes.filter(n=>!n.free).length,players:1}};
+}
 function importMapFile(file){
  if(!file)return;const reader=new FileReader();
  reader.onload=()=>{try{
-  const data=validateMapData(JSON.parse(reader.result));NODES=JSON.parse(JSON.stringify(data.nodes));NODES.filter(n=>n.type==='town').forEach((n,i)=>{if(!PEOPLES[n.people])n.people=i%6});
+  const input=JSON.parse(reader.result);
+  const data=validateMapData(Array.isArray(input?.overworldTiles)?adaptHeroesMap(input):input);NODES=JSON.parse(JSON.stringify(data.nodes));NODES.filter(n=>n.type==='town').forEach((n,i)=>{if(!PEOPLES[n.people])n.people=i%6});
   setMapDimensions(data.grid?.columns||14,data.grid?.rows||9);
   mapTerrain=Array.isArray(data.terrain)&&data.terrain.length===GRID_COLS*GRID_ROWS?data.terrain:Array(GRID_COLS*GRID_ROWS).fill('plain');
   worldSettings={...worldSettings,...(data.settings||{})};
@@ -461,7 +511,7 @@ function render(){
  const active=state.roster[state.activeIndex];
  active.pos=state.playerPos;active.points=state.moves;
  if(!editorMode){for(const r of state.roster)uncover(square(getNode(r.pos)),r);diplomacyVision();}
- 
+
  const h=heroById(state.hero);if($('heroFace').dataset.hero!==h.id){$('heroFace').dataset.hero=h.id;$('heroFace').innerHTML=figure(h.id)+'<img alt="" class="hero-portrait-image" src="'+heroPortrait(h.id)+'">';}$('heroName').textContent=h.name;$('heroSkill').textContent=h.skill;
  $('gold').textContent=state.gold;$('wood').textContent=state.wood;$('crystal').textContent=state.crystal;$('troops').textContent=state.troops;$('day').textContent=state.day;
  renderRoster();renderKingdomPanel();profileSummary();
@@ -669,7 +719,7 @@ function startBattle(id,opts={}){
  $('playerBattleName').textContent=h.name;$('enemyBattleName').textContent=battle.enemyName;
  $('playerUnitText').textContent=`Бойцы: ${state.troops} · Сила армии: ${battle.playerPower}`;$('enemyUnitText').textContent=opts.enemyHero?`Сила вражеского героя: ${power}`:`Сила охраны: ${power}`;
  $('battleLog').textContent='Выбери приказ для своего отряда.';$('spellBtn').textContent='✨ '+h.spell;$('spellBtn').disabled=false;
- beginSkirmish();$('battleModal').classList.add('open');
+ beginSkirmish();$('battleModal').classList.add('open');runEnemyTurn(battle);
 }
 function updateBattleBars(){
  $('playerHpBar').style.width=Math.max(0,battle.playerHp/battle.playerMax*100)+'%';$('enemyHpBar').style.width=Math.max(0,battle.enemyHp/battle.enemyMax*100)+'%';
@@ -1040,7 +1090,7 @@ function playBattlefieldEvent(field,current){
 }
 
 // assets/skirmish.js
-// Odd-row hex coordinates. Units alternate, skipping fallen stacks.
+// Odd-row hex coordinates and round-based stack initiative.
 const boardWidth=9, boardHeight=5;
 function neighbours(i){
  const x=i%boardWidth,y=Math.floor(i/boardWidth),d=y%2;
@@ -1051,6 +1101,13 @@ const living=()=>battle.units.filter(u=>u.hp>0);
 const occupant=i=>living().find(u=>u.at===i);
 const actor=()=>battle.units[battle.turn];
 const countOf=u=>Math.ceil(u.count*u.hp/u.max);
+const stackSpeed=u=>({1:2,2:3,3:2,4:4,5:3,6:3,7:2}[u.tier]||3);
+const canShoot=u=>u.ranged&&!neighbours(u.at).some(i=>{
+ const v=occupant(i);return v&&v.enemy!==u.enemy;
+});
+function sortInitiative(){
+ battle.units.sort((a,b)=>stackSpeed(b)-stackSpeed(a)||a.deployment-b.deployment);
+}
 function hexPath(start,goal){
  const queue=[[start]],seen=new Set([start]);
  for(const path of queue){
@@ -1101,18 +1158,16 @@ function beginSkirmish(){
  if(enemyGroups.length){
   const total=enemyGroups.reduce((s,[,n])=>s+n,0),positions=[25,17,35,7];
   enemyGroups.forEach(([code,count],i)=>deploy(species(code).name,code,true,positions[i],battle.enemyHp*count/total,count));
-  // Interleave enemy and friendly stacks rather than taking every friendly turn first.
-  const a=units.filter(u=>!u.enemy),b=units.filter(u=>u.enemy);units.length=0;
-  for(let i=0;i<Math.max(a.length,b.length);i++){if(a[i])units.push(a[i]);if(b[i])units.push(b[i])}
  }
- Object.assign(battle,{units,turn:0,busy:false});initSiege();
+ units.forEach((u,i)=>{u.deployment=i});
+ Object.assign(battle,{units,turn:0,busy:false});initSiege();sortInitiative();
  $('battleTitle').textContent='Битва · '+getNode(battle.node).name;
- $('battleLog').textContent='Выбери подсвеченную клетку или противника. Лучники стреляют через всё поле.';
+ $('battleLog').textContent='Выбери подсвеченную клетку или противника. Соседний враг блокирует стрельбу. Первый удар в ближнем бою может вызвать ответ.';
  paintField();
 }
 function targetsFor(u){
  return living().filter(v=>v.enemy!==u.enemy).map(v=>({v,path:hexPath(u.at,v.at)}))
- .filter(t=>t.path.length||u.ranged).sort((a,b)=>a.path.length-b.path.length);
+ .filter(t=>t.path.length||canShoot(u)).sort((a,b)=>(a.path.length||Infinity)-(b.path.length||Infinity));
 }
 const battlefieldEnvironments={
  plain:{id:'meadow',name:'Открытая равнина'},forest:{id:'forest',name:'Лесная опушка'},
@@ -1134,7 +1189,8 @@ function paintField(){
  $('bookOpen').disabled=!own||battle.magicRound===battle.round;
  $('attackBtn').disabled=$('defendBtn').disabled=$('retreatBtn').disabled=!own;
  $('spellBtn').disabled=!own||battle.spellUsed||u.kind!==state.hero;
- $('attackBtn').textContent=u.ranged?'Выстрел':!targetsFor(u).length?'Оборона':targetsFor(u)[0]?.path.length>4?'Сблизиться':'Атаковать';
+ $('waitBtn').disabled=!own||u.waitedRound===battle.round;
+ $('attackBtn').textContent=canShoot(u)?'Выстрел':!targetsFor(u).length?'Оборона':targetsFor(u)[0]?.path.length>stackSpeed(u)+2?'Сблизиться':'Атаковать';
  for(let i=0;i<boardWidth*boardHeight;i++){
   const cell=document.createElement('button'),v=occupant(i);
   const y=Math.floor(i/boardWidth);
@@ -1147,10 +1203,12 @@ function paintField(){
    cell.id='piece'+battle.units.indexOf(v);
    decorateBattleMotion(cell,v);
    cell.innerHTML='<span class="battle-figure">'+(v.code==null?illustratedGuard(v.kind):creature(v.code))+'<span class="battle-frame" aria-hidden="true"></span></span>'+(v.kind===state.hero?'<i class="captain">♛</i>':'')+'<span class="stack">'+(v.guard?'◆ ':'')+countOf(v)+'</span><span class="vital" style="width:'+v.hp/v.max*72+'%"></span>';
-   cell.title=v.name+' · '+Math.ceil(v.hp)+' здоровья · '+(v.ranged?'Стрелки':'Ближний бой');
+   cell.title=v.name+' · '+Math.ceil(v.hp)+' здоровья · '+(v.ranged?'Стрелки':'Ближний бой')+' · Скорость '+stackSpeed(v);
    cell.setAttribute('aria-label',cell.title);
-  }else if(own&&((u.tier===4&&Math.abs(y-Math.floor(u.at/9))+Math.abs(i%9-u.at%9)<=4)||hexPath(u.at,i).length===2))cell.classList.add('step');
-  else if(own&&hexPath(u.at,i).length===3)cell.classList.add('step');
+  }else if(own&&!wallAt(i)){
+   const distance=hexPath(u.at,i).length-1;
+   if(canFlyTo(u,i)||distance>0&&distance<=stackSpeed(u))cell.classList.add('step');
+  }
   cell.onclick=()=>{if(own)orderHex(i)};
   field.append(cell);
  }
@@ -1171,6 +1229,15 @@ async function battleAnimation(el,frames,duration,preview=false){
  }catch(e){/* optional motion */}
  finally{if(timer!=null)clearTimeout(timer);activeBattleAnimations.delete(animation);try{animation?.cancel?.()}catch(e){}}
 }
+function canFlyTo(u,i){
+ if(u.tier!==4||wallAt(i)||occupant(i))return false;
+ let edge=[u.at],seen=new Set(edge);
+ for(let step=0;step<stackSpeed(u);step++){
+  edge=edge.flatMap(neighbours).filter(j=>!seen.has(j)&&seen.add(j));
+  if(edge.includes(i))return true;
+ }
+ return false;
+}
 async function marchUnit(u,path){
  for(const at of path){
   const el=piece(u),dest=$('field').children[at];
@@ -1178,17 +1245,20 @@ async function marchUnit(u,path){
   battleFacing(u,el,dx);battleStance(el,'march');
   const art=battleMotionArt(el);
   await animateUnitMotion(art,u,'march',dx,dy);
-  u.at=at;if(battle.siege&&at%9===5&&!u.enemy)u.hp=Math.max(.1,u.hp-4);paintField();
+  u.at=at;paintField();
+  if(battle.siege&&at%boardWidth===5&&!u.enemy&&u.tier!==4){
+   u.hp=Math.max(0,u.hp-4);paintField();break;
+  }
  }
 }
-async function strike(u,v,spell){
+async function strike(u,v,spell,shot=canShoot(u),reply=false){
  combatSound(spell);
  const el=piece(u),victim=piece(v);
  const dx=(victim?.offsetLeft||0)-(el?.offsetLeft||0),dy=(victim?.offsetTop||0)-(el?.offsetTop||0);
- battleFacing(u,el,dx);battleStance(el,spell?'cast':u.ranged?'shoot':'attack');
+ battleFacing(u,el,dx);battleStance(el,spell?'cast':shot?'shoot':'attack');
  if(!shortMotion()){
   const art=battleMotionArt(el);
-  if(spell||u.ranged){
+  if(spell||shot){
    await animateUnitMotion(art,u,spell?'cast':'shoot',dx,dy);
    const shot=document.createElement('span');shot.className='bolt'+(spell?' magic':'')+' projectile-'+(spell?'moon':unitMotionProfile(u).effect);shot.style.setProperty('--shot-color',spell?'#a6d9fc':unitMotionProfile(u).color);el?.append(shot);
    const angle=Math.atan2(dy,dx)*180/Math.PI,rotate=spell?'':' rotate('+angle+'deg)';
@@ -1200,7 +1270,7 @@ async function strike(u,v,spell){
  }
  battleStance(el,u.guard?'guard':'idle');
  const h=heroById(state.hero);
- let amount=spell?h.spellDamage+modifiers(state.roster[state.activeIndex]).magic+(state.roster[state.activeIndex].runes?10:0)+(h.id==='shoroh'?4:0):(u.enemy?battle.enemyPower*1.9:battle.playerPower*1.45)*(u.ranged?.75:1)*(.7+.3*countOf(u)/u.count);
+ let amount=spell?h.spellDamage+modifiers(state.roster[state.activeIndex]).magic+(state.roster[state.activeIndex].runes?10:0)+(h.id==='shoroh'?4:0):(u.enemy?battle.enemyPower*1.9:battle.playerPower*1.45)*(shot?.75:u.ranged?.55:1)*(.7+.3*countOf(u)/u.count);
  if(!spell&&u.enemy&&battle.enemyRanks?.length)amount*=Math.min(1,.5+u.count/battle.enemyRanks.length);
  if(!spell)amount*=(u.power||1)*(1-(v.armor||0)/100);
  if(u.enemy)amount*=1-modifiers(state.roster[state.activeIndex]).ward/100;
@@ -1212,6 +1282,7 @@ async function strike(u,v,spell){
   if(Math.random()<.05)amount*=2;
   else if(Math.random()<.15)amount*=1.2;
  }
+ if(reply)amount*=.6;
  if(v.stone)amount*=typeof v.stone==='number'?v.stone:.5;
  if(u.gust)amount*=typeof u.gust==='number'?u.gust:1.4;
  if(v.guard)amount*=.5;
@@ -1219,7 +1290,7 @@ async function strike(u,v,spell){
  amount=Math.max(1,Math.round(amount));v.hp=Math.max(0,v.hp-amount);
  if(u.enemy&&h.id==='eivel'&&!battle.healed&&v.hp>0){v.hp=Math.min(v.max,v.hp+25);battle.healed=true}
  const hit=document.createElement('strong');hit.className='hit';hit.textContent='−'+amount;victim?.append(hit);
- $('battleLog').textContent=u.name+' → '+v.name+' · −'+amount+' здоровья'+(v.hp?'':' · Отряд разбит');
+ $('battleLog').textContent=(reply?'Ответный удар · ':'')+u.name+' → '+v.name+' · −'+amount+' здоровья'+(v.hp?'':' · Отряд разбит');
  unitMotionFlash(victim,u,spell?'cast':'impact');
  await reactToHit(victim,v,dx,dy,spell);
 }
@@ -1242,25 +1313,42 @@ async function orderHex(i,command=''){
  if(spell&&(battle.spellUsed||u.kind!==state.hero))return;
  const cast=!u.enemy&&battle.chant!=null&&!command;
  if(cast&&(!target||!!schools[battle.chant][4]===target.enemy))return;
- if(!cast&&command!=='guard'&&target?.enemy===u.enemy)return;
+ if(!cast&&command!=='guard'&&command!=='wait'&&target?.enemy===u.enemy)return;
  if(!cast)battle.chant=null;
- const path=command==='guard'?[]:hexPath(u.at,i);
- const flight=u.tier===4&&!target&&Math.abs(Math.floor(i/9)-Math.floor(u.at/9))+Math.abs(i%9-u.at%9)<=4;
- if(!cast&&!flight&&command!=='guard'&&(!path.length&&!(target&&(u.ranged||spell))||!target&&path.length>3))return;
+ const stand=command==='guard'||command==='wait';
+ const shot=canShoot(u)&&(!target||!neighbours(u.at).includes(target.at));
+ const path=stand?[]:hexPath(u.at,i);
+ const flight=!stand&&!target&&canFlyTo(u,i);
+ if(command==='wait'&&u.waitedRound===battle.round)return;
+ if(!cast&&!flight&&!stand&&(!path.length&&!(target&&(shot||spell))||!target&&path.length>stackSpeed(u)+1))return;
  const current=battle;battle.busy=true;
  try{paintField();
  if(cast)await enchant(battle.chant,target);
+ else if(command==='wait'){
+  u.waitedRound=battle.round;
+  battle.units.splice(battle.turn,1);
+  const deferred=battle.units.findIndex((v,j)=>j>=battle.turn&&v.waitedRound===battle.round);
+  battle.units.splice(deferred<0?battle.units.length:deferred,0,u);
+  battle.turn--;
+  $('battleLog').textContent=u.name+' ждёт конца раунда.';
+ }
  else if(command==='guard'){
   u.guard=true;const el=piece(u);battleStance(el,'guard');el?.classList.add('unit-guarding');
   $('battleLog').textContent=u.name+' держит оборону. Урон снижен вдвое до следующего хода.';
   await animateUnitMotion(battleMotionArt(el),u,'guard');
  }else{
   if(spell)battle.spellUsed=true;
-  if(!target||(!spell&&!u.ranged)){
-   await marchUnit(u,flight?[i]:path.slice(1,target?Math.min(3,path.length-1):3));
+  if(!target||(!spell&&!shot)){
+   await marchUnit(u,flight?[i]:path.slice(1,target?Math.min(stackSpeed(u)+1,path.length-1):stackSpeed(u)+1));
    $('battleLog').textContent=u.name+' меняет позицию.';
   }
-  if(target&&(spell||u.ranged||neighbours(u.at).includes(target.at)))await strike(u,target,spell);
+  if(u.hp>0&&target&&(spell||shot||neighbours(u.at).includes(target.at))){
+   await strike(u,target,spell,shot);
+   if(!spell&&!shot&&target.hp>0&&target.retaliatedRound!==battle.round){
+    target.retaliatedRound=battle.round;
+    await strike(target,u,false,false,true);
+   }
+  }
  }
  await advanceBattleTurn(current);
  }catch(error){recoverBattle(current,error)}
@@ -1277,24 +1365,36 @@ function recoverBattle(current,error){
 }
 async function advanceBattleTurn(current){
  if(!battle||battle!==current)return;
- const sum=enemy=>living().filter(v=>v.enemy===enemy).reduce((s,v)=>s+v.hp,0);
- battle.playerHp=sum(false);battle.enemyHp=sum(true);
- if(!battle.playerHp||!battle.enemyHp){
-  const won=!!battle.playerHp;
-  finishBattle(won);showToast(won?'Победа!':'Отряд отступил в столицу');return;
- }
- do{battle.turn=(battle.turn+1)%battle.units.length;if(!battle.turn){battle.round++;towerShot()}}while(actor().hp<=0);
+ if(checkBattleResult())return;
+ do{
+  battle.turn++;
+  if(battle.turn===battle.units.length){
+   battle.round++;battle.turn=0;sortInitiative();towerShot();
+   if(checkBattleResult())return;
+  }
+ }while(actor().hp<=0);
  if(actor().poison){actor().hp=Math.max(.1,actor().hp-4);actor().poison--}
  if(actor().tier===3)actor().hp=Math.min(actor().max,actor().hp+4);
  actor().guard=false;battle.busy=false;paintField();
- if(actor().enemy){
-  battle.busy=true;
-  await delayFight(520);
-  if(battle!==current)return;
-  battle.busy=false;
-  const next=aiTacticalTarget(actor());if(next)await orderHex(next.v.at);else await orderHex(actor().at,'guard');
- }
+ await runEnemyTurn(current);
 }
+function checkBattleResult(){
+ const sum=enemy=>living().filter(v=>v.enemy===enemy).reduce((s,v)=>s+v.hp,0);
+ battle.playerHp=sum(false);battle.enemyHp=sum(true);
+ if(battle.playerHp&&battle.enemyHp)return false;
+ const won=!!battle.playerHp;
+ finishBattle(won);showToast(won?'Победа!':'Отряд отступил в столицу');return true;
+}
+async function runEnemyTurn(current){
+ if(!actor().enemy)return;
+ battle.busy=true;
+ await delayFight(520);
+ if(battle!==current)return;
+ battle.busy=false;
+ const next=aiTacticalTarget(actor());
+ if(next)await orderHex(next.v.at);else await orderHex(actor().at,'guard');
+}
+$('waitBtn').onclick=()=>{if(battle&&!actor().enemy)orderHex(actor().at,'wait')};
 function playerAttack(){if(battle&&!actor().enemy){const t=targetsFor(actor())[0];if(t)orderHex(t.v.at);else defend()}}
 function castSpell(){if(battle&&!battle.busy&&!actor().enemy){const target=targetsFor(actor())[0]?.v||living().find(u=>u.enemy);if(target)orderHex(target.at,'spell')}}
 function defend(){if(battle&&!actor().enemy)orderHex(actor().at,'guard')}
@@ -1307,7 +1407,7 @@ function aiTacticalTarget(u){
  const weight=battle.enemyDoctrine==='mage'?9:battle.enemyDoctrine==='conqueror'?6:4;
  function score(t){
   const v=t.v,dist=t.path.length||10;
-  return (v.ranged?weight:0)+(1-v.hp/v.max)*8+(v.hp<=battle.enemyPower*1.5?6:0)+(v.guard?-5:0)-(u.ranged?0:dist*3)+(dist<=4?5:0);
+  return (v.ranged?weight:0)+(1-v.hp/v.max)*8+(v.hp<=battle.enemyPower*1.5?6:0)+(v.guard?-5:0)-(canShoot(u)?0:dist*3)+(dist<=4?5:0);
  }
  return list.sort((a,b)=>score(b)-score(a))[0];
 }
@@ -1666,7 +1766,7 @@ function uncover(i,r=state.roster[state.activeIndex]){
   if(j>=0&&x*x+y*y<=radius*radius)state.explored[j]=true;
  }
 }
-// Dijkstra with diagonal corner checks and terrain-dependent entry costs.
+// A* with diagonal corner checks and terrain-dependent entry costs.
 function findPath(from,to,known=true){
  if(!Number.isFinite(terrainCost(to,known)))return null;
  const queue=[[from,0]],dist=mapTerrain.map(()=>Infinity),prev=[];
@@ -1684,13 +1784,15 @@ function findPath(from,to,known=true){
   }
   if(known&&i!==from){
    const n=landmark(i),d=n&&state.nodes[n.id];
-   if(d&&((!d.owner&&d.guard>0)||(d.owner&&!isPlayerOwner(d.owner)&&diplomacyCanAttack(state.playerKingdomId,d.owner))))continue;
+   if(hostileCommanderAt(i)||d&&((!d.owner&&d.guard>0)||(d.owner&&!isPlayerOwner(d.owner)&&diplomacyCanAttack(state.playerKingdomId,d.owner))))continue;
   }
   for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
    const x=col(i),y=row(i),j=cellAt(x+dx,y+dy);
    if(!Number.isFinite(terrainCost(j,known))||known&&!state.explored[j])continue;
    if(dx&&dy&&(!Number.isFinite(terrainCost(cellAt(x+dx,y),known))||!Number.isFinite(terrainCost(cellAt(x,y+dy),known))))continue;
-   const value=dist[i]+terrainCost(j,known)+(dx&&dy?1:0);
+   const entry=terrainCost(j,known);
+   const onRoad=mapTerrain[i]==='road'&&mapTerrain[j]==='road';
+   const value=dist[i]+entry+(dx&&dy&&!onRoad?Math.max(1,Math.floor(entry/2)):0);
    if(value<dist[j]){prev[j]=i;dist[j]=value;push([j,score(j,value)])}
   }
  }
@@ -3291,7 +3393,7 @@ function towerShot(){
  const s=battle.siege;if(!s||!s.tower||s.shot===battle.round)return;
  s.shot=battle.round;
  const victims=living().filter(u=>!u.enemy).sort((a,b)=>b.hp-a.hp);
- if(victims.length){const v=victims[0];v.hp=Math.max(.1,v.hp-s.tower*5);$('battleLog').textContent='Башни обстреляли '+v.name}
+ if(victims.length){const v=victims[0];v.hp=Math.max(0,v.hp-s.tower*5);$('battleLog').textContent='Башни обстреляли '+v.name}
 }
 $('catapult').onclick=fireCatapult;
 
@@ -4884,6 +4986,8 @@ mainMenu();
   siege.hidden=!battle.siege;
   if(battle.siege){
    const s=battle.siege;info.textContent='Ворота: '+(s.gateOpen?'пролом открыт':'закрыты')+' · Стены: '+s.walls.length+'/5 · Башни: '+s.tower;
+   $('catapult').textContent=s.catapultMode?'Отменить выбор цели':'Катапульта';
+   if(s.catapultMode)for(const i of s.walls)$('field').children[i]?.classList.add('ability-target');
    ladder.disabled=!own||!s.ladderReady;ladder.textContent=s.ladderMode?'Выбери стену…':'Штурмовая лестница';
    ram.disabled=!own||s.gateOpen||!s.walls.includes(24)||!neighbours(24).includes(u.at);
   }
@@ -4904,9 +5008,9 @@ mainMenu();
   updateWarfareControls();
  };
  root.beginSkirmish=function(){baseBeginSkirmish();if(battle)battle.units.forEach(u=>{u.abilityReadyRound=1;u.abilityUsed=0});updateWarfareControls()};
- root.strike=async function(u,v,spell){
-  const attacker=piece(u),victim=piece(v);attacker?.classList.add(spell?'combat-cast':u.ranged?'combat-ranged':'combat-melee');
-  try{return await baseStrike(u,v,spell)}
+ root.strike=async function(u,v,spell,shot=canShoot(u),reply=false){
+  const attacker=piece(u),victim=piece(v);attacker?.classList.add(spell?'combat-cast':shot?'combat-ranged':'combat-melee');
+  try{return await baseStrike(u,v,spell,shot,reply)}
   finally{attacker?.classList.remove('combat-cast','combat-ranged','combat-melee');victim?.classList.remove('combat-impact')}
  };
  root.enchant=async function(id,target){
@@ -4918,6 +5022,10 @@ mainMenu();
  root.orderHex=async function(i,command){
   if(!battle||battle.busy||!Number.isInteger(i)||i<0||i>=boardWidth*boardHeight)return;
   const u=actor();
+  if(battle.siege?.catapultMode&&!u.enemy&&!command){
+   if(battle.siege.walls.includes(i))fireCatapult(i);
+   return;
+  }
   if(battle.siege?.ladderMode&&!u.enemy&&wallAt(i)){
    const s=battle.siege;s.ladderAt=i;s.ladderReady=false;s.ladderMode=false;
    $('battleLog').textContent='Штурмовая лестница установлена. По этой клетке можно пройти через стену.';
@@ -4925,12 +5033,13 @@ mainMenu();
   }
   if(battle.abilityMode&&!u.enemy){await performAbility(u,i,false);return}
   if(u.enemy){const plan=aiAbility(u);if(plan){await performAbility(u,plan.index,true);return}}
+  if(command&&battle.siege)battle.siege.catapultMode=false;
   return baseOrderHex(i,command);
  };
- root.fireCatapult=function(){
+ root.fireCatapult=function(target){
   const s=battle?.siege;if(!s||battle.busy||actor().enemy||s.last===battle.round)return;
   if(!s.walls.length&&!s.tower)return;
-  s.last=battle.round;const i=s.walls.includes(24)?24:s.walls[0];if(i==null){s.tower--;queueBattlefieldEvent(battle,25,'catapult');$('battleLog').textContent='Катапульта разрушила башню.';paintField();return}queueBattlefieldEvent(battle,i,'catapult');
+  s.catapultMode=false;s.last=battle.round;const i=s.walls.includes(target)?target:s.walls.includes(24)?24:s.walls[0];if(i==null){s.tower--;queueBattlefieldEvent(battle,25,'catapult');$('battleLog').textContent='Катапульта разрушила башню.';paintField();return}queueBattlefieldEvent(battle,i,'catapult');
   if(i===24){s.gateHP=0;s.gateOpen=true;s.walls=s.walls.filter(j=>j!==24);$('battleLog').textContent='Каменное ядро разбивает главные ворота!'}
   else{s.wallHP[i]=Math.max(0,(s.wallHP[i]||2)-1);if(!s.wallHP[i])s.walls=s.walls.filter(j=>j!==i);$('battleLog').textContent='Каменное ядро повреждает крепостную стену.'}
   paintField();
@@ -4949,16 +5058,24 @@ mainMenu();
   paintField();queueBattlefieldEvent(battle,24,'ram');await baseOrderHex(u.at,'guard');return true;
  };
  root.performWarfareAbility=performAbility;root.warfareAbilityNames=abilityNames;
- $('catapult').onclick=root.fireCatapult;$('ramGate').onclick=()=>root.ramGate();
+ $('catapult').onclick=()=>{
+  const s=battle?.siege;if(!s||battle.busy||actor().enemy||s.last===battle.round)return;
+  if(!s.walls.length){fireCatapult();return}
+  s.catapultMode=!s.catapultMode;s.ladderMode=false;battle.abilityMode=false;battle.chant=null;
+  $('battleLog').textContent=s.catapultMode?'Выбери ворота или участок стены.':'Выбор цели отменён.';
+  paintField();
+ };
+ $('ramGate').onclick=()=>root.ramGate();
  $('siegeLadder').onclick=()=>{
   if(!battle?.siege||!battle.siege.ladderReady||actor().enemy||battle.busy)return;
-  battle.siege.ladderMode=true;$('battleLog').textContent='Выбери подсвеченный участок стены для установки лестницы.';paintField();
+  battle.siege.catapultMode=false;battle.siege.ladderMode=true;$('battleLog').textContent='Выбери подсвеченный участок стены для установки лестницы.';paintField();
  };
  $('tacticBtn').onclick=()=>{
   if(!battle||battle.busy||actor().enemy)return;
   const u=actor();if(u.code==null||!abilityReady(u))return;
   const tier=species(u.code).tier;
   if(tier===1){performAbility(u,null,false);return}
+  if(battle.siege){battle.siege.catapultMode=false;battle.siege.ladderMode=false}
   battle.abilityMode=!battle.abilityMode;battle.chant=null;
   $('battleLog').textContent=battle.abilityMode?abilityHints[tier]:'Выбор тактической способности отменён.';paintField();
  };

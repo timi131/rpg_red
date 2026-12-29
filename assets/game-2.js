@@ -169,10 +169,60 @@ function validateMapData(data){
  data.nodes.forEach(n=>{n.links=(Array.isArray(n.links)?n.links:[]).filter(id=>ids.has(id))});
  return data;
 }
+// Read the documented h3m2json v2 export. Imported towns use Georgrand rules.
+function adaptHeroesMap(data){
+ const {size,overworldTiles,objects}=data;
+ if(data._version!==2||!['RoE','AB','SoD'].includes(data.format)){
+  throw Error('Нужен экспорт h3m2json v2 для RoE, AB или SoD.');
+ }
+ if(![36,72,108,144].includes(size)||!Array.isArray(overworldTiles)||overworldTiles.length!==size*size||!Array.isArray(objects)){
+  throw Error('В файле отсутствует полная карта поверхности.');
+ }
+ const terrains={dirt:'plain',desert:'plain',grass:'plain',snow:'snow',swamp:'swamp',rough:'plain',
+  subterranean:'cave',lava:'plain',water:'water',rock:'mountain'};
+ const terrain=overworldTiles.map(tile=>{
+  const kind=tile&&Object.hasOwn(terrains,tile.terrain)&&terrains[tile.terrain];
+  if(!kind)throw Error('Неизвестная местность в файле Heroes III.');
+  return tile.road&&kind!=='water'&&kind!=='mountain'?'road':kind;
+ });
+ const starts=Object.values(data.players||{}).filter(p=>p?.startingTown?.z===0);
+ const preferred=starts.find(p=>p.canBeHuman)||starts[0];
+ const towns=[];
+ const used=new Set();
+ for(const obj of objects){
+  if(!obj||![77,98].includes(obj.class)&&obj.group!=='town'||obj.z!==0||!Number.isInteger(obj.x)||!Number.isInteger(obj.y))continue;
+  // The exported object anchor is two columns to the right of the town entrance.
+  const x=obj.x-2,y=obj.y;
+  if(x<0||x>=size||y<0||y>=size)continue;
+  const i=y*size+x;
+  if(used.has(i)||!Number.isFinite(costs[terrain[i]]))continue;
+  used.add(i);
+  towns.push({x,y,index:obj.index});
+ }
+ if(towns.length<2||towns.length>500)throw Error('На поверхности нужно от 2 до 500 городов.');
+ function isStart(t,p){
+  const start=p?.startingTown;
+  // h3m2json adjusts startingTown.x to the object anchor.
+  return start&&(start.object!=null&&start.object===t.index||start.x===t.x+2&&start.y===t.y);
+ }
+ const first=towns.findIndex(t=>isStart(t,preferred));
+ if(first>0)towns.unshift(...towns.splice(first,1));
+ const rival=towns.findIndex((t,i)=>i>0&&starts.some(p=>p!==preferred&&isStart(t,p)));
+ if(rival>1)towns.splice(1,0,...towns.splice(rival,1));
+ const nodes=towns.map((t,i)=>({
+  id:i===0?'town':i===1?'enemycamp':'importtown_'+i,
+  name:i===0?'Стартовая столица':i===1?'Вражеская столица':'Город '+(i+1),
+  type:'town',icon:'🏰',people:i%6,free:i>1&&!starts.some(p=>isStart(t,p)),
+  x:(t.x+.5)*100/size,y:(t.y+.5)*100/size,links:[],desc:'Город на импортированной карте.'
+ }));
+ return {format:'georgrand-map-v1',name:typeof data.name==='string'?data.name.replace(/[<>&]/g,''):'Карта Heroes III',
+  grid:{columns:size,rows:size},terrain,nodes,settings:{type:'continent',kingdoms:nodes.filter(n=>!n.free).length,players:1}};
+}
 function importMapFile(file){
  if(!file)return;const reader=new FileReader();
  reader.onload=()=>{try{
-  const data=validateMapData(JSON.parse(reader.result));NODES=JSON.parse(JSON.stringify(data.nodes));NODES.filter(n=>n.type==='town').forEach((n,i)=>{if(!PEOPLES[n.people])n.people=i%6});
+  const input=JSON.parse(reader.result);
+  const data=validateMapData(Array.isArray(input?.overworldTiles)?adaptHeroesMap(input):input);NODES=JSON.parse(JSON.stringify(data.nodes));NODES.filter(n=>n.type==='town').forEach((n,i)=>{if(!PEOPLES[n.people])n.people=i%6});
   setMapDimensions(data.grid?.columns||14,data.grid?.rows||9);
   mapTerrain=Array.isArray(data.terrain)&&data.terrain.length===GRID_COLS*GRID_ROWS?data.terrain:Array(GRID_COLS*GRID_ROWS).fill('plain');
   worldSettings={...worldSettings,...(data.settings||{})};
@@ -195,7 +245,7 @@ function render(){
  const active=state.roster[state.activeIndex];
  active.pos=state.playerPos;active.points=state.moves;
  if(!editorMode){for(const r of state.roster)uncover(square(getNode(r.pos)),r);diplomacyVision();}
- 
+
  const h=heroById(state.hero);if($('heroFace').dataset.hero!==h.id){$('heroFace').dataset.hero=h.id;$('heroFace').innerHTML=figure(h.id)+'<img alt="" class="hero-portrait-image" src="'+heroPortrait(h.id)+'">';}$('heroName').textContent=h.name;$('heroSkill').textContent=h.skill;
  $('gold').textContent=state.gold;$('wood').textContent=state.wood;$('crystal').textContent=state.crystal;$('troops').textContent=state.troops;$('day').textContent=state.day;
  renderRoster();renderKingdomPanel();profileSummary();

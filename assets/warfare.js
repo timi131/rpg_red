@@ -178,6 +178,8 @@
   siege.hidden=!battle.siege;
   if(battle.siege){
    const s=battle.siege;info.textContent='Ворота: '+(s.gateOpen?'пролом открыт':'закрыты')+' · Стены: '+s.walls.length+'/5 · Башни: '+s.tower;
+   $('catapult').textContent=s.catapultMode?'Отменить выбор цели':'Катапульта';
+   if(s.catapultMode)for(const i of s.walls)$('field').children[i]?.classList.add('ability-target');
    ladder.disabled=!own||!s.ladderReady;ladder.textContent=s.ladderMode?'Выбери стену…':'Штурмовая лестница';
    ram.disabled=!own||s.gateOpen||!s.walls.includes(24)||!neighbours(24).includes(u.at);
   }
@@ -198,9 +200,9 @@
   updateWarfareControls();
  };
  root.beginSkirmish=function(){baseBeginSkirmish();if(battle)battle.units.forEach(u=>{u.abilityReadyRound=1;u.abilityUsed=0});updateWarfareControls()};
- root.strike=async function(u,v,spell){
-  const attacker=piece(u),victim=piece(v);attacker?.classList.add(spell?'combat-cast':u.ranged?'combat-ranged':'combat-melee');
-  try{return await baseStrike(u,v,spell)}
+ root.strike=async function(u,v,spell,shot=canShoot(u),reply=false){
+  const attacker=piece(u),victim=piece(v);attacker?.classList.add(spell?'combat-cast':shot?'combat-ranged':'combat-melee');
+  try{return await baseStrike(u,v,spell,shot,reply)}
   finally{attacker?.classList.remove('combat-cast','combat-ranged','combat-melee');victim?.classList.remove('combat-impact')}
  };
  root.enchant=async function(id,target){
@@ -212,6 +214,10 @@
  root.orderHex=async function(i,command){
   if(!battle||battle.busy||!Number.isInteger(i)||i<0||i>=boardWidth*boardHeight)return;
   const u=actor();
+  if(battle.siege?.catapultMode&&!u.enemy&&!command){
+   if(battle.siege.walls.includes(i))fireCatapult(i);
+   return;
+  }
   if(battle.siege?.ladderMode&&!u.enemy&&wallAt(i)){
    const s=battle.siege;s.ladderAt=i;s.ladderReady=false;s.ladderMode=false;
    $('battleLog').textContent='Штурмовая лестница установлена. По этой клетке можно пройти через стену.';
@@ -219,12 +225,13 @@
   }
   if(battle.abilityMode&&!u.enemy){await performAbility(u,i,false);return}
   if(u.enemy){const plan=aiAbility(u);if(plan){await performAbility(u,plan.index,true);return}}
+  if(command&&battle.siege)battle.siege.catapultMode=false;
   return baseOrderHex(i,command);
  };
- root.fireCatapult=function(){
+ root.fireCatapult=function(target){
   const s=battle?.siege;if(!s||battle.busy||actor().enemy||s.last===battle.round)return;
   if(!s.walls.length&&!s.tower)return;
-  s.last=battle.round;const i=s.walls.includes(24)?24:s.walls[0];if(i==null){s.tower--;queueBattlefieldEvent(battle,25,'catapult');$('battleLog').textContent='Катапульта разрушила башню.';paintField();return}queueBattlefieldEvent(battle,i,'catapult');
+  s.catapultMode=false;s.last=battle.round;const i=s.walls.includes(target)?target:s.walls.includes(24)?24:s.walls[0];if(i==null){s.tower--;queueBattlefieldEvent(battle,25,'catapult');$('battleLog').textContent='Катапульта разрушила башню.';paintField();return}queueBattlefieldEvent(battle,i,'catapult');
   if(i===24){s.gateHP=0;s.gateOpen=true;s.walls=s.walls.filter(j=>j!==24);$('battleLog').textContent='Каменное ядро разбивает главные ворота!'}
   else{s.wallHP[i]=Math.max(0,(s.wallHP[i]||2)-1);if(!s.wallHP[i])s.walls=s.walls.filter(j=>j!==i);$('battleLog').textContent='Каменное ядро повреждает крепостную стену.'}
   paintField();
@@ -243,16 +250,24 @@
   paintField();queueBattlefieldEvent(battle,24,'ram');await baseOrderHex(u.at,'guard');return true;
  };
  root.performWarfareAbility=performAbility;root.warfareAbilityNames=abilityNames;
- $('catapult').onclick=root.fireCatapult;$('ramGate').onclick=()=>root.ramGate();
+ $('catapult').onclick=()=>{
+  const s=battle?.siege;if(!s||battle.busy||actor().enemy||s.last===battle.round)return;
+  if(!s.walls.length){fireCatapult();return}
+  s.catapultMode=!s.catapultMode;s.ladderMode=false;battle.abilityMode=false;battle.chant=null;
+  $('battleLog').textContent=s.catapultMode?'Выбери ворота или участок стены.':'Выбор цели отменён.';
+  paintField();
+ };
+ $('ramGate').onclick=()=>root.ramGate();
  $('siegeLadder').onclick=()=>{
   if(!battle?.siege||!battle.siege.ladderReady||actor().enemy||battle.busy)return;
-  battle.siege.ladderMode=true;$('battleLog').textContent='Выбери подсвеченный участок стены для установки лестницы.';paintField();
+  battle.siege.catapultMode=false;battle.siege.ladderMode=true;$('battleLog').textContent='Выбери подсвеченный участок стены для установки лестницы.';paintField();
  };
  $('tacticBtn').onclick=()=>{
   if(!battle||battle.busy||actor().enemy)return;
   const u=actor();if(u.code==null||!abilityReady(u))return;
   const tier=species(u.code).tier;
   if(tier===1){performAbility(u,null,false);return}
+  if(battle.siege){battle.siege.catapultMode=false;battle.siege.ladderMode=false}
   battle.abilityMode=!battle.abilityMode;battle.chant=null;
   $('battleLog').textContent=battle.abilityMode?abilityHints[tier]:'Выбор тактической способности отменён.';paintField();
  };

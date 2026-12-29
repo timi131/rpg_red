@@ -14,15 +14,15 @@ async function request(url,mode='cors'){let task;handlers.fetch({request:{url,me
 (async()=>{
  assert.equal(await vm.runInContext('matchingPage',ctx)(page(html)),true);
  assert.equal(vm.runInContext('isEntry',ctx)(new URL(scope+'launch-5.4.0.html')),false);
- assert.equal(await vm.runInContext('matchingPage',ctx)(page(html.replace('content="5.4.0"','content="4.8"'))),false);
+ assert.equal(await vm.runInContext('matchingPage',ctx)(page(html.replace(/(name="gg-release" content=")[^"]+/, (_match,prefix)=>prefix+'4.8'))),false);
  const original=network;
  network=async url=>String(url).includes('launch-5.4.0-1.js')?new Response('truncated'):original(url);
  await assert.rejects(install());assert.equal(stored.has(shell),false);
  network=original;await install();assert.ok(stored.has(shell));
- const next=html.replace('content="5.4.0"','content="4.8"');network=async()=>page(next);
+ const next=html.replace(/(name="gg-release" content=")[^"]+/, (_match,prefix)=>prefix+'4.8');network=async()=>page(next);
  assert.equal(await (await request(scope,'navigate')).text(),next);
  assert.equal(await stored.get(shell).clone().text(),html);
  network=async()=>{throw Error('offline')};assert.equal(await (await request(scope,'navigate')).text(),html);
  network=async()=>new Response('truncated');assert.equal((await request(scope+'assets/launch-4.8-1.js')).status,503);
- console.log('PASS 5.4.0: complete offline shell, failed installation, version isolation, offline fallback and truncated modules');
+ console.log('PASS PWA: complete offline shell, failed installation, version isolation, offline fallback and truncated modules');
 })().catch(e=>{console.error(e);process.exitCode=1});

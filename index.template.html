@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/app-icon-180.png">
 <link rel="icon" type="image/png" sizes="192x192" href="assets/app-icon-192.png">
-<meta name="gg-release" content="5.4.0">
+<meta name="gg-release" content="5.4.1">
 <title>Георгранд — По ту сторону короны · 5.4.0</title>
 <link rel="stylesheet" href="assets/style.css?v=5.4.1">
 <style>html{background:#151919;color:#eed8ad;font-family:Georgia,serif}body{margin:0}button,a{touch-action:manipulation}[hidden]{display:none!important}.screen:not(.active){display:none}.startup-status{padding:10px;margin:6px;border:1px solid #aa8d57}#quickStart{min-height:48px}</style>
@@ -131,7 +131,7 @@
     <div class="editor-row">
      <button id="connectMode">Связи ИИ</button><button id="editorPanToggle">Перемещать карту</button><button id="deleteMapNode" class="danger">Удалить выбранную точку</button>
      <button id="saveMap" class="primary">Сохранить карту</button><button id="exportMap">Экспорт JSON</button>
-     <label>Импорт карты <input id="importMap" type="file" accept=".json,application/json"></label>
+     <label>Импорт карты (.json, включая экспорт h3m2json) <input id="importMap" type="file" accept=".json,application/json"></label>
      <button id="clearMap" class="quiet">Новая чистая карта</button>
     </div>
     <div id="editorStatus" aria-live="polite">Выбери кисть и нажимай на клетки карты. Связи ИИ используются для оценки расстояния между объектами.</div>
@@ -178,6 +178,7 @@
  <div class="battle-actions"><button id="bookOpen">Книга</button>
   <button class="primary" id="attackBtn">Атаковать</button>
   <button id="catapult" hidden>Катапульта</button><button id="tacticBtn" hidden type="button">Способность отряда</button><button id="spellBtn">Особая способность</button>
+  <button id="waitBtn">Ждать</button>
   <button id="defendBtn">Защищаться</button>
   <button class="danger" id="retreatBtn">Отступить</button>
  </div>

@@ -13,11 +13,11 @@
 <link rel="apple-touch-icon" sizes="180x180" href="assets/app-icon-180.png">
 <link rel="icon" type="image/png" sizes="192x192" href="assets/app-icon-192.png">
 <meta name="gg-release" content="5.4.1">
-<title>Георгранд — По ту сторону короны · 5.4.1</title>
-<link rel="stylesheet" href="assets/style.css?v=5.4.1">
+<title>Георгранд — По ту сторону короны · 5.4.0</title>
+<link rel="stylesheet" href="assets/style.css?v=62ae459ddb9c">
 <style>html{background:#151919;color:#eed8ad;font-family:Georgia,serif}body{margin:0}button,a{touch-action:manipulation}[hidden]{display:none!important}.screen:not(.active){display:none}.startup-status{padding:10px;margin:6px;border:1px solid #aa8d57}#quickStart{min-height:48px}</style>
 <script>
-window.georgrandExpectedParts=10;
+window.georgrandExpectedParts=11;
 // Startup feedback and compatibility helpers used before the game bundle.
 (function(){
  var root=document.documentElement;
@@ -45,13 +45,13 @@ window.georgrandExpectedParts=10;
   if(isFatal)fatal=true;
   failure=failure||detail(error)||'Модуль игры не загрузился';
   root.classList.add('gg-boot-failed');
-  message('Не удалось загрузить игру (5.4.0): '+failure+'. Сохранения не удаляются.',true);
+  message('Не удалось загрузить игру (5.4.1): '+failure+'. Сохранения не удаляются.',true);
  };
  win.georgrandReady=function(){
   if(fatal||win.georgrandLoadedParts.length!==win.georgrandExpectedParts||!win.georgrandLoadedParts.every(function(n,i){return n===i+1})){win.georgrandBootError('Не все части игры загрузились',true);return;}
   ready=true;root.classList.add('gg-ready');root.classList.remove('gg-boot-failed');
   var box=document.getElementById('startupStatus');if(box)box.hidden=true;
-  var switcher=document.getElementById('graphicsMode');if(switcher){switcher.href=win.georgrandLite?'play-5.4.0.html?graphics=full':'play-5.4.0.html?lite=1';switcher.textContent=win.georgrandLite?'Полная графика':'Облегчённый режим';}
+  var switcher=document.getElementById('graphicsMode');if(switcher){switcher.href=win.georgrandLite?'play-5.4.1.html?graphics=full':'play-5.4.1.html?lite=1';switcher.textContent=win.georgrandLite?'Полная графика':'Облегчённый режим';}
   Array.prototype.forEach.call(document.querySelectorAll('[data-boot]'),function(b){b.disabled=false;});
  };
  win.addEventListener('error',function(event){
@@ -193,7 +193,7 @@ window.georgrandExpectedParts=10;
     <div class="editor-row">
      <button id="connectMode">Связи ИИ</button><button id="editorPanToggle">Перемещать карту</button><button id="deleteMapNode" class="danger">Удалить выбранную точку</button>
      <button id="saveMap" class="primary">Сохранить карту</button><button id="exportMap">Экспорт JSON</button>
-     <label>Импорт карты <input id="importMap" type="file" accept=".json,application/json"></label>
+     <label>Импорт карты (.json, включая экспорт h3m2json) <input id="importMap" type="file" accept=".json,application/json"></label>
      <button id="clearMap" class="quiet">Новая чистая карта</button>
     </div>
     <div id="editorStatus" aria-live="polite">Выбери кисть и нажимай на клетки карты. Связи ИИ используются для оценки расстояния между объектами.</div>
@@ -240,6 +240,7 @@ window.georgrandExpectedParts=10;
  <div class="battle-actions"><button id="bookOpen">Книга</button>
   <button class="primary" id="attackBtn">Атаковать</button>
   <button id="catapult" hidden>Катапульта</button><button id="tacticBtn" hidden type="button">Способность отряда</button><button id="spellBtn">Особая способность</button>
+  <button id="waitBtn">Ждать</button>
   <button id="defendBtn">Защищаться</button>
   <button class="danger" id="retreatBtn">Отступить</button>
  </div>
@@ -272,16 +273,17 @@ window.georgrandExpectedParts=10;
 <section id="profileTalents"><div id="heroSpecialty"></div><h3>Дерево талантов</h3><div id="skillGrid"></div></section>
 <section id="profileGear" hidden><h3>Экипировка</h3><div id="gearSlots"></div><h3>Рюкзак</h3><div id="inventory"></div><p id="setBonus"></p></section>
 <section id="profileMagic" hidden><h3>Магическая специализация</h3><p id="schoolStatus"></p><div id="schoolGrid"></div><button id="bookInfo">Книга заклинаний</button></section></dialog><dialog id="book"><button id="bookClose">Назад</button><h2 id="bookTitle"></h2><p>Один раз в раунд вместо действия отряда. Мана восстанавливается каждый день. Специализация уменьшает стоимость заклинаний своей школы. Изучи руны в городе, чтобы открыть вторые заклинания каждой школы. Врождённая способность героя не требует маны.</p><div id="spells"></div></dialog><div id="toast"></div><div id="launchOverlay" role="status" aria-live="polite" hidden><div><strong>Подготавливаем карту…</strong><span>Это может занять несколько секунд.</span></div></div>
-<script defer data-gg-required src="assets/launch-5.4.0-1.js?v=2886ff1e1a84"></script>
-<script defer data-gg-required src="assets/launch-5.4.0-2.js?v=f24f15018ffc"></script>
-<script defer data-gg-required src="assets/launch-5.4.0-3.js?v=f48541491479"></script>
-<script defer data-gg-required src="assets/launch-5.4.0-4.js?v=d584447c0e46"></script>
-<script defer data-gg-required src="assets/launch-5.4.0-5.js?v=ff5f58081394"></script>
-<script defer data-gg-required src="assets/launch-5.4.0-6.js?v=7f80cadf028e"></script>
-<script defer data-gg-required src="assets/launch-5.4.0-7.js?v=3297963d04d8"></script>
-<script defer data-gg-required src="assets/launch-5.4.0-8.js?v=f7b74a5067bc"></script>
-<script defer data-gg-required src="assets/launch-5.4.0-9.js?v=9c99a21785e7"></script>
-<script defer data-gg-required src="assets/launch-5.4.0-10.js?v=f543499e4102"></script>
+<script defer data-gg-required src="assets/launch-5.4.0-1.js?v=974016262c34"></script>
+<script defer data-gg-required src="assets/launch-5.4.0-2.js?v=57d57f434006"></script>
+<script defer data-gg-required src="assets/launch-5.4.0-3.js?v=b1ef6ed5267d"></script>
+<script defer data-gg-required src="assets/launch-5.4.0-4.js?v=d97cc4bbdade"></script>
+<script defer data-gg-required src="assets/launch-5.4.0-5.js?v=8b25c3876160"></script>
+<script defer data-gg-required src="assets/launch-5.4.0-6.js?v=38155ea33fec"></script>
+<script defer data-gg-required src="assets/launch-5.4.0-7.js?v=67354a673c38"></script>
+<script defer data-gg-required src="assets/launch-5.4.0-8.js?v=51234cfa9722"></script>
+<script defer data-gg-required src="assets/launch-5.4.0-9.js?v=e1e9735f01e7"></script>
+<script defer data-gg-required src="assets/launch-5.4.0-10.js?v=6d24458aec00"></script>
+<script defer data-gg-required src="assets/launch-5.4.0-11.js?v=89e38dba1182"></script>
 <script defer data-gg-required src="assets/launch-5.4.0-final.js?v=933d2afa73c9"></script>
 <!-- GG_COMPLETE -->
 </body></html>

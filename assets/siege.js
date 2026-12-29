@@ -15,6 +15,6 @@ function towerShot(){
  const s=battle.siege;if(!s||!s.tower||s.shot===battle.round)return;
  s.shot=battle.round;
  const victims=living().filter(u=>!u.enemy).sort((a,b)=>b.hp-a.hp);
- if(victims.length){const v=victims[0];v.hp=Math.max(.1,v.hp-s.tower*5);$('battleLog').textContent='Башни обстреляли '+v.name}
+ if(victims.length){const v=victims[0];v.hp=Math.max(0,v.hp-s.tower*5);$('battleLog').textContent='Башни обстреляли '+v.name}
 }
 $('catapult').onclick=fireCatapult;

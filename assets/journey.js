@@ -77,7 +77,7 @@ function uncover(i,r=state.roster[state.activeIndex]){
   if(j>=0&&x*x+y*y<=radius*radius)state.explored[j]=true;
  }
 }
-// Dijkstra with diagonal corner checks and terrain-dependent entry costs.
+// A* with diagonal corner checks and terrain-dependent entry costs.
 function findPath(from,to,known=true){
  if(!Number.isFinite(terrainCost(to,known)))return null;
  const queue=[[from,0]],dist=mapTerrain.map(()=>Infinity),prev=[];
@@ -95,13 +95,15 @@ function findPath(from,to,known=true){
   }
   if(known&&i!==from){
    const n=landmark(i),d=n&&state.nodes[n.id];
-   if(d&&((!d.owner&&d.guard>0)||(d.owner&&!isPlayerOwner(d.owner)&&diplomacyCanAttack(state.playerKingdomId,d.owner))))continue;
+   if(hostileCommanderAt(i)||d&&((!d.owner&&d.guard>0)||(d.owner&&!isPlayerOwner(d.owner)&&diplomacyCanAttack(state.playerKingdomId,d.owner))))continue;
   }
   for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
    const x=col(i),y=row(i),j=cellAt(x+dx,y+dy);
    if(!Number.isFinite(terrainCost(j,known))||known&&!state.explored[j])continue;
    if(dx&&dy&&(!Number.isFinite(terrainCost(cellAt(x+dx,y),known))||!Number.isFinite(terrainCost(cellAt(x,y+dy),known))))continue;
-   const value=dist[i]+terrainCost(j,known)+(dx&&dy?1:0);
+   const entry=terrainCost(j,known);
+   const onRoad=mapTerrain[i]==='road'&&mapTerrain[j]==='road';
+   const value=dist[i]+entry+(dx&&dy&&!onRoad?Math.max(1,Math.floor(entry/2)):0);
    if(value<dist[j]){prev[j]=i;dist[j]=value;push([j,score(j,value)])}
   }
  }

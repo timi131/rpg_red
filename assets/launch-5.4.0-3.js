@@ -1,5 +1,327 @@
+// assets/motion.js
+// Optional 2D motion system. Game state and turn resolution do not depend on art.
+const motionAssets={
+ infantry:{url:'assets/infantry-motion-5.1.png',target:'field',key:'infantryReady',started:false,ready:false},
+ rider:{url:'assets/rider-motion-5.1.png',target:'mapWorld',key:'riderReady',started:false,ready:false}
+};
+let fastMotion=false;
+try{fastMotion=localStorage.getItem('gg.motion')==='fast'}catch(e){}
+const activeBattleAnimations=new Set();
+function motionReduced(){return fastMotion||!!document.hidden||!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches}
+function refreshMotionSettings(){
+ document.body?.classList?.toggle('gg-fast-motion',fastMotion);
+ for(const id of ['motionToggle','battleMotion']){const el=$(id);if(!el)continue;el.textContent=fastMotion?'⚡ Быстрые ходы':'Анимации: вкл.';el.setAttribute('aria-pressed',String(!fastMotion))}
+}
+function toggleMotion(){
+ fastMotion=!fastMotion;try{localStorage.setItem('gg.motion',fastMotion?'fast':'full')}catch(e){}
+ if(fastMotion)stopBattleMotion();
+ refreshMotionSettings();
+}
+function stopBattleMotion(){
+ for(const animation of activeBattleAnimations){try{animation.cancel()}catch(e){}}
+ activeBattleAnimations.clear();
+}
+function requestMotionAtlas(name){
+ const art=motionAssets[name];if(!art||art.started||typeof Image==='undefined')return;
+ art.started=true;
+ try{
+  const img=new Image();
+  img.onload=()=>{art.ready=!!img.naturalWidth&&img.naturalWidth*2===img.naturalHeight;const target=$(art.target);if(target)target.dataset[art.key]=String(art.ready);if(name==='infantry'&&$('bestiaryGrid'))$('bestiaryGrid').dataset.infantryReady=String(art.ready)};
+  img.onerror=()=>{art.ready=false;const target=$(art.target);if(target)target.dataset[art.key]='false'};
+  img.src=art.url;
+ }catch(e){art.ready=false}
+}
+function motionInfantryRace(u){
+ if(!u||u.code==null)return null;
+ const s=species(u.code);return s.tier===1?s.race:null;
+}
+function battleMotionArt(cell){return cell?.querySelector?.('.battle-figure')||cell}
+function battleStance(cell,stance){if(cell)cell.dataset.pose=stance}
+function battleFacing(u,cell,dx){
+ if(!u||!cell||!dx)return;
+ u.visualFacing=dx<0?-1:1;cell.style.setProperty('--unit-facing',String(u.visualFacing));cell.dataset.facing=String(u.visualFacing);
+}
+function decorateBattleMotion(cell,u){
+ const race=motionInfantryRace(u);
+ const facing=u.visualFacing|| (u.enemy?-1:1);
+ styleUnitMotion(cell,u);
+ cell.dataset.facing=String(facing);cell.dataset.pose=u.guard?'guard':'idle';
+ cell.style.setProperty('--unit-facing',String(facing));cell.style.setProperty('--motion-phase',((u.at%7)*-.31)+'s');
+ if(race!=null){cell.classList.add('motion-infantry');cell.style.setProperty('--infantry-row',(race*20)+'%');requestMotionAtlas('infantry')}
+ if(u.guard)cell.classList.add('unit-guarding');
+}
+function motionRiderSpec(slot,direction){
+ if(slot<0||slot>=6||direction==='n'||direction==='s')return null;
+ return {row:slot*20,mirror:['w','sw','nw'].includes(direction)?-1:1};
+}
+function registerMotionControls(){
+ for(const id of ['motionToggle','battleMotion'])if($(id))$(id).onclick=toggleMotion;
+ refreshMotionSettings();
+ if($('battleGridToggle'))$('battleGridToggle').onclick=toggleBattlefieldGrid;setBattlefieldGrid();
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)stopBattleMotion()});
+}
+
+// assets/unit-motion.js
+// Georgrand 5.2 — hand-authored motion profiles, independent of stats and turn rules.
+// Race order and tier order follow enlistCode. Each row describes an individual unit.
+// [name of action, movement, attack, duration(ms), lift(px), swing(deg), reach, recoil, effect]
+const unitMotionTable=[
+ [
+  ['Копейный выпад','step','thrust',270,3,7,.54,4,'steel'],
+  ['Арбалетный выстрел','step','crossbow',235,2,3,.18,5,'bolt'],
+  ['Удар паладина','heavy','slash',350,4,-18,.48,3,'gold'],
+  ['Соколиный бросок','flight','dive',300,24,16,.68,5,'wind'],
+  ['Световой посох','float','cast',365,7,5,.24,3,'gold'],
+  ['Львиный удар','rush','maul',390,18,-15,.64,3,'gold'],
+  ['Бросок грифона','flight','dive',320,22,12,.62,5,'steel']
+ ],
+ [
+  ['Теневой клинок','step','slash',285,4,-24,.52,5,'shadow'],
+  ['Лунное заклятие','float','cast',345,8,7,.24,3,'moon'],
+  ['Призрачное касание','float','phase',325,10,5,.65,2,'shadow'],
+  ['Вороний бросок','flight','dive',245,28,21,.72,7,'moon'],
+  ['Похищение сна','float','cast',385,12,-7,.21,2,'shadow'],
+  ['Звёздный обвал','float','cast',420,12,-10,.45,2,'moon'],
+  ['Рывок лунной змеи','slither','lunge',255,5,-12,.72,4,'moon']
+ ],
+ [
+  ['Удар лозой','step','whip',285,5,-13,.48,6,'leaf'],
+  ['Лесная стрела','step','bow',290,3,6,.22,6,'leaf'],
+  ['Кошачий прыжок','pounce','pounce',245,12,17,.75,7,'leaf'],
+  ['Пикирование совы','flight','dive',270,32,12,.7,5,'wind'],
+  ['Шипы терновника','root','cast',375,4,-4,.23,2,'thorn'],
+  ['Дыхание дракона','flight','breath',410,23,9,.48,3,'leaf'],
+  ['Удар древня','heavy','slam',440,3,-14,.42,2,'leaf']
+ ],
+ [
+  ['Удар щитом','heavy','bash',315,2,9,.47,2,'steel'],
+  ['Громовой выстрел','heavy','crossbow',310,1,3,.14,9,'spark'],
+  ['Молотобоец','heavy','slam',395,3,-25,.52,2,'spark'],
+  ['Горное пикирование','flight','dive',320,22,18,.59,3,'wind'],
+  ['Алхимический сосуд','step','throw',335,4,-19,.28,4,'acid'],
+  ['Удар титана','heavy','slam',445,2,-33,.51,1,'stone'],
+  ['Медный таран','rush','bash',350,2,10,.73,1,'spark']
+ ],
+ [
+  ['Удар саламандры','slither','whip',260,4,14,.58,6,'ember'],
+  ['Огненный залп','step','breath',305,5,4,.27,7,'ember'],
+  ['Бешеный размах','rush','slash',240,6,-29,.66,6,'ember'],
+  ['Огненное пикирование','flight','dive',280,29,25,.75,4,'ember'],
+  ['Жало пепла','flight','thrust',260,18,11,.33,5,'acid'],
+  ['Лавовый разлом','heavy','slam',430,5,-28,.50,1,'lava'],
+  ['Рывок виверны','flight','maul',350,18,20,.62,3,'ember']
+ ],
+ [
+  ['Удар трезубцем','step','thrust',290,5,13,.58,4,'water'],
+  ['Песнь сирены','float','cast',350,11,-4,.22,3,'pearl'],
+  ['Скольжение ската','glide','phase',295,17,10,.65,4,'water'],
+  ['Рывок крылатки','flight','dive',305,20,-14,.64,5,'water'],
+  ['Укус медузы','float','whip',345,12,19,.32,4,'acid'],
+  ['Удар щупалец','heavy','maul',435,7,-22,.57,1,'pearl'],
+  ['Хвост левиафана','slither','whip',390,5,-26,.6,2,'water']
+ ]
+];
+const motionEffectColors={steel:'#dbcab0',bolt:'#efdbac',gold:'#f9d078',wind:'#c2d5db',shadow:'#a68bbf',moon:'#b6c4f6',leaf:'#b5cf89',thorn:'#8cbd68',spark:'#ffbf78',acid:'#c7df75',stone:'#b5a995',ember:'#f9a35a',lava:'#fb7043',water:'#80cedf',pearl:'#bddce1'};
+function unitMotionProfile(u){
+ const code=typeof u==='number'?u:u?.code;
+ const s=code!=null&&Number.isInteger(code)&&code>=0&&code<84?species(code):species(u?.kind==='hunter'?1:enlistCode(3,3));
+ const [label,travel,attack,duration,lift,swing,reach,recoil,effect]=unitMotionTable[s.race][s.tier-1];
+ return {label,travel,attack,duration,lift,swing,reach,recoil,effect,color:motionEffectColors[effect],race:s.race,tier:s.tier,veteran:s.veteran};
+}
+const motionTransform=(x=0,y=0,rot=0,sx=1,sy=sx)=>'translate('+x.toFixed(2)+'px,'+y.toFixed(2)+'px) rotate('+rot.toFixed(2)+'deg) scale('+sx.toFixed(3)+','+sy.toFixed(3)+')';
+function unitMotionSequence(u,action,dx=0,dy=0){
+ const p=unitMotionProfile(u),sign=dx<0?-1:1,lift=p.lift,rot=p.swing*sign;
+ const t=(x=0,y=0,r=0,sx=1,sy=sx,extra={})=>({...extra,transform:motionTransform(x,y,r,sx,sy)});
+ const neutral=t();
+ if(action==='march'){
+  const flight=['flight','glide','float'].includes(p.travel),heavy=p.travel==='heavy'||p.travel==='root',bounce=p.travel==='pounce'?Math.max(9,lift):flight?lift:heavy?1:Math.min(7,lift);
+  const mid=t(dx*.49,dy*.49-bounce,flight?rot*.22:p.travel==='slither'?rot*.22:rot*.10,heavy?1.025:1.04,heavy?.98:1.02);
+  const frames=[neutral,t(dx*.19,dy*.19-(heavy?0:bounce*.43),-rot*.12,1,heavy?.98:1),mid,t(dx*.81,dy*.81-bounce*.34,rot*.08),t(dx,dy)];
+  return {frames,duration:Math.min(360,Math.round(p.duration*.60)+(flight?70:heavy?38:0))};
+ }
+ if(action==='guard')return {frames:[neutral,t(0,Math.max(2,Math.min(lift*.35,5)),-rot*.18,1.04,.91),neutral],duration:Math.round(p.duration*.62)};
+ if(action==='hit')return {frames:[neutral,t(sign*p.recoil,Math.min(5,lift*.22),rot*.19,.98,.95),neutral],duration:Math.round(125+p.duration*.32)};
+ if(action==='fallen')return {frames:[neutral,t(sign*p.recoil,4,sign*(14+Math.abs(rot)*.6),.96,.97,{opacity:.78}),t(sign*p.recoil*.7,10,sign*24,.80,.72,{opacity:0})],duration:Math.round(180+p.duration*.45)};
+ const shot=action==='shoot'||action==='cast',kind=action==='cast'?'cast':p.attack;
+ const reach=shot?0:Math.min(.73,p.reach),ax=dx*reach,ay=dy*reach;
+ const wind=t(-sign*Math.min(9,3+Math.abs(rot)*.12),Math.min(3,lift*.17),-rot*.55,.95,1.04);
+ let frames;
+ switch(kind){
+  case 'thrust':case 'lunge':frames=[neutral,wind,t(ax,ay-Math.min(4,lift),rot*.55,1.05,.98),t(ax*.50,ay*.5,rot*.25),neutral];break;
+  case 'slash':case 'whip':frames=[neutral,t(-sign*4,-Math.min(lift,10),-rot,1.02,1.05),t(ax,ay,rot,1.06,.96),neutral];break;
+  case 'slam':case 'bash':frames=[neutral,t(-sign*3,-Math.min(lift+5,16),-rot*.8,.97,1.08),t(ax,ay+3,rot,.99,.88),t(ax*.6,ay,rot*.2,1.06,.97),neutral];break;
+  case 'pounce':case 'dive':case 'maul':frames=[neutral,t(-sign*3,3,-rot*.2,1.06,.87),t(ax*.65,ay*.65-Math.min(lift,27),-rot*.45,.98,1.08),t(ax,ay,rot*.53,1.08,.94),neutral];break;
+  case 'phase':frames=[neutral,t(0,-lift*.4,rot*.22,.96,1.05,{opacity:.55}),t(ax,ay-lift*.45,-rot*.2,1.08,1.02,{opacity:.86}),neutral];break;
+  case 'crossbow':case 'bow':frames=[neutral,t(-sign*3,-1,-rot*.5,.98,1.035),t(-sign*p.recoil,1,rot*.2,.96,.96),neutral];break;
+  case 'throw':frames=[neutral,t(-sign*4,-lift,-rot*.7,.95,1.04),t(sign*5,1,rot*.55,1.07,.96),neutral];break;
+  case 'breath':frames=[neutral,t(-sign*3,-lift*.35,-rot*.15,.96,1.04),t(shot?sign*4:ax,shot?-2:ay,rot*.2,1.12,.98),neutral];break;
+  default:frames=[neutral,t(0,-Math.min(15,lift+5),-rot*.2,1.04,1.08,{filter:'brightness(1.13)'}),t(sign*2,-lift*.35,rot*.4,1.08,1.04,{filter:'brightness(1.23)'}),neutral];break;
+ }
+ return {frames,duration:shot?Math.round(p.duration*.68):p.duration};
+}
+function styleUnitMotion(cell,u){
+ const p=unitMotionProfile(u);
+ cell.dataset.motionKind=p.travel;cell.dataset.motionEffect=p.effect;
+ cell.style.setProperty('--motion-color',p.color);
+ cell.style.setProperty('--unit-idle-lift',Math.max(1,Math.min(5,p.lift*.2))+'px');
+ cell.style.setProperty('--unit-idle-period',(2.15+p.duration/230).toFixed(2)+'s');
+ return p;
+}
+async function animateUnitMotion(el,u,action,dx=0,dy=0,preview=false){
+ const seq=unitMotionSequence(u,action,dx,dy);
+ await battleAnimation(el,seq.frames,seq.duration,preview);
+}
+function unitMotionFlash(cell,u,kind='impact'){
+ if(!cell||shortMotion())return;
+ const p=unitMotionProfile(u),fx=document.createElement('span');
+ fx.className='unit-motion-fx fx-'+kind+' fx-'+p.effect;fx.style.setProperty('--fx-color',p.color);
+ fx.setAttribute('aria-hidden','true');cell.append(fx);
+ const timer=setTimeout(()=>fx.remove?.(),480);
+ return {fx,timer};
+}
+async function previewUnitMotion(card,code,action){
+ if(!card||card.dataset.previewBusy==='true')return;
+ const stage=card.querySelector('.beast-art'),art=stage?.querySelector('.battle-figure'),button=card.querySelector('.beast-preview');
+ if(!art||!button)return;
+ card.dataset.previewBusy='true';button.disabled=true;
+ try{
+  const p=unitMotionProfile(code);const move=action==='march',strike=action==='attack';
+  stage.dataset.pose=move?'march':strike?(p.tier===2||p.tier===5?'shoot':'attack'):action;
+  if(strike)unitMotionFlash(stage,code,'cast');
+  if(move){const seq=unitMotionSequence(code,'march',28,0);await battleAnimation(art,[...seq.frames,...seq.frames.slice(0,-1).reverse()],seq.duration*2,true)}
+  else{
+   const ranged=strike&&[2,5].includes(p.tier);await animateUnitMotion(art,code,ranged?'shoot':action,strike?46:10,0,true);
+   if(ranged&&!document.hidden&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){
+    const shot=document.createElement('span');shot.className='beast-projectile projectile-'+p.effect;shot.style.setProperty('--shot-color',p.color);stage.append(shot);
+    try{await battleAnimation(shot,[{transform:'translateX(0)',opacity:1},{transform:'translateX(64px)',opacity:0}],240,true)}finally{shot.remove?.()}
+   }
+  }
+ }finally{stage.dataset.pose='idle';button.disabled=false;card.dataset.previewBusy='false'}
+}
+
+// assets/battlefield.js
+// Georgrand 5.3 — battlefield presentation only. The first 45 children always
+// remain the original interactive hexes; scenery never becomes a path obstacle.
+const battlefieldArt={
+ terrain:{url:'assets/battle-terrain-5.3.jpg',key:'terrainArt',status:null},
+ siege:{url:'assets/battle-sieges-5.3.jpg',key:'siegeArt',status:null},
+ walls:{url:'assets/battle-walls-5.3.png',key:'wallArt',status:null}
+};
+const battlefieldAtmosphere={
+ meadow:'dust',forest:'mist',mountain:'dust',snow:'snow',marsh:'mist',cave:'embers'
+};
+const siegeHexes=[6,15,24,33,42];
+let battlefieldGrid=true;
+try{battlefieldGrid=localStorage.getItem('gg.battle.grid')!=='soft'}catch(e){}
+function setBattlefieldGrid(){
+ const field=$('field'),btn=$('battleGridToggle');
+ if(field)field.dataset.grid=battlefieldGrid?'visible':'soft';
+ if(btn){btn.textContent=battlefieldGrid?'Сетка: вкл.':'Сетка: мягкая';btn.setAttribute('aria-pressed',String(battlefieldGrid))}
+}
+function toggleBattlefieldGrid(){
+ battlefieldGrid=!battlefieldGrid;
+ try{localStorage.setItem('gg.battle.grid',battlefieldGrid?'visible':'soft')}catch(e){}
+ setBattlefieldGrid();
+}
+function requestBattlefieldArt(name,field){
+ const a=battlefieldArt[name];if(!a||!field)return;
+ if(a.status!==null){field.dataset[a.key]=a.status==='ready'?'true':'false';return}
+ if(typeof Image==='undefined')return;
+ a.status='loading';field.dataset[a.key]='false';
+ try{
+  const img=new Image();
+  img.onload=()=>{a.status=img.naturalWidth>0&&img.naturalHeight>0?'ready':'failed';const target=$('field');if(target)target.dataset[a.key]=String(a.status==='ready')};
+  img.onerror=()=>{a.status='failed';const target=$('field');if(target)target.dataset[a.key]='false'};
+  img.src=a.url;
+ }catch(e){a.status='failed'}
+}
+function siegeTileState(s,i){
+ if(!s||!siegeHexes.includes(i))return null;
+ if(s.ladderAt===i)return 'ladder';
+ if(!s.walls.includes(i)||i===24&&s.gateOpen)return 'rubble';
+ if(i===24)return 'gate';
+ return (s.wallHP?.[i]??2)<2?'damaged':'wall';
+}
+const siegeSpriteSlot={wall:0,damaged:1,gate:2,rubble:3,tower:4,ladder:5};
+function siegeSprite(kind){
+ const slot=siegeSpriteSlot[kind],el=document.createElement('span');
+ el.className='siege-sprite sprite-'+kind;el.setAttribute('aria-hidden','true');
+ el.style.setProperty('--wall-x',(slot%3)*50+'%');
+ el.style.setProperty('--wall-y',Math.floor(slot/3)*100+'%');
+ return el;
+}
+function applyBattlefieldPresentation(field,current){
+ if(!field||!current)return;
+ field.dataset.weather=battlefieldAtmosphere[field.dataset.biome]||'dust';
+ field.dataset.fortress=current.siege?'true':'false';
+ setBattlefieldGrid();
+ if(current.siege){requestBattlefieldArt('siege',field);requestBattlefieldArt('walls',field)}else requestBattlefieldArt('terrain',field);
+ const atmosphere=document.createElement('div');atmosphere.className='battle-atmosphere';atmosphere.setAttribute('aria-hidden','true');field.append(atmosphere);
+}
+function paintSiegeStructures(field,s){
+ if(!s)return;
+ // Reuse logical cell indices, even if a wall has been breached or ladder added.
+ for(const i of siegeHexes){
+  const cell=field.children[i],kind=siegeTileState(s,i);if(!cell||!kind)continue;
+  cell.dataset.structure=kind;
+  const hp=s.wallHP?.[i]??2,closed=kind==='gate'||kind==='wall'||kind==='damaged';
+  if(closed){
+   cell.classList.add('siege-wall');cell.dataset.wallHp=String(kind==='gate'?(s.gateHP??1):hp);
+   if(kind==='damaged')cell.classList.add('wall-damaged');
+   cell.title=(kind==='gate'?'Главные ворота':'Стена крепости')+' · прочность '+(kind==='gate'?(s.gateHP??1):hp);
+   cell.setAttribute('aria-label',cell.title);
+   // An illustration-ready CSS rule hides fallback glyph text, not the whole button.
+   const label=document.createElement('span');label.className='siege-fallback';label.textContent=kind==='gate'?'Ворота':'▥';
+   cell.textContent='';cell.append(label);
+  }else if(kind==='ladder'){
+   cell.classList.add('ladder-bridge');
+   if(!occupant(i)){cell.title='Штурмовая лестница · проход открыт';cell.setAttribute('aria-label',cell.title);cell.textContent='';const label=document.createElement('span');label.className='siege-fallback';label.textContent='╱╱';cell.append(label)}
+  }else{
+   cell.classList.add('siege-breach');
+   if(!occupant(i)){cell.title='Пролом · проход открыт';cell.setAttribute('aria-label',cell.title)}
+  }
+  cell.append(siegeSprite(kind));
+ }
+ const scenery=document.createElement('div');scenery.className='siege-scenery';scenery.setAttribute('aria-hidden','true');
+ for(let i=0;i<Math.max(0,Math.min(2,s.tower||0));i++){const tower=siegeSprite('tower');tower.classList.add(i===0?'tower-north':'tower-south');scenery.append(tower)}
+ field.append(scenery);
+ if(s.ladderMode)s.walls.forEach(i=>field.children[i]?.classList.add('ladder-target'));
+}
+function battlefieldCenter(field,i){
+ const cell=field.children[i];if(!cell)return null;
+ // The actual cell positioning is the source of truth for both desktop and mobile.
+ const x=(cell.offsetLeft||0)+(cell.offsetWidth||0)*.5,y=(cell.offsetTop||0)+(cell.offsetHeight||0)*.53;
+ return {x,y};
+}
+function battlefieldBurst(field,i,kind){
+ const p=battlefieldCenter(field,i);if(!p||shortMotion())return;
+ const el=document.createElement('span');el.setAttribute('aria-hidden','true');el.className='battle-burst burst-'+kind;
+ el.style.left=p.x+'px';el.style.top=p.y+'px';field.append(el);setTimeout(()=>el.remove?.(),650);
+}
+async function battlefieldProjectile(field,i,kind){
+ if(!field||shortMotion())return;
+ const p=battlefieldCenter(field,i);if(!p)return;
+ const origin=kind==='tower'?{x:field.clientWidth*.91,y:field.clientHeight*.16}:{x:field.clientWidth*.09,y:field.clientHeight*.86};
+ const el=document.createElement('span');el.className='siege-projectile projectile-'+kind;el.setAttribute('aria-hidden','true');
+ el.style.left=origin.x+'px';el.style.top=origin.y+'px';field.append(el);
+ const dx=p.x-origin.x,dy=p.y-origin.y,arc=kind==='tower'?12:Math.min(64,field.clientHeight*.23);
+ try{
+  await battleAnimation(el,[{transform:'translate(0,0) scale(.8)'},{transform:'translate('+dx*.52+'px,'+(dy*.52-arc)+'px) scale(1.13)'},{transform:'translate('+dx+'px,'+dy+'px) scale(.85)'}],kind==='tower'?250:390);
+  if(el.isConnected&&field.isConnected)battlefieldBurst(field,i,kind);
+ }finally{el.remove?.()}
+}
+function queueBattlefieldEvent(current,i,kind){
+ if(!current||shortMotion())return;
+ current.visualSiegeEvent={i,kind};
+}
+function playBattlefieldEvent(field,current){
+ const e=current?.visualSiegeEvent;if(!e)return;delete current.visualSiegeEvent;
+ if(e.kind==='ram')battlefieldBurst(field,e.i,'ram');
+ else void battlefieldProjectile(field,e.i,e.kind);
+}
+
 // assets/skirmish.js
-// Odd-row hex coordinates. Units alternate, skipping fallen stacks.
+// Odd-row hex coordinates and round-based stack initiative.
 const boardWidth=9, boardHeight=5;
 function neighbours(i){
  const x=i%boardWidth,y=Math.floor(i/boardWidth),d=y%2;
@@ -10,6 +332,13 @@ const living=()=>battle.units.filter(u=>u.hp>0);
 const occupant=i=>living().find(u=>u.at===i);
 const actor=()=>battle.units[battle.turn];
 const countOf=u=>Math.ceil(u.count*u.hp/u.max);
+const stackSpeed=u=>({1:2,2:3,3:2,4:4,5:3,6:3,7:2}[u.tier]||3);
+const canShoot=u=>u.ranged&&!neighbours(u.at).some(i=>{
+ const v=occupant(i);return v&&v.enemy!==u.enemy;
+});
+function sortInitiative(){
+ battle.units.sort((a,b)=>stackSpeed(b)-stackSpeed(a)||a.deployment-b.deployment);
+}
 function hexPath(start,goal){
  const queue=[[start]],seen=new Set([start]);
  for(const path of queue){
@@ -60,18 +389,16 @@ function beginSkirmish(){
  if(enemyGroups.length){
   const total=enemyGroups.reduce((s,[,n])=>s+n,0),positions=[25,17,35,7];
   enemyGroups.forEach(([code,count],i)=>deploy(species(code).name,code,true,positions[i],battle.enemyHp*count/total,count));
-  // Interleave enemy and friendly stacks rather than taking every friendly turn first.
-  const a=units.filter(u=>!u.enemy),b=units.filter(u=>u.enemy);units.length=0;
-  for(let i=0;i<Math.max(a.length,b.length);i++){if(a[i])units.push(a[i]);if(b[i])units.push(b[i])}
  }
- Object.assign(battle,{units,turn:0,busy:false});initSiege();
+ units.forEach((u,i)=>{u.deployment=i});
+ Object.assign(battle,{units,turn:0,busy:false});initSiege();sortInitiative();
  $('battleTitle').textContent='Битва · '+getNode(battle.node).name;
- $('battleLog').textContent='Выбери подсвеченную клетку или противника. Лучники стреляют через всё поле.';
+ $('battleLog').textContent='Выбери подсвеченную клетку или противника. Соседний враг блокирует стрельбу. Первый удар в ближнем бою может вызвать ответ.';
  paintField();
 }
 function targetsFor(u){
  return living().filter(v=>v.enemy!==u.enemy).map(v=>({v,path:hexPath(u.at,v.at)}))
- .filter(t=>t.path.length||u.ranged).sort((a,b)=>a.path.length-b.path.length);
+ .filter(t=>t.path.length||canShoot(u)).sort((a,b)=>(a.path.length||Infinity)-(b.path.length||Infinity));
 }
 const battlefieldEnvironments={
  plain:{id:'meadow',name:'Открытая равнина'},forest:{id:'forest',name:'Лесная опушка'},
@@ -93,7 +420,8 @@ function paintField(){
  $('bookOpen').disabled=!own||battle.magicRound===battle.round;
  $('attackBtn').disabled=$('defendBtn').disabled=$('retreatBtn').disabled=!own;
  $('spellBtn').disabled=!own||battle.spellUsed||u.kind!==state.hero;
- $('attackBtn').textContent=u.ranged?'Выстрел':!targetsFor(u).length?'Оборона':targetsFor(u)[0]?.path.length>4?'Сблизиться':'Атаковать';
+ $('waitBtn').disabled=!own||u.waitedRound===battle.round;
+ $('attackBtn').textContent=canShoot(u)?'Выстрел':!targetsFor(u).length?'Оборона':targetsFor(u)[0]?.path.length>stackSpeed(u)+2?'Сблизиться':'Атаковать';
  for(let i=0;i<boardWidth*boardHeight;i++){
   const cell=document.createElement('button'),v=occupant(i);
   const y=Math.floor(i/boardWidth);
@@ -106,10 +434,12 @@ function paintField(){
    cell.id='piece'+battle.units.indexOf(v);
    decorateBattleMotion(cell,v);
    cell.innerHTML='<span class="battle-figure">'+(v.code==null?illustratedGuard(v.kind):creature(v.code))+'<span class="battle-frame" aria-hidden="true"></span></span>'+(v.kind===state.hero?'<i class="captain">♛</i>':'')+'<span class="stack">'+(v.guard?'◆ ':'')+countOf(v)+'</span><span class="vital" style="width:'+v.hp/v.max*72+'%"></span>';
-   cell.title=v.name+' · '+Math.ceil(v.hp)+' здоровья · '+(v.ranged?'Стрелки':'Ближний бой');
+   cell.title=v.name+' · '+Math.ceil(v.hp)+' здоровья · '+(v.ranged?'Стрелки':'Ближний бой')+' · Скорость '+stackSpeed(v);
    cell.setAttribute('aria-label',cell.title);
-  }else if(own&&((u.tier===4&&Math.abs(y-Math.floor(u.at/9))+Math.abs(i%9-u.at%9)<=4)||hexPath(u.at,i).length===2))cell.classList.add('step');
-  else if(own&&hexPath(u.at,i).length===3)cell.classList.add('step');
+  }else if(own&&!wallAt(i)){
+   const distance=hexPath(u.at,i).length-1;
+   if(canFlyTo(u,i)||distance>0&&distance<=stackSpeed(u))cell.classList.add('step');
+  }
   cell.onclick=()=>{if(own)orderHex(i)};
   field.append(cell);
  }
@@ -130,6 +460,15 @@ async function battleAnimation(el,frames,duration,preview=false){
  }catch(e){/* optional motion */}
  finally{if(timer!=null)clearTimeout(timer);activeBattleAnimations.delete(animation);try{animation?.cancel?.()}catch(e){}}
 }
+function canFlyTo(u,i){
+ if(u.tier!==4||wallAt(i)||occupant(i))return false;
+ let edge=[u.at],seen=new Set(edge);
+ for(let step=0;step<stackSpeed(u);step++){
+  edge=edge.flatMap(neighbours).filter(j=>!seen.has(j)&&seen.add(j));
+  if(edge.includes(i))return true;
+ }
+ return false;
+}
 async function marchUnit(u,path){
  for(const at of path){
   const el=piece(u),dest=$('field').children[at];
@@ -137,17 +476,20 @@ async function marchUnit(u,path){
   battleFacing(u,el,dx);battleStance(el,'march');
   const art=battleMotionArt(el);
   await animateUnitMotion(art,u,'march',dx,dy);
-  u.at=at;if(battle.siege&&at%9===5&&!u.enemy)u.hp=Math.max(.1,u.hp-4);paintField();
+  u.at=at;paintField();
+  if(battle.siege&&at%boardWidth===5&&!u.enemy&&u.tier!==4){
+   u.hp=Math.max(0,u.hp-4);paintField();break;
+  }
  }
 }
-async function strike(u,v,spell){
+async function strike(u,v,spell,shot=canShoot(u),reply=false){
  combatSound(spell);
  const el=piece(u),victim=piece(v);
  const dx=(victim?.offsetLeft||0)-(el?.offsetLeft||0),dy=(victim?.offsetTop||0)-(el?.offsetTop||0);
- battleFacing(u,el,dx);battleStance(el,spell?'cast':u.ranged?'shoot':'attack');
+ battleFacing(u,el,dx);battleStance(el,spell?'cast':shot?'shoot':'attack');
  if(!shortMotion()){
   const art=battleMotionArt(el);
-  if(spell||u.ranged){
+  if(spell||shot){
    await animateUnitMotion(art,u,spell?'cast':'shoot',dx,dy);
    const shot=document.createElement('span');shot.className='bolt'+(spell?' magic':'')+' projectile-'+(spell?'moon':unitMotionProfile(u).effect);shot.style.setProperty('--shot-color',spell?'#a6d9fc':unitMotionProfile(u).color);el?.append(shot);
    const angle=Math.atan2(dy,dx)*180/Math.PI,rotate=spell?'':' rotate('+angle+'deg)';
@@ -159,7 +501,7 @@ async function strike(u,v,spell){
  }
  battleStance(el,u.guard?'guard':'idle');
  const h=heroById(state.hero);
- let amount=spell?h.spellDamage+modifiers(state.roster[state.activeIndex]).magic+(state.roster[state.activeIndex].runes?10:0)+(h.id==='shoroh'?4:0):(u.enemy?battle.enemyPower*1.9:battle.playerPower*1.45)*(u.ranged?.75:1)*(.7+.3*countOf(u)/u.count);
+ let amount=spell?h.spellDamage+modifiers(state.roster[state.activeIndex]).magic+(state.roster[state.activeIndex].runes?10:0)+(h.id==='shoroh'?4:0):(u.enemy?battle.enemyPower*1.9:battle.playerPower*1.45)*(shot?.75:u.ranged?.55:1)*(.7+.3*countOf(u)/u.count);
  if(!spell&&u.enemy&&battle.enemyRanks?.length)amount*=Math.min(1,.5+u.count/battle.enemyRanks.length);
  if(!spell)amount*=(u.power||1)*(1-(v.armor||0)/100);
  if(u.enemy)amount*=1-modifiers(state.roster[state.activeIndex]).ward/100;
@@ -171,6 +513,7 @@ async function strike(u,v,spell){
   if(Math.random()<.05)amount*=2;
   else if(Math.random()<.15)amount*=1.2;
  }
+ if(reply)amount*=.6;
  if(v.stone)amount*=typeof v.stone==='number'?v.stone:.5;
  if(u.gust)amount*=typeof u.gust==='number'?u.gust:1.4;
  if(v.guard)amount*=.5;
@@ -178,7 +521,7 @@ async function strike(u,v,spell){
  amount=Math.max(1,Math.round(amount));v.hp=Math.max(0,v.hp-amount);
  if(u.enemy&&h.id==='eivel'&&!battle.healed&&v.hp>0){v.hp=Math.min(v.max,v.hp+25);battle.healed=true}
  const hit=document.createElement('strong');hit.className='hit';hit.textContent='−'+amount;victim?.append(hit);
- $('battleLog').textContent=u.name+' → '+v.name+' · −'+amount+' здоровья'+(v.hp?'':' · Отряд разбит');
+ $('battleLog').textContent=(reply?'Ответный удар · ':'')+u.name+' → '+v.name+' · −'+amount+' здоровья'+(v.hp?'':' · Отряд разбит');
  unitMotionFlash(victim,u,spell?'cast':'impact');
  await reactToHit(victim,v,dx,dy,spell);
 }
@@ -201,25 +544,42 @@ async function orderHex(i,command=''){
  if(spell&&(battle.spellUsed||u.kind!==state.hero))return;
  const cast=!u.enemy&&battle.chant!=null&&!command;
  if(cast&&(!target||!!schools[battle.chant][4]===target.enemy))return;
- if(!cast&&command!=='guard'&&target?.enemy===u.enemy)return;
+ if(!cast&&command!=='guard'&&command!=='wait'&&target?.enemy===u.enemy)return;
  if(!cast)battle.chant=null;
- const path=command==='guard'?[]:hexPath(u.at,i);
- const flight=u.tier===4&&!target&&Math.abs(Math.floor(i/9)-Math.floor(u.at/9))+Math.abs(i%9-u.at%9)<=4;
- if(!cast&&!flight&&command!=='guard'&&(!path.length&&!(target&&(u.ranged||spell))||!target&&path.length>3))return;
+ const stand=command==='guard'||command==='wait';
+ const shot=canShoot(u)&&(!target||!neighbours(u.at).includes(target.at));
+ const path=stand?[]:hexPath(u.at,i);
+ const flight=!stand&&!target&&canFlyTo(u,i);
+ if(command==='wait'&&u.waitedRound===battle.round)return;
+ if(!cast&&!flight&&!stand&&(!path.length&&!(target&&(shot||spell))||!target&&path.length>stackSpeed(u)+1))return;
  const current=battle;battle.busy=true;
  try{paintField();
  if(cast)await enchant(battle.chant,target);
+ else if(command==='wait'){
+  u.waitedRound=battle.round;
+  battle.units.splice(battle.turn,1);
+  const deferred=battle.units.findIndex((v,j)=>j>=battle.turn&&v.waitedRound===battle.round);
+  battle.units.splice(deferred<0?battle.units.length:deferred,0,u);
+  battle.turn--;
+  $('battleLog').textContent=u.name+' ждёт конца раунда.';
+ }
  else if(command==='guard'){
   u.guard=true;const el=piece(u);battleStance(el,'guard');el?.classList.add('unit-guarding');
   $('battleLog').textContent=u.name+' держит оборону. Урон снижен вдвое до следующего хода.';
   await animateUnitMotion(battleMotionArt(el),u,'guard');
  }else{
   if(spell)battle.spellUsed=true;
-  if(!target||(!spell&&!u.ranged)){
-   await marchUnit(u,flight?[i]:path.slice(1,target?Math.min(3,path.length-1):3));
+  if(!target||(!spell&&!shot)){
+   await marchUnit(u,flight?[i]:path.slice(1,target?Math.min(stackSpeed(u)+1,path.length-1):stackSpeed(u)+1));
    $('battleLog').textContent=u.name+' меняет позицию.';
   }
-  if(target&&(spell||u.ranged||neighbours(u.at).includes(target.at)))await strike(u,target,spell);
+  if(u.hp>0&&target&&(spell||shot||neighbours(u.at).includes(target.at))){
+   await strike(u,target,spell,shot);
+   if(!spell&&!shot&&target.hp>0&&target.retaliatedRound!==battle.round){
+    target.retaliatedRound=battle.round;
+    await strike(target,u,false,false,true);
+   }
+  }
  }
  await advanceBattleTurn(current);
  }catch(error){recoverBattle(current,error)}
@@ -236,24 +596,36 @@ function recoverBattle(current,error){
 }
 async function advanceBattleTurn(current){
  if(!battle||battle!==current)return;
- const sum=enemy=>living().filter(v=>v.enemy===enemy).reduce((s,v)=>s+v.hp,0);
- battle.playerHp=sum(false);battle.enemyHp=sum(true);
- if(!battle.playerHp||!battle.enemyHp){
-  const won=!!battle.playerHp;
-  finishBattle(won);showToast(won?'Победа!':'Отряд отступил в столицу');return;
- }
- do{battle.turn=(battle.turn+1)%battle.units.length;if(!battle.turn){battle.round++;towerShot()}}while(actor().hp<=0);
+ if(checkBattleResult())return;
+ do{
+  battle.turn++;
+  if(battle.turn===battle.units.length){
+   battle.round++;battle.turn=0;sortInitiative();towerShot();
+   if(checkBattleResult())return;
+  }
+ }while(actor().hp<=0);
  if(actor().poison){actor().hp=Math.max(.1,actor().hp-4);actor().poison--}
  if(actor().tier===3)actor().hp=Math.min(actor().max,actor().hp+4);
  actor().guard=false;battle.busy=false;paintField();
- if(actor().enemy){
-  battle.busy=true;
-  await delayFight(520);
-  if(battle!==current)return;
-  battle.busy=false;
-  const next=aiTacticalTarget(actor());if(next)await orderHex(next.v.at);else await orderHex(actor().at,'guard');
- }
+ await runEnemyTurn(current);
 }
+function checkBattleResult(){
+ const sum=enemy=>living().filter(v=>v.enemy===enemy).reduce((s,v)=>s+v.hp,0);
+ battle.playerHp=sum(false);battle.enemyHp=sum(true);
+ if(battle.playerHp&&battle.enemyHp)return false;
+ const won=!!battle.playerHp;
+ finishBattle(won);showToast(won?'Победа!':'Отряд отступил в столицу');return true;
+}
+async function runEnemyTurn(current){
+ if(!actor().enemy)return;
+ battle.busy=true;
+ await delayFight(520);
+ if(battle!==current)return;
+ battle.busy=false;
+ const next=aiTacticalTarget(actor());
+ if(next)await orderHex(next.v.at);else await orderHex(actor().at,'guard');
+}
+$('waitBtn').onclick=()=>{if(battle&&!actor().enemy)orderHex(actor().at,'wait')};
 function playerAttack(){if(battle&&!actor().enemy){const t=targetsFor(actor())[0];if(t)orderHex(t.v.at);else defend()}}
 function castSpell(){if(battle&&!battle.busy&&!actor().enemy){const target=targetsFor(actor())[0]?.v||living().find(u=>u.enemy);if(target)orderHex(target.at,'spell')}}
 function defend(){if(battle&&!actor().enemy)orderHex(actor().at,'guard')}
@@ -266,284 +638,10 @@ function aiTacticalTarget(u){
  const weight=battle.enemyDoctrine==='mage'?9:battle.enemyDoctrine==='conqueror'?6:4;
  function score(t){
   const v=t.v,dist=t.path.length||10;
-  return (v.ranged?weight:0)+(1-v.hp/v.max)*8+(v.hp<=battle.enemyPower*1.5?6:0)+(v.guard?-5:0)-(u.ranged?0:dist*3)+(dist<=4?5:0);
+  return (v.ranged?weight:0)+(1-v.hp/v.max)*8+(v.hp<=battle.enemyPower*1.5?6:0)+(v.guard?-5:0)-(canShoot(u)?0:dist*3)+(dist<=4?5:0);
  }
  return list.sort((a,b)=>score(b)-score(a))[0];
 }
-
-// assets/game-4.js
-function finishBattle(win){
- const id=battle.node,n=getNode(id),h=heroById(state.hero);$('battleModal').classList.remove('open');
- if(win){
-  if(!battle.enemyHero&&!state.nodes[id].awarded){
-   state.nodes[id].awarded=true;
-   gainXP(60+8*battle.enemyPower);
-   const spoils=modifiers(state.roster[state.activeIndex]).spoils;if(spoils){state.gold+=spoils;log('Трофеи героя: +'+spoils+' золота.');}
-   if(['ruins','town','tower','mountain','forest'].includes(n.type))findRelic();
-  }
-  const d=state.nodes[id]||{},oldOwner=battle.targetOwner;state.playerHp=100;const roster=state.roster[state.activeIndex];
-  const casualties=battle.units.filter(u=>!u.enemy).flatMap(u=>Array(u.count-countOf(u)).fill(u.code));
-  for(const k of casualties){const i=roster.ranks.indexOf(k);if(i>=0&&roster.ranks.length>1)roster.ranks.splice(i,1)}
-  state.troops=roster.ranks.length;
-  if(battle.enemyHero){gainXP(40+Math.min(160,8*battle.enemyPower));const k=kingdomById(battle.enemyKingdom);if(k){aiInit(k);const h=battle.enemyCommander==='deputy'?k.deputy:k;if(h){aiBattleLosses(h,battle.units,true);aiRetreat(k,h);worldEvent('battle',playerKingdom().name+' разбило армию '+k.name+'.')}}state.enemyStrength=Math.max(5,(state.enemyStrength||9)-2);state.enemyPos='enemycamp';state.gold+=75;log('Вражеский герой разбит и отступает. Найдено 75 золотых.');state.roster[state.activeIndex].troops=state.troops;state.roster[state.activeIndex].hp=state.playerHp;syncPlayerKingdom();battle=null;actionNode=null;render();return}
-  d.guard=0;d.owner=state.playerKingdomId;recordConquest(n,oldOwner,d.owner);d.garrison=Math.max(4,h.id==='adelin'?7:5);
-  const defeated=kingdomById(oldOwner);
-  if(defeated&&defeated.capitalId===id){defeated.alive=false;defeated.army=0;defeated.ranks=[];if(defeated.deputy){defeated.deputy.army=0;defeated.deputy.ranks=[];}recordFall(defeated);for(const q of Object.values(state.nodes))if(q.owner===defeated.id){q.owner=null;q.guard=Math.max(q.guard||0,q.garrison||0);q.garrison=0;q.reserve=[]}log(`Столица пала! Королевство «${defeated.name}» потеряло свою корону.`)}
-  if(h.id==='morveina')state.troops+=2;
-  syncPlayerKingdom();
-  if(n.type==='ruins'){state.crystal+=1;state.gold+=30;log('Древние камни очищены. Найден кристалл и 30 золотых.')}
-  else if(n.type==='camp'){log('Вражеский лагерь захвачен. Путь к новым землям открыт.');showToast('Лагерь захвачен!')}
-  else log(`Захвачен объект «${n.name}». Теперь он приносит ресурсы.`);
-  if(n.type==='gold'||n.type==='wood'||n.type==='crystal')log(`Гарнизон оставлен на объекте: ${d.garrison}.`);
- }else{
-  if(battle.enemyHero){const k=kingdomById(battle.enemyKingdom),h=k&&(battle.enemyCommander==='deputy'?k.deputy:k);if(h){aiBattleLosses(h,battle.units,false);h.xp+=35;h.level=1+Math.floor(h.xp/100)}}
-  state.playerHp=65;state.troops=Math.max(1,state.troops-2);state.playerPos=state.playerCapitalId||'town';state.moves=0;syncPlayerKingdom();log(`Поражение у объекта «${n.name}». Герой отступает в столицу.`);
- }
- battle=null;actionNode=win?id:null;campaignResult();render();if(!win)followHero();
-}
-function moveEnemy(){
- if((state.kingdoms||[]).length>1)return;
- const targets=NODES.filter(n=>['gold','wood','crystal'].includes(n.type)&&isPlayerOwner(state.nodes[n.id].owner));
- let target=targets.length?targets.sort((a,b)=>distance(state.enemyPos,a.id)-distance(state.enemyPos,b.id))[0]:getNode(state.nodes[state.playerPos]?state.playerPos:state.playerCapitalId);
- if(state.enemyPos!==target.id){const next=shortestNext(state.enemyPos,target.id);if(next)state.enemyPos=next}
- if(state.enemyPos===state.playerPos){
-  log('Вражеский герой настиг твой отряд!');
-  setTimeout(()=>startBattle(state.playerPos,{enemyHero:true}),250);
-  return;
- }
- if(targets.length&&state.enemyPos===target.id){
-  const d=state.nodes[target.id],attackPower=7;
-  if(d.garrison>=attackPower){d.garrison-=2;log(`Вражеский герой атаковал ${target.name}, но гарнизон удержал объект.`)}
-  else{d.owner='enemy';d.garrison=5;log(`Враг отвоевал объект «${target.name}». Доход от него потерян!`)}
- }
-}
-function distance(from,to){
- const q=[[from,0]],seen=new Set([from]);while(q.length){const [id,dist]=q.shift();if(id===to)return dist;for(const x of getNode(id).links){if(!seen.has(x)){seen.add(x);q.push([x,dist+1])}}}return 999
-}
-function shortestNext(from,to){
- const q=[[from,[]]],seen=new Set([from]);while(q.length){const [id,path]=q.shift();if(id===to)return path[0]||null;for(const x of getNode(id).links){if(!seen.has(x)){seen.add(x);q.push([x,[...path,x]])}}}return null
-}
-function kingdomIncome(k){
- const income={gold:0,wood:0,crystal:0};
- NODES.forEach(n=>{
-  if(state.nodes[n.id]?.owner!==k.id)return;
-  if(n.type==='town')income.gold+=tax(townData(n));
-  if(n.type==='gold')income.gold+=n.rate||40;
-  if(n.type==='wood')income.wood+=n.rate||2;
-  if(n.type==='crystal')income.crystal+=n.rate||1;
- });
- income.gold+=realmTalentIncome(k)+diplomacyTradeIncome(k);
- k.gold+=income.gold;k.wood+=income.wood;k.crystal+=income.crystal;
- return income;
-}
-function runKingdomAI(k){runCampaignAI(k)}
-function randomEvent(){
- const roll=Math.random();
- if(roll<0.22){const amount=35+Math.floor(Math.random()*46);state.gold+=amount;log(`Случайное событие: путники оставили в лагере ${amount} золотых.`);showToast(`Находка: +${amount} золота`)}
- else if(roll<0.38){const amount=1+Math.floor(Math.random()*2);state.wood+=amount;log(`Случайное событие: найден запас древесины (+${amount}).`);showToast(`Найдено древесины: +${amount}`)}
- else if(roll<0.52){state.crystal+=1;log('Случайное событие: у старого святилища найден кристалл.');showToast('Найден кристалл!')}
- else if(roll<0.66){state.troops=Math.max(1,state.troops-1);state.roster[state.activeIndex].troops=state.troops;syncPlayerKingdom();log('Случайное событие: ночная засада! Потерян один боец.');showToast('Ночная засада: −1 боец')}
- else if(roll<0.78){state.playerHp=Math.min(100,state.playerHp+15);state.roster[state.activeIndex].hp=state.playerHp;log('Случайное событие: странствующий лекарь помог герою (+15 здоровья).');showToast('Лекарь восстановил здоровье')}
- else log('Случайное событие: над Белым Кряжем пронёсся холодный ветер. Ночь прошла спокойно.');
-}
-function endDay(){
- if(!state||battle||marching)return;
- if(state.seats){multiplayerEnd();return}
- if(state.won||state.lost)return;
- syncPlayerKingdom();diplomacyDay();
- const playerIncome=kingdomIncome(playerKingdom());
- state.gold=playerKingdom().gold;state.wood=playerKingdom().wood;state.crystal=playerKingdom().crystal;
- log(`Начался новый день. Твои владения принесли: +${playerIncome.gold} золота, +${playerIncome.wood} древесины, +${playerIncome.crystal} кристаллов.`);
- (state.kingdoms||[]).filter(k=>k.ai&&k.alive).forEach(k=>{
-  const income=kingdomIncome(k);
-  if(income.gold+income.wood+income.crystal>0)log(`Королевство «${k.name}» получило доход: +${income.gold} золота, +${income.wood} древесины, +${income.crystal} кристаллов.`);
-  if(!tutorialActive()&&!storyGrace())runKingdomAI(k);
- });
- if(!tutorialActive()&&!storyGrace()){randomEvent();adventureDay();}syncPlayerKingdom();state.day++;diplomacyExpireTruces();weeklyMuster();for(const r of state.roster){r.points=daily(r.id);restMana(r)}state.moves=daily(state.hero);state.roster[state.activeIndex].pos=state.playerPos;state.roster[state.activeIndex].troops=state.troops;state.roster[state.activeIndex].hp=state.playerHp;actionNode=null;render();if(storyActive())storyCheckpoint();if(!storyGrace())encounterEnemy(true);
-}
-// A save is decoded and checked before it can replace a running game.
-function decodeGameSave(raw){
- const saved=typeof raw==='string'?JSON.parse(raw):JSON.parse(JSON.stringify(raw));
- const data=saved?.map?validateMapData(saved.map):null;
- const candidate=saved?.state||saved;
- if(!candidate||typeof candidate!=='object'||Array.isArray(candidate)||!candidate.nodes||typeof candidate.nodes!=='object'||Array.isArray(candidate.nodes))throw Error('Некорректная партия');
- const nodes=data?.nodes||NODES,cols=data?.grid.columns||GRID_COLS,rows=data?.grid.rows||GRID_ROWS;
- const ids=new Set(nodes.map(n=>n.id));
- const validPos=id=>typeof id==='string'&&(ids.has(id)||(/^@\d+$/.test(id)&&Number(id.slice(1))<cols*rows));
- if(!HEROES.some(h=>h.id===candidate.hero)||!validPos(candidate.playerPos))throw Error('Неизвестный герой или позиция');
- for(const key of ['day','gold','wood','crystal','troops','playerHp','moves']){
-  if(!Number.isFinite(candidate[key])||candidate[key]<0)throw Error('Некорректное поле '+key);
- }
- if(!Number.isInteger(candidate.day)||candidate.day<1||candidate.troops<1)throw Error('Некорректный день или армия');
- if(candidate.roster!=null){
-  if(!Array.isArray(candidate.roster)||!candidate.roster.length||candidate.roster.length>HERO_LIMIT||!candidate.roster.every(r=>r&&HEROES.some(h=>h.id===r.id)&&validPos(r.pos)&&Number.isFinite(r.troops)&&r.troops>=1))throw Error('Некорректные герои');
-  const i=candidate.activeIndex??0;if(!Number.isInteger(i)||i<0||i>=candidate.roster.length)throw Error('Некорректный активный герой');
- }
- if(candidate.kingdoms!=null&&(!Array.isArray(candidate.kingdoms)||candidate.kingdoms.some(k=>!k||!ids.has(k.capitalId)||typeof k.id!=='string')))throw Error('Некорректные королевства');
- if(candidate.playerCapitalId&&!ids.has(candidate.playerCapitalId))throw Error('Столица отсутствует');
- if(candidate.story&&!storyChapters[candidate.story.chapter])throw Error('Глава кампании отсутствует');
- for(const n of nodes)if(candidate.nodes[n.id]!=null&&(typeof candidate.nodes[n.id]!=='object'||Array.isArray(candidate.nodes[n.id])))throw Error('Некорректное владение');
- return {state:candidate,map:data};
-}
-function savedGameFor(key){
- for(const slot of [key,key+'.backup']){
-  try{const raw=localStorage.getItem(slot);if(raw)return {save:decodeGameSave(raw),backup:slot!==key}}catch(e){}
- }
- return null;
-}
-function writeGameSave(key){
- if(!state||battle||marching)throw Error('Сначала заверши действие');
- if(state.roster?.[state.activeIndex])Object.assign(state.roster[state.activeIndex],{pos:state.playerPos,troops:state.troops,hp:state.playerHp});
- syncPlayerKingdom();state.terrain=[...mapTerrain];
- const raw=JSON.stringify({state,map:mapData()});
- let prior=null;try{const v=localStorage.getItem(key);if(v){decodeGameSave(v);prior=v}}catch(e){}
- localStorage.setItem(key,raw);
- // setItem is atomic; a full quota must not delete the last primary save.
- if(prior&&prior!==raw)try{localStorage.setItem(key+'.backup',prior)}catch(e){console.warn('Georgrand: backup storage unavailable')}
-}
-function saveGame(){
- if(battle||marching){showToast('Сначала заверши бой или переход.');return false}
- try{writeGameSave(storyActive()?STORY_SAVE:'georgrand10');showToast('Сохранение записано в этом браузере.');return true}catch(e){showToast('Не удалось записать сохранение.');return false}
-}
-function loadGame(remoteSave=null,remoteOnly=false){
- if(battle||marching){showToast('Сначала заверши бой или переход.');return false}
- let decoded,backup=false;
- try{
-  if(remoteOnly||remoteSave&&typeof remoteSave==='object'&&Object.hasOwn(remoteSave,'state'))decoded=decodeGameSave(remoteSave);
-  else{const record=savedGameFor(storyActive()?STORY_SAVE:'georgrand10');if(!record){showToast('Исправное сохранение не найдено.');return false}decoded=record.save;backup=record.backup}
- }catch(e){showToast('Сохранение повреждено. Текущая партия не изменена.');return false}
- const previous={state,NODES,mapTerrain,worldSettings,currentMapName,cols:GRID_COLS,rows:GRID_ROWS,selectedHero,actionNode,plan,editorMode};
- const wasGame=$('gameScreen').classList.contains('active');
- try{
-  state=decoded.state;const data=decoded.map;
-  if(data){NODES=JSON.parse(JSON.stringify(data.nodes));NODES.filter(n=>n.type==='town').forEach((n,i)=>{if(!PEOPLES[n.people])n.people=i%6});setMapDimensions(data.grid.columns,data.grid.rows);mapTerrain=Array.isArray(data.terrain)&&data.terrain.length===GRID_COLS*GRID_ROWS?data.terrain.map(t=>Object.hasOwn(TERRAIN,t)?t:'plain'):Array(GRID_COLS*GRID_ROWS).fill('plain');worldSettings={...worldSettings,...(data.settings||{})};currentMapName=typeof data.name==='string'?data.name.slice(0,40):'Моя карта'}
-  else{NODES=JSON.parse(JSON.stringify(NODES));mapTerrain=[...mapTerrain];currentMapName='Моя карта';if(Array.isArray(state.terrain)&&state.terrain.length===mapTerrain.length)mapTerrain=state.terrain.map(t=>Object.hasOwn(TERRAIN,t)?t:'plain')}
-  $('mapNameInput').value=currentMapName;selectedHero=heroById(state.hero);state.roster=state.roster||[{id:state.hero,pos:state.playerPos,troops:state.troops,hp:state.playerHp,artifacts:[]}];state.activeIndex=state.activeIndex||0;
-  if(!state.kingdoms?.length){setupKingdoms()}else{state.playerKingdomId=state.playerKingdomId||state.kingdoms[0].id;state.playerCapitalId=state.playerCapitalId||state.kingdoms[0].capitalId;const pk=playerKingdom();if(!pk)throw Error('Королевство игрока отсутствует');state.gold=pk.gold;state.wood=pk.wood;state.crystal=pk.crystal}
-  editorMode=false;actionNode=null;settleMap();diplomacyInit();startJourney(false);
-  document.body.classList.remove('gg-menu','gg-setup');$('heroSelect').classList.remove('active');$('gameScreen').classList.add('active');$('resources').hidden=false;$('gameTools').hidden=false;
-  render();requestAnimationFrame(centerHero);log('Сохранение загружено.');showToast(backup?'Основное сохранение повреждено. Восстановлена резервная копия.':'Партия восстановлена.');return true;
- }catch(e){
-  ({state,NODES,mapTerrain,worldSettings,currentMapName,selectedHero,actionNode,plan,editorMode}=previous);
-  setMapDimensions(previous.cols,previous.rows);$('mapNameInput').value=currentMapName;
-  if(wasGame&&state){try{render();centerHero()}catch(err){console.warn('Georgrand: restoration redraw',err)}}
-  else{$('gameScreen').classList.remove('active');$('heroSelect').classList.add('active');$('resources').hidden=true;$('gameTools').hidden=true;mainMenu()}
-  console.warn('Georgrand: save rejected',e);showToast('Не удалось загрузить сохранение. Текущая партия не изменена.');return false;
- }
-}
-function help(){showToast('Перетаскивай карту мышью или пальцем. Используй +/− или колесо для масштаба. У каждого королевства есть своя столица, цвет, казна и армия. Каждый день фракции получают доход, нанимают бойцов и борются за шахты. В редакторе можно создавать собственные карты.')}
-$('startGame').onclick=newGame;$('endDay').onclick=endDay;$('saveBtn').onclick=saveGame;$('loadBtn').onclick=loadGame;$('mapHelp').onclick=help;
-$('editorToggle').onclick=toggleEditor;$('generateWorld').onclick=generateWorld;$('connectMode').onclick=toggleConnectMode;$('editorPanToggle').onclick=toggleEditorPanMode;$('deleteMapNode').onclick=deleteSelectedMapNode;
-$('saveMap').onclick=saveMap;$('exportMap').onclick=exportMap;$('clearMap').onclick=clearMap;
-$('importMap').onchange=e=>importMapFile(e.target.files&&e.target.files[0]);
-$('mapNameInput').oninput=e=>{currentMapName=e.target.value.slice(0,40)};
-$('zoomIn').onclick=()=>zoomAt(1.2,$('mapCanvas').getBoundingClientRect().left+$('mapCanvas').clientWidth/2,$('mapCanvas').getBoundingClientRect().top+$('mapCanvas').clientHeight/2);
-$('zoomOut').onclick=()=>zoomAt(1/1.2,$('mapCanvas').getBoundingClientRect().left+$('mapCanvas').clientWidth/2,$('mapCanvas').getBoundingClientRect().top+$('mapCanvas').clientHeight/2);
-$('zoomFit').onclick=fitMap;
-$('mapPerspective').onclick=setMapPerspective;
-$('mapCanvas').addEventListener('wheel',e=>{e.preventDefault();zoomAt(e.deltaY<0?1.12:1/1.12,e.clientX,e.clientY)},{passive:false});
-const mapPointers=new Map();
-let suppressMapClick=false;
-const mapSurface=$('mapCanvas');
-const pinchData=()=>{
- const [a,b]=mapPointers.values();return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y)};
-};
-mapSurface.addEventListener('pointerdown',e=>{
- if(e.button!==0)return;
- const node=e.target.closest('.map-node'),drawing=editorMode&&!editorPanMode;
- if(!mapPointers.size)suppressMapClick=false;
- if((drawing&&(node||e.target.closest('.terrain-cell')))||(node&&e.pointerType!=='touch'))return;
- if(drawing&&mapPointers.size)return;
- mapPointers.set(e.pointerId,{x:e.clientX,y:e.clientY,node});
- if(!node)mapSurface.setPointerCapture(e.pointerId);
- if(mapPointers.size===1)panPointer={id:e.pointerId,x:e.clientX,y:e.clientY,px:mapPanX,py:mapPanY,moved:false,node};
- else if(mapPointers.size===2){suppressMapClick=true;if(panPointer)panPointer.moved=true}
-});
-mapSurface.addEventListener('pointermove',e=>{
- if(!mapPointers.has(e.pointerId))return;
- const old=mapPointers.size===2?pinchData():null;
- const point=mapPointers.get(e.pointerId);point.x=e.clientX;point.y=e.clientY;
- if(old){
-  const now=pinchData();
-  if(old.d>0&&now.d>0){zoomAt(now.d/old.d,old.x,old.y);mapPanX+=now.x-old.x;mapPanY+=now.y-old.y;applyMapTransform()}
-  mapSurface.classList.add('panning');return;
- }
- if(mapPointers.size!==1||!panPointer||panPointer.id!==e.pointerId)return;
- const dx=e.clientX-panPointer.x,dy=e.clientY-panPointer.y;
- if(Math.hypot(dx,dy)>(e.pointerType==='touch'?8:3))panPointer.moved=true;
- if(panPointer.moved){suppressMapClick=true;mapPanX=panPointer.px+dx;mapPanY=panPointer.py+dy;applyMapTransform();mapSurface.classList.add('panning')}
-});
-function finishMapPointer(e,cancel=false){
- if(!mapPointers.has(e.pointerId))return;
- const single=mapPointers.size===1;
- mapPointers.delete(e.pointerId);
- if(single&&!cancel&&panPointer&&!panPointer.moved&&!panPointer.node&&(!editorMode||!editorPanMode))tapMap(e);
- if(mapPointers.size===1){
-  const [id,p]=mapPointers.entries().next().value;
-  panPointer={id,x:p.x,y:p.y,px:mapPanX,py:mapPanY,moved:true,node:p.node};
- }else if(!mapPointers.size){panPointer=null;mapSurface.classList.remove('panning')}
-}
-mapSurface.addEventListener('pointerup',e=>finishMapPointer(e));
-mapSurface.addEventListener('pointercancel',e=>finishMapPointer(e,true));
-mapSurface.addEventListener('click',e=>{
- if(suppressMapClick&&e.detail!==0){e.preventDefault();e.stopImmediatePropagation();suppressMapClick=false}
-},true);
-window.addEventListener('resize',()=>{if($('gameScreen').classList.contains('active'))editorMode?fitMap():followHero()});
-$('transferBtn').onclick=transferTroops;
-$('attackBtn').onclick=playerAttack;$('spellBtn').onclick=castSpell;$('defendBtn').onclick=defend;$('retreatBtn').onclick=()=>{if(!battle||battle.busy||actor().enemy)return;$('battleModal').classList.remove('open');state.playerPos=state.playerCapitalId||'town';state.moves=0;state.playerHp=75;syncPlayerKingdom();log('Герой отступил в столицу, сохранив остатки армии.');battle=null;actionNode=null;render();followHero()};
-$('mapNameInput').value=currentMapName;
-if(typeof document!=='undefined'){
- document.addEventListener('load',event=>{if((event.target?.classList?.contains('start-illustration')||event.target?.classList?.contains('hero-portrait-image')))event.target.classList.add('loaded')},true);
- document.addEventListener('error',event=>{if((event.target?.classList?.contains('start-illustration')||event.target?.classList?.contains('hero-portrait-image')))event.target.classList.remove('loaded')},true);
-}
-registerMotionControls();
-renderHeroCards();
-
-
-// assets/atlas.js
-// Local map artwork. Seeded details stay fixed between turns.
-function paintAtlas(){
- try{
-  if(window.georgrandLite||typeof Path2D==='undefined')return paintLiteAtlas();
-  if(paintMapAtlas()!==false)return true;
- }catch(e){console.warn('Georgrand: simplified terrain',e)}
- try{return paintLiteAtlas()}
- catch(e){$('atlas').dataset.key='';console.warn('Georgrand: terrain fallback',e);return false}
-}
-function layoutAtlas(){
- const box=$('mapCanvas');
- const b=mapBounds(),iso=isometricMap(),world=$('mapWorld');
- box.style.aspectRatio=b.w+'/'+b.h;
- box.classList.toggle('isometric',iso);
- world.classList.toggle('mini',mapZoom<.46);
- world.style.setProperty('--pin',Math.min(2.35,Math.max(.68,(mapZoom < .46 ? .78 : 1)/mapZoom)));
- const x=box.clientWidth-b.w*mapZoom,y=box.clientHeight-b.h*mapZoom;
- mapPanX=x>=0?x/2:Math.min(0,Math.max(x,mapPanX));
- mapPanY=y>=0?y/2:Math.min(0,Math.max(y,mapPanY));
- world.style.transform=iso?`matrix(${mapZoom},${mapZoom*.5},${-mapZoom},${mapZoom*.5},${mapPanX+WORLD_H*mapZoom},${mapPanY})`:`translate(${mapPanX}px,${mapPanY}px) scale(${mapZoom})`;
- $('mapZoomLabel').textContent=Math.round(mapZoom*100)+'%';
- $('mapPerspective').textContent=iso?'Вид 3/4':'Вид сверху';
- $('mapPerspective').setAttribute('aria-pressed',String(iso));$('mapPerspective').hidden=editorMode;
-}
-function centerHero(){
- const p=getNode(state.playerPos);if(!p)return;
- mapZoom=Math.max($('mapCanvas').clientWidth<560?(isometricMap()?.46:.54):(isometricMap()?.74:.645),mapFitScale());
- const focus=mapFocus(p);mapPanX=focus.x;mapPanY=focus.y;
- applyMapTransform();
-}
-$('locate').onclick=centerHero;
-$('kingdomTab').onclick=()=>{renderDiplomacy();$('kingdomDialog').showModal()};
-$('closeKingdoms').onclick=()=>$('kingdomDialog').close();
-$('resume').onclick=loadGame;
-$('mapHelp').onclick=()=>$('guide').showModal();
-$('closeGuide').onclick=()=>$('guide').close();
-document.addEventListener('click',e=>{
- const menu=$('menu');
- if(!menu.contains(e.target)||e.target.closest('button'))menu.open=false;
-});
-
-$('exitEditor').onclick=toggleEditor;
-
 
 
 window.georgrandLoadedParts.push(3);

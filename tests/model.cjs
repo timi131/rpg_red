@@ -419,7 +419,24 @@ vm.runInContext(`(async()=>{
  localStorage.setItem('georgrand10',primary);localStorage.setItem('georgrand10.backup',backup);
  assert.equal(loadGame(),true);assert.equal(state.gold,2222);
  console.log('PASS 4.7.1: damaged save fallback and rejection without replacing current game');
- newGame();startBattle('enemycamp');const unit=actor(),day=state.day,combat=battle;
+ // Stack initiative, wait, blocked shooting and retaliation share the normal order handler.
+ newGame();startBattle('enemycamp');
+ const stack=battle.units.find(u=>!u.enemy&&u.tier===2),ally=battle.units.find(u=>!u.enemy&&u!==stack);
+ const defender=battle.units.find(u=>u.enemy);
+ assert.equal(actor(),stack);
+ await orderHex(stack.at,'wait');
+ assert.equal(stack.waitedRound,battle.round);assert.equal(actor(),ally);
+ battle.units=[stack,ally,defender];battle.turn=0;
+ stack.at=9;ally.at=0;defender.at=10;defender.hp=defender.max=10000;
+ stack.hp=stack.max=10000;
+ assert.equal(canShoot(stack),false);
+ const hp=stack.hp;
+ await orderHex(defender.at);
+ assert.ok(stack.hp<hp);assert.equal(defender.retaliatedRound,battle.round);
+ battle=null;
+ newGame();startBattle('enemycamp');
+ battle.turn=battle.units.findIndex(u=>!u.enemy&&u.tier===1);
+ const unit=actor(),day=state.day,combat=battle;
  assert.equal(unit.tier,1);
  const ability=performWarfareAbility(unit,null,false);
  assert.equal(battle.busy,true);const extra=orderHex(unit.at,'guard');
@@ -509,4 +526,20 @@ const wasGrid=battlefieldGrid;toggleBattlefieldGrid();assert.equal(battlefieldGr
 assert.equal(Object.keys(battlefieldAtmosphere).length,6);
 assert.equal(new Set(Object.values(siegeSpriteSlot)).size,6);
 console.log('PASS 5.3: intact/damaged/gate/breach/ladder states, unique sprite slots and persisted grid setting');
+`,ctx);
+
+vm.runInContext(`
+const h3mFixture={_version:2,format:'SoD',size:36,name:'Карта проверки',
+ overworldTiles:Array.from({length:36*36},()=>({terrain:'grass',road:null})),
+ players:{red:{canBeHuman:true,startingTown:{object:1,x:17,y:8,z:0}}},
+ objects:[{index:0,class:98,x:8,y:8,z:0},{index:1,class:98,x:17,y:8,z:0}]};
+h3mFixture.overworldTiles[0]={terrain:'swamp',road:'dirt'};
+h3mFixture.overworldTiles[1]={terrain:'rock'};
+const importedHeroesMap=validateMapData(adaptHeroesMap(h3mFixture));
+assert.equal(importedHeroesMap.nodes[0].x,15.5*100/36);
+assert.equal(importedHeroesMap.nodes[1].id,'enemycamp');
+assert.equal(importedHeroesMap.terrain[0],'road');
+assert.equal(importedHeroesMap.terrain[1],'mountain');
+assert.throws(()=>adaptHeroesMap({...h3mFixture,overworldTiles:[]}));
+console.log('PASS Heroes III map conversion: terrain, roads, capital selection and truncated input');
 `,ctx);

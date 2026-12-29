@@ -161,7 +161,7 @@ function startBattle(id,opts={}){
  $('playerBattleName').textContent=h.name;$('enemyBattleName').textContent=battle.enemyName;
  $('playerUnitText').textContent=`Бойцы: ${state.troops} · Сила армии: ${battle.playerPower}`;$('enemyUnitText').textContent=opts.enemyHero?`Сила вражеского героя: ${power}`:`Сила охраны: ${power}`;
  $('battleLog').textContent='Выбери приказ для своего отряда.';$('spellBtn').textContent='✨ '+h.spell;$('spellBtn').disabled=false;
- beginSkirmish();$('battleModal').classList.add('open');
+ beginSkirmish();$('battleModal').classList.add('open');runEnemyTurn(battle);
 }
 function updateBattleBars(){
  $('playerHpBar').style.width=Math.max(0,battle.playerHp/battle.playerMax*100)+'%';$('enemyHpBar').style.width=Math.max(0,battle.enemyHp/battle.enemyMax*100)+'%';
