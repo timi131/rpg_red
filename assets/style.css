@@ -1801,3 +1801,25 @@ body:not(.gg-menu) main{padding:8px;max-width:1900px}
  #townView .city-life,#townView .city-ambient *,#townView .new-building .city-building-sprite,#townView .new-building .city-building:after{animation:none!important}
  #townView .city-walker{display:none}
 }
+
+
+/* 5.4.1 — richer world-map atmosphere; visual layer only. */
+#mapWorld{background:radial-gradient(ellipse at 18% 22%,#a6bd7950 0 2%,transparent 23%),radial-gradient(ellipse at 76% 18%,#d1c28a24 0 3%,transparent 22%),radial-gradient(ellipse at 58% 76%,#7d9a6850 0 4%,transparent 26%),repeating-radial-gradient(ellipse at 52% 48%,transparent 0 42px,#d8d0a00b 43px 45px,transparent 46px 76px),repeating-linear-gradient(28deg,#e4d7a008 0 1px,transparent 1px 9px),linear-gradient(145deg,#293f32 0%,#40563c 34%,#253f36 66%,#142c28 100%)}
+#mapWorld::before{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;opacity:.72;background:radial-gradient(ellipse at 50% 50%,transparent 48%,#07140e35 100%),linear-gradient(112deg,transparent 0 43%,#8bb9c32b 44%,#a4d0d52e 45%,#4c87952c 47%,transparent 49% 100%);mix-blend-mode:soft-light}
+#mapWorld::after{content:"";position:absolute;inset:-12%;z-index:2;pointer-events:none;opacity:.24;background:radial-gradient(ellipse at 18% 12%,#f6dfaa 0,transparent 34%),radial-gradient(ellipse at 83% 86%,#081713 0,transparent 40%);animation:world-atmosphere 28s ease-in-out infinite alternate}
+@keyframes world-atmosphere{from{transform:translate3d(-1.5%,0,0);opacity:.16}to{transform:translate3d(1.5%,1%,0);opacity:.3}}
+#mapWorld .terrain-cell{isolation:isolate;overflow:hidden}
+#mapWorld .terrain-cell::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.4}
+#mapWorld .terrain-cell.forest::after{background:radial-gradient(ellipse at 22% 30%,#b0c47a55 0 7%,transparent 9%),radial-gradient(ellipse at 68% 64%,#071d145c 0 12%,transparent 14%),repeating-linear-gradient(125deg,transparent 0 12px,#0b241766 13px 15px,transparent 16px 27px)}
+#mapWorld .terrain-cell.mountain::after{background:linear-gradient(135deg,transparent 38%,#e0dfd055 39% 42%,transparent 43%),linear-gradient(45deg,transparent 48%,#101b1b66 49% 52%,transparent 53%),repeating-linear-gradient(155deg,transparent 0 18px,#e6e2d51c 19px 20px,transparent 21px 34px)}
+#mapWorld .terrain-cell.water::after{background:repeating-linear-gradient(165deg,transparent 0 12px,#c3e6e933 13px 14px,transparent 15px 26px);animation:water-glint 8s linear infinite}
+#mapWorld .terrain-cell.road::after{background:repeating-linear-gradient(90deg,transparent 0 7px,#e6c58a24 8px 9px,transparent 10px 18px)}
+#mapWorld .terrain-cell.snow::after{background:radial-gradient(ellipse at 25% 30%,#fff 0 1px,transparent 3px),radial-gradient(ellipse at 76% 72%,#fff9 0 1px,transparent 3px)}
+@keyframes water-glint{from{transform:translateX(-8%)}to{transform:translateX(8%)}}
+#mapCanvas{box-shadow:inset 0 0 38px #06120d99,0 12px 30px #0008}
+#mapWorld .map-node .place{background:linear-gradient(180deg,#0b1c17e8,#08120fe8);border:1px solid #b69a6470;border-radius:5px;padding:3px 6px;box-shadow:0 2px 8px #0009;text-shadow:0 1px 2px #000}
+#heroToken,#enemyToken{filter:drop-shadow(0 3px 3px #000b);text-shadow:0 2px 3px #000}
+#mapLegend{color:#e0d1a7;text-shadow:0 1px 2px #000}
+@media(max-width:720px),(max-width:1000px) and (pointer:coarse){#mapWorld::before{opacity:.42}#mapWorld::after{animation:none;opacity:.12}#mapWorld .terrain-cell.water::after{animation:none}}
+@media(prefers-reduced-motion:reduce){#mapWorld::after,#mapWorld .terrain-cell.water::after{animation:none!important}}
+.gg-lite #mapWorld::after,.gg-lite #mapWorld .terrain-cell.water::after{animation:none;display:none}
