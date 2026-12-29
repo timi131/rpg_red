@@ -56,10 +56,11 @@ function beginSkirmish(){
   deploy(i===0?h.name+' · '+name:name,code,false,starts[i],hp,size,i===0);
   if(i===0&&!enemyGroups.length){
    if(town)deploy(PEOPLES[nation(target)].names[0],defenders,true,25,battle.enemyHp-back,battle.enemyPower-foeCount);
+   else if(battle.neutralCount)unit('Нейтральный отряд','raider',true,25,battle.enemyHp,battle.neutralCount);
    else unit('Чёрная стража','raider',true,25,battle.enemyHp-back,battle.enemyPower-foeCount);
   }
  });
- if(foeCount&&!enemyGroups.length){
+ if(foeCount&&!enemyGroups.length&&!battle.neutralCount){
   if(town)deploy(PEOPLES[nation(target)].names[1],defenders+1,true,17,back,foeCount);
   else unit('Охотники','hunter',true,17,back,foeCount,true);
  }
@@ -91,6 +92,11 @@ function paintField(){
  field.dataset.realm=battle.realm==null?'':townArtRace[battle.realm];
  $('battleEnvironment').textContent=environment.name+(battle.siege?' · Осада':'');
  const own=!u.enemy&&!battle.busy;
+ const forecast=$('attackForecast');
+ paintInitiative();
+ forecast.textContent=own?'Наведи курсор на врага или коснись цели для прогноза.':'';
+ forecast.hidden=!own;
+ let touchTarget=null;
  const siege=battle.siege;$('catapult').hidden=!siege;$('catapult').disabled=!own||!siege||siege.last===battle.round||(!siege.walls.length&&!siege.tower);
  $('initiative').textContent='Раунд '+battle.round+'   ·   '+(u.enemy?'Ход врага':'Твой ход')+'   ·   '+u.name+'  ×'+countOf(u);
  $('bookOpen').textContent='Книга · '+mana(state.roster[state.activeIndex]);
@@ -117,7 +123,14 @@ function paintField(){
    const distance=hexPath(u.at,i).length-1;
    if(canFlyTo(u,i)||distance>0&&distance<=stackSpeed(u))cell.classList.add('step');
   }
-  cell.onclick=()=>{if(own)orderHex(i)};
+  const preview=own&&v&&v.enemy!==u.enemy&&battle.chant==null&&!battle.abilityMode&&!siege?.catapultMode&&!siege?.ladderMode;
+  const describe=()=>{forecast.textContent=forecastText(v,attackForecast(u,v))};
+  if(preview){cell.onpointerenter=describe;cell.onfocus=describe}
+  cell.onclick=e=>{
+   if(!own)return;
+   if(preview&&e?.pointerType==='touch'&&touchTarget!==i){touchTarget=i;describe();return}
+   orderHex(i);
+  };
   field.append(cell);
  }
  updateBattleBars();
@@ -154,9 +167,85 @@ async function marchUnit(u,path){
   const art=battleMotionArt(el);
   await animateUnitMotion(art,u,'march',dx,dy);
   u.at=at;paintField();
-  if(battle.siege&&at%boardWidth===5&&!u.enemy&&u.tier!==4){
+  if(stopsInMoat(u,at)){
    u.hp=Math.max(0,u.hp-4);paintField();break;
   }
+ }
+}
+function strikeDamage(u,v,spell,shot,reply,roll){
+ const h=heroById(state.hero);
+ let amount=spell?h.spellDamage+modifiers(state.roster[state.activeIndex]).magic+(state.roster[state.activeIndex].runes?10:0)+(h.id==='shoroh'?4:0):(u.enemy?battle.enemyPower*1.9:battle.playerPower*1.45)*(shot?.75:u.ranged?.55:1)*(.7+.3*countOf(u)/u.count);
+ if(!spell&&u.enemy&&battle.enemyRanks?.length)amount*=Math.min(1,.5+u.count/battle.enemyRanks.length);
+ if(!spell)amount*=(u.power||1)*(1-(v.armor||0)/100);
+ if(u.enemy)amount*=1-modifiers(state.roster[state.activeIndex]).ward/100;
+ if(!spell){
+  if(u.tier===6)amount*=1.18;
+  if(u.tier===7&&u.hp<u.max*.6)amount*=1.3;
+  if(v.tier===1)amount*=.92;
+  amount*=roll;
+ }
+ if(reply)amount*=.6;
+ if(v.stone)amount*=typeof v.stone==='number'?v.stone:.5;
+ if(u.gust)amount*=typeof u.gust==='number'?u.gust:1.4;
+ if(v.guard)amount*=.5;
+ if(u.enemy&&h.id==='torvald')amount*=.68;
+ return Math.max(1,Math.round(amount));
+}
+function hpAfterStrike(u,v,amount){
+ const hp=Math.max(0,v.hp-amount);
+ return u.enemy&&state.hero==='eivel'&&!battle.healed&&hp>0?Math.min(v.max,hp+25):hp;
+}
+function attackRoute(u,v){
+ const shot=canShoot(u)&&!neighbours(u.at).includes(v.at);
+ const path=shot?[]:hexPath(u.at,v.at).slice(1,-1).slice(0,stackSpeed(u));
+ return {shot,path};
+}
+function stopsInMoat(u,at){return battle.siege&&at%boardWidth===5&&!u.enemy&&u.tier!==4}
+function attackForecast(u,v){
+ const {shot,path}=attackRoute(u,v);
+ const moat=path.findIndex(at=>stopsInMoat(u,at));
+ const at=moat>=0?path[moat]:path.at(-1)??u.at;
+ const from=moat>=0?{...u,hp:Math.max(0,u.hp-4)}:u;
+ if(!from.hp||!shot&&!neighbours(at).includes(v.at))return null;
+ const rolls=[1,1.2,2];
+ const damage=rolls.map(roll=>strikeDamage(from,v,false,shot,false,roll));
+ const targetHp=damage.map(amount=>hpAfterStrike(from,v,amount));
+ const fallen=(target,hp)=>Math.max(0,countOf(target)-countOf({...target,hp}));
+ const losses=targetHp.map(hp=>fallen(v,hp));
+ const reply=[];
+ if(!shot&&v.retaliatedRound!==battle.round){
+  for(const hp of targetHp){
+   if(!hp){reply.push(0);continue}
+   const defender={...v,hp};
+   for(const roll of rolls){
+    const amount=strikeDamage(defender,from,false,false,true,roll);
+    reply.push(fallen(u,hpAfterStrike(defender,from,amount)));
+   }
+  }
+ }
+ return {damage,losses,reply,shot,moatLoss:fallen(u,from.hp)};
+}
+function forecastText(v,result){
+ if(!result)return v.name+' · атака недоступна с текущей позиции.';
+ const range=values=>{
+  const low=Math.min(...values),high=Math.max(...values);
+  return low===high?String(low):low+'–'+high;
+ };
+ const {damage,losses,reply,shot,moatLoss}=result;
+ return v.name+' · '+(shot?'выстрел':'ближний бой')+' · урон '+range(damage)+' · потери врага '+range(losses)+
+  (reply.length?' · потери от ответа '+range(reply.map(loss=>Math.max(0,loss-moatLoss))):'')+
+  (moatLoss?' · потери во рву '+moatLoss:'');
+}
+function paintInitiative(){
+ const queue=$('turnQueue');queue.replaceChildren();
+ for(const u of battle.units.slice(battle.turn).filter(u=>u.hp>0)){
+  const item=document.createElement('li');
+  item.className=u.enemy?'queue-enemy':'queue-ally';
+  if(u===actor())item.setAttribute('aria-current','step');
+  item.textContent=u.name+' ×'+countOf(u);
+  if(u.waitedRound===battle.round)item.textContent+=' · ждёт';
+  item.setAttribute('aria-label',(u.enemy?'Враг. ':'Союзник. ')+item.textContent);
+  queue.append(item);
  }
 }
 async function strike(u,v,spell,shot=canShoot(u),reply=false){
@@ -177,26 +266,11 @@ async function strike(u,v,spell,shot=canShoot(u),reply=false){
   }
  }
  battleStance(el,u.guard?'guard':'idle');
- const h=heroById(state.hero);
- let amount=spell?h.spellDamage+modifiers(state.roster[state.activeIndex]).magic+(state.roster[state.activeIndex].runes?10:0)+(h.id==='shoroh'?4:0):(u.enemy?battle.enemyPower*1.9:battle.playerPower*1.45)*(shot?.75:u.ranged?.55:1)*(.7+.3*countOf(u)/u.count);
- if(!spell&&u.enemy&&battle.enemyRanks?.length)amount*=Math.min(1,.5+u.count/battle.enemyRanks.length);
- if(!spell)amount*=(u.power||1)*(1-(v.armor||0)/100);
- if(u.enemy)amount*=1-modifiers(state.roster[state.activeIndex]).ward/100;
- if(!spell){
-  if(u.tier===5)v.poison=2;
-  if(u.tier===6)amount*=1.18;
-  if(u.tier===7&&u.hp<u.max*.6)amount*=1.3;
-  if(v.tier===1)amount*=.92;
-  if(Math.random()<.05)amount*=2;
-  else if(Math.random()<.15)amount*=1.2;
- }
- if(reply)amount*=.6;
- if(v.stone)amount*=typeof v.stone==='number'?v.stone:.5;
- if(u.gust)amount*=typeof u.gust==='number'?u.gust:1.4;
- if(v.guard)amount*=.5;
- if(u.enemy&&h.id==='torvald')amount*=.68;
- amount=Math.max(1,Math.round(amount));v.hp=Math.max(0,v.hp-amount);
- if(u.enemy&&h.id==='eivel'&&!battle.healed&&v.hp>0){v.hp=Math.min(v.max,v.hp+25);battle.healed=true}
+ const roll=spell?1:Math.random()<.05?2:Math.random()<.15?1.2:1;
+ const amount=strikeDamage(u,v,spell,shot,reply,roll);
+ if(!spell&&u.tier===5)v.poison=2;
+ v.hp=hpAfterStrike(u,v,amount);
+ if(u.enemy&&state.hero==='eivel'&&!battle.healed&&v.hp>0)battle.healed=true;
  const hit=document.createElement('strong');hit.className='hit';hit.textContent='−'+amount;victim?.append(hit);
  $('battleLog').textContent=(reply?'Ответный удар · ':'')+u.name+' → '+v.name+' · −'+amount+' здоровья'+(v.hp?'':' · Отряд разбит');
  unitMotionFlash(victim,u,spell?'cast':'impact');
@@ -224,7 +298,8 @@ async function orderHex(i,command=''){
  if(!cast&&command!=='guard'&&command!=='wait'&&target?.enemy===u.enemy)return;
  if(!cast)battle.chant=null;
  const stand=command==='guard'||command==='wait';
- const shot=canShoot(u)&&(!target||!neighbours(u.at).includes(target.at));
+ const attack=target&&!stand?attackRoute(u,target):null;
+ const shot=attack?.shot||false;
  const path=stand?[]:hexPath(u.at,i);
  const flight=!stand&&!target&&canFlyTo(u,i);
  if(command==='wait'&&u.waitedRound===battle.round)return;
@@ -247,7 +322,7 @@ async function orderHex(i,command=''){
  }else{
   if(spell)battle.spellUsed=true;
   if(!target||(!spell&&!shot)){
-   await marchUnit(u,flight?[i]:path.slice(1,target?Math.min(stackSpeed(u)+1,path.length-1):stackSpeed(u)+1));
+   await marchUnit(u,flight?[i]:attack?attack.path:path.slice(1,stackSpeed(u)+1));
    $('battleLog').textContent=u.name+' меняет позицию.';
   }
   if(u.hp>0&&target&&(spell||shot||neighbours(u.at).includes(target.at))){

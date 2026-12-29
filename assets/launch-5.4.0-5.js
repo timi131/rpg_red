@@ -1,3 +1,316 @@
+// assets/atlas.js
+// Local map artwork. Seeded details stay fixed between turns.
+function paintAtlas(){
+ try{
+  if(window.georgrandLite||typeof Path2D==='undefined')return paintLiteAtlas();
+  if(paintMapAtlas()!==false)return true;
+ }catch(e){console.warn('Georgrand: simplified terrain',e)}
+ try{return paintLiteAtlas()}
+ catch(e){$('atlas').dataset.key='';console.warn('Georgrand: terrain fallback',e);return false}
+}
+function layoutAtlas(){
+ const box=$('mapCanvas');
+ const b=mapBounds(),iso=isometricMap(),world=$('mapWorld');
+ box.style.aspectRatio=b.w+'/'+b.h;
+ box.classList.toggle('isometric',iso);
+ world.classList.toggle('mini',mapZoom<.46);
+ world.style.setProperty('--pin',Math.min(2.35,Math.max(.68,(mapZoom < .46 ? .78 : 1)/mapZoom)));
+ const x=box.clientWidth-b.w*mapZoom,y=box.clientHeight-b.h*mapZoom;
+ mapPanX=x>=0?x/2:Math.min(0,Math.max(x,mapPanX));
+ mapPanY=y>=0?y/2:Math.min(0,Math.max(y,mapPanY));
+ world.style.transform=iso?`matrix(${mapZoom},${mapZoom*.5},${-mapZoom},${mapZoom*.5},${mapPanX+WORLD_H*mapZoom},${mapPanY})`:`translate(${mapPanX}px,${mapPanY}px) scale(${mapZoom})`;
+ $('mapZoomLabel').textContent=Math.round(mapZoom*100)+'%';
+ $('mapPerspective').textContent=iso?'Вид 3/4':'Вид сверху';
+ $('mapPerspective').setAttribute('aria-pressed',String(iso));$('mapPerspective').hidden=editorMode;
+}
+function centerHero(){
+ const p=getNode(state.playerPos);if(!p)return;
+ mapZoom=Math.max($('mapCanvas').clientWidth<560?(isometricMap()?.46:.54):(isometricMap()?.74:.645),mapFitScale());
+ const focus=mapFocus(p);mapPanX=focus.x;mapPanY=focus.y;
+ applyMapTransform();
+}
+$('locate').onclick=centerHero;
+$('kingdomTab').onclick=()=>{renderDiplomacy();$('kingdomDialog').showModal()};
+$('closeKingdoms').onclick=()=>$('kingdomDialog').close();
+$('resume').onclick=loadGame;
+$('mapHelp').onclick=()=>$('guide').showModal();
+$('closeGuide').onclick=()=>$('guide').close();
+document.addEventListener('click',e=>{
+ const menu=$('menu');
+ if(!menu.contains(e.target)||e.target.closest('button'))menu.open=false;
+});
+
+$('exitEditor').onclick=toggleEditor;
+
+
+// assets/journey.js
+// Adventure map: one logical square is 100 world pixels.
+const costs={plain:2,road:1,swamp:4,snow:3,cave:3};
+function terrainCost(i,known){const t=mapTerrain[i];return (t==='water'&&known&&state.roster[state.activeIndex].ship?2:costs[t])+(known&&state.weather==='Дождь'&&t==='swamp'?1:0)}
+const daily=id=>{
+ const r=state?.roster.find(x=>x.id===id);
+ return (id==='shoroh'?16:14)+(r?modifiers(r).stride:0);
+};
+const col=i=>i%GRID_COLS,row=i=>Math.floor(i/GRID_COLS);
+const cellAt=(x,y)=>x<0||x>=GRID_COLS||y<0||y>=GRID_ROWS?-1:y*GRID_COLS+x;
+const square=n=>cellAt(clamp(Math.floor(n.x*GRID_COLS/100),0,GRID_COLS-1),clamp(Math.floor(n.y*GRID_ROWS/100),0,GRID_ROWS-1));
+const center=i=>({x:(col(i)+.5)*100/GRID_COLS,y:(row(i)+.5)*100/GRID_ROWS});
+const here=()=>square(getNode(state.playerPos));
+const landmark=i=>NODES.find(n=>square(n)===i);
+const traversable=i=>i>=0&&Number.isFinite(costs[mapTerrain[i]]);
+let plan=null;
+function fieldNode(id){
+ if(!/^@\d+$/.test(id))return;
+ const i=Number(id.slice(1));
+ return {...center(i),id,name:TERRAIN[mapTerrain[i]]?.label+' · '+(col(i)+1)+', '+(row(i)+1),type:'field'};
+}
+function ridgeTerrain(x,y){
+ if(x===21&&y>=3&&y<=6||x===5&&y>=12&&y<=15)return 'road';
+ if(y===9+Math.round(1.6*Math.sin(x/3))&&![3,8,13,19,24].includes(x))return 'water';
+ if((y===12&&x>=3&&x<=13)||(x===3&&y>=6&&y<=12)||(x===8&&y>=7&&y<=12)||(y===4&&x>=9&&x<=23))return 'road';
+ if((x+y*3)%17===0||((x-6)**2+(y-15)**2<5)||((x-20)**2+(y-6)**2<7))return 'forest';
+ if(y===1&&x<10||x===17&&y>8&&y<15||y===16&&x>19)return 'mountain';
+ if(y<=2)return 'snow';
+ if((x-11)**2+(y-8)**2<6)return 'swamp';
+ return 'plain';
+}
+function whiteRidge(){
+ setMapDimensions(28,18);
+ mapTerrain=Array.from({length:504},(_,i)=>ridgeTerrain(col(i),row(i)));
+}
+function settleMap(connect=false){
+ const used=new Set();
+ for(const n of NODES){
+  let i=square(n);
+  if(used.has(i)){
+   const origin=i;
+   const dist=k=>(col(k)-col(origin))**2+(row(k)-row(origin))**2;
+   i=mapTerrain.map((_,j)=>j).filter(j=>!used.has(j)).sort((a,b)=>dist(a)-dist(b))[0];
+  }
+  if(i===undefined)throw Error('Для всех объектов не хватает клеток.');
+  used.add(i);Object.assign(n,center(i));
+  if(!traversable(i))mapTerrain[i]='plain';
+ }
+ // Only generated worlds: bridge isolated islands to their nearest connected neighbour.
+ if(connect){
+  const linked=[square(NODES[0])];
+  for(const n of NODES.slice(1)){
+   const i=square(n);
+   const dist=j=>Math.abs(col(j)-col(i))+Math.abs(row(j)-row(i));
+   let j=linked.slice().sort((a,b)=>dist(a)-dist(b))[0];
+   if(!findPath(j,i,false)){
+    while(j!==i){
+     j+=col(j)!==col(i)?Math.sign(col(i)-col(j)):GRID_COLS*Math.sign(row(i)-row(j));
+     if(!traversable(j))mapTerrain[j]='road';
+    }
+   }
+   linked.push(i);
+  }
+ }
+}
+function startJourney(fresh){
+ plan=null;actionNode=null;
+ if(fresh||state.explored?.length!==mapTerrain.length){
+  state.explored=mapTerrain.map(()=>false);
+  for(const r of state.roster){r.points=daily(r.id);delete r.goal}
+  state.moves=daily(state.hero);
+ }
+}
+function uncover(i,r=state.roster[state.activeIndex]){
+ const radius=8+modifiers(r).sight;
+ for(let y=-radius;y<=radius;y++)for(let x=-radius;x<=radius;x++){
+  const j=cellAt(col(i)+x,row(i)+y);
+  if(j>=0&&x*x+y*y<=radius*radius)state.explored[j]=true;
+ }
+}
+// A* with diagonal corner checks and terrain-dependent entry costs.
+function findPath(from,to,known=true){
+ if(!Number.isFinite(terrainCost(to,known)))return null;
+ const queue=[[from,0]],dist=mapTerrain.map(()=>Infinity),prev=[];
+ const score=(i,d)=>d+Math.max(Math.abs(col(i)-col(to)),Math.abs(row(i)-row(to)));
+ function push(v){let i=queue.length;queue.push(v);while(i){const p=(i-1)>>1;if(queue[p][1]<=v[1])break;queue[i]=queue[p];i=p}queue[i]=v}
+ function pop(){const a=queue[0],z=queue.pop();if(queue.length){let i=0;while(i*2+1<queue.length){let j=i*2+1;if(j+1<queue.length&&queue[j+1][1]<queue[j][1])j++;if(queue[j][1]>=z[1])break;queue[i]=queue[j];i=j}queue[i]=z}return a}
+ queue[0][1]=score(from,0);
+ dist[from]=0;
+ while(queue.length){
+  const [i,priority]=pop();if(priority!==score(i,dist[i]))continue;
+  if(i===to){
+   const steps=[];
+   for(let j=i;j!==from;j=prev[j])steps.push({i:j,total:dist[j]});
+   return steps.reverse();
+  }
+  if(known&&i!==from){
+   const n=landmark(i),d=n&&state.nodes[n.id];
+   if(hostileCommanderAt(i)||d&&((!d.owner&&d.guard>0)||(d.owner&&!isPlayerOwner(d.owner)&&diplomacyCanAttack(state.playerKingdomId,d.owner))))continue;
+  }
+  for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+   const x=col(i),y=row(i),j=cellAt(x+dx,y+dy);
+   if(!Number.isFinite(terrainCost(j,known))||known&&!state.explored[j])continue;
+   if(dx&&dy&&(!Number.isFinite(terrainCost(cellAt(x+dx,y),known))||!Number.isFinite(terrainCost(cellAt(x,y+dy),known))))continue;
+   const entry=terrainCost(j,known);
+   const onRoad=mapTerrain[i]==='road'&&mapTerrain[j]==='road';
+   const value=dist[i]+entry+(dx&&dy&&!onRoad?Math.max(1,Math.floor(entry/2)):0);
+   if(value<dist[j]){prev[j]=i;dist[j]=value;push([j,score(j,value)])}
+  }
+ }
+ return null;
+}
+function routeButton(title,fn,primary=false){
+ const b=document.createElement('button');b.textContent=title;b.onclick=fn;
+ if(primary)b.className='primary';
+ $('actionButtons').append(b);
+}
+function inspectCell(i,allowTravel=true){
+ if(editorMode||i<0||state.won||state.lost)return;
+ if(allowTravel&&plan?.goal===i&&plan.steps[0]?.total<=state.moves){travel();return}
+ plan=null;actionNode=null;
+ const r=state.roster[state.activeIndex];
+ delete r.goal;
+ if(i===here()){actionNode=landmark(i)?.id||null;render();return}
+ const visible=state.explored[i],n=visible&&landmark(i);
+ const steps=visible&&findPath(here(),i);
+ $('actionButtons').replaceChildren();
+ $('actionTitle').textContent=visible?(n?.name||fieldNode('@'+i).name):'Неизведанные земли';
+ if(!steps){
+  $('actionText').textContent=!visible?'Подойди ближе, чтобы разведать эти земли.':!traversable(i)?'Здесь нельзя пройти. Выбери другую клетку.':'Путь закрыт. Разведай обход или победи охрану.';
+ }else{
+  plan={goal:i,steps};r.goal=i;
+  const total=steps.at(-1).total;
+  $('actionText').textContent=(n&&state.nodes[n.id].guard?'Охрана · '+state.nodes[n.id].guard+'   ':'')+'Путь · '+total+' очк.   Осталось · '+state.moves+'. '+(total>state.moves?'Серые метки — на следующие дни.':'');
+  if(steps[0].total<=state.moves)routeButton(total<=state.moves?'Идти':'Идти до привала',travel,true);
+  else $('actionText').textContent+=' Заверши день для продолжения.';
+ }
+ if(n?.type==='town'&&isPlayerOwner(state.nodes[n.id]?.owner))routeButton('Открыть город',()=>openCity(n.id));
+ routeButton('Отмена',()=>{plan=null;delete r.goal;render()});
+ drawRoutes();
+}
+let marching=false;
+const shortMotion=()=>motionReduced();
+async function travel(){
+ if(!plan||marching||battle||!state)return;
+ const {steps,goal}=plan;
+ const today=steps.filter(s=>s.total<=state.moves);
+ if(!today.length)return;
+ let last={i:here(),total:0},n=landmark(last.i);
+ const token=$('heroToken'),r=state.roster[state.activeIndex];
+ marching=true;
+ $('gameScreen').inert=true;$('gameTools').inert=true;
+ token.classList.add('traveller','walking');
+ $('actionButtons').replaceChildren();
+ $('actionTitle').textContent='В пути';
+ try{
+  let spent=0;
+  for(const step of today){
+   const a=center(here()),b=center(step.i);
+   r.facing=riderDirection(col(step.i)-col(here()),row(step.i)-row(here()),r.facing);
+   riderSprite(token,riderRace(),r.facing,state.hero);
+   token.classList.toggle('west',b.x<a.x);
+   const duration=shortMotion()?0:(a.x!==b.x&&a.y!==b.y?360:270);
+   const start=performance.now(),ox=mapPanX,oy=mapPanY;
+   const focus=mapFocus(b),tx=focus.x,ty=focus.y;
+   await new Promise((done,fail)=>{
+    let finished=false,timer;
+    function frame(t){
+     if(finished)return;
+     try{
+     const f=duration&&!shortMotion()?Math.min(1,Math.max(0,(t-start)/duration)):1;
+     token.style.left=(a.x+(b.x-a.x)*f)+'%';token.style.top=(a.y+(b.y-a.y)*f)+'%';
+     mapPanX=ox+(tx-ox)*f;mapPanY=oy+(ty-oy)*f;
+     applyMapTransform();
+     if(f===1){finished=true;if(timer!=null)clearTimeout(timer);done()}else requestAnimationFrame(frame);
+     }catch(error){finished=true;if(timer!=null)clearTimeout(timer);fail(error)}
+    }
+    if(!duration)frame(start);else{timer=setTimeout(()=>frame(start+duration),duration+500);if(!finished)requestAnimationFrame(frame)}
+   });
+   state.playerPos=landmark(step.i)?.id||'@'+step.i;
+   state.moves-=step.total-spent;spent=step.total;
+   r.pos=state.playerPos;r.points=state.moves;last=step;n=landmark(step.i);
+   uncover(step.i);
+   plan.steps=steps.filter(s=>s.total>spent).map(s=>({i:s.i,total:s.total-spent}));
+   $('mapStatus').textContent='Движение · '+state.moves+' / '+daily(state.hero);
+   $('actionText').textContent=getNode(state.playerPos).name+' · осталось '+state.moves+' очк.';
+   drawRoutes();
+   if(hostileCommanderAt(step.i)){last=step;n=landmark(step.i);break}
+  }
+  if(last.i===goal)delete r.goal;
+  actionNode=n?.id||null;
+  log('Переход · '+getNode(state.playerPos).name+' (−'+last.total+' очк.)');
+ }catch(error){console.warn('Georgrand: travel interrupted',error);showToast('Переход прерван. Выбери путь ещё раз.');plan=null;delete r.goal;actionNode=landmark(here())?.id||null}
+ finally{
+  token.classList.remove('walking','west');marching=false;
+  $('gameScreen').inert=false;$('gameTools').inert=false;
+  render();followHero();encounterEnemy();
+ }
+}
+function followHero(){
+ const p=getNode(state.playerPos);
+ const focus=mapFocus(p);mapPanX=focus.x;mapPanY=focus.y;
+ applyMapTransform();
+}
+function tapMap(e){
+ const box=$('mapCanvas').getBoundingClientRect(),p=mapScreenToWorld(e.clientX-box.left,e.clientY-box.top);
+ const i=cellAt(Math.floor(p.x/100),Math.floor(p.y/100));if(editorMode&&!editorPanMode&&i>=0)editorCellClick(i);else inspectCell(i);
+}
+function drawRoutes(){
+ const canvas=$('fog');
+ const scale=Math.max(1,Math.ceil(Math.max(WORLD_W,WORLD_H)/(window.georgrandLite?1100:2400))),w=Math.ceil(WORLD_W/scale),h=Math.ceil(WORLD_H/scale);
+ if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;canvas.style.width=WORLD_W+'px';canvas.style.height=WORLD_H+'px'}
+ const ctx=canvas.getContext('2d');if(!ctx){$('mapWorld').classList.add('simple-terrain');return}
+ ctx.setTransform(1/scale,0,0,1/scale,0,0);ctx.clearRect(0,0,WORLD_W,WORLD_H);
+ if(editorMode)return;
+ if(window.georgrandLite||typeof Path2D==='undefined'){
+  ctx.fillStyle='#172522';
+  for(let i=0;i<mapTerrain.length;i++)if(!state.explored[i])ctx.fillRect(col(i)*100,row(i)*100,101,101);
+ }else{
+ const hidden=new Path2D();
+ for(let i=0;i<mapTerrain.length;i++)if(!state.explored[i])hidden.rect(col(i)*100,row(i)*100,100,100);
+ ctx.save();ctx.shadowColor='#172623de';ctx.shadowBlur=15/scale;ctx.fillStyle='#172522';ctx.fill(hidden);ctx.restore();
+ // A subtle cloudy texture in the unexplored region, not a chessboard.
+ ctx.save();ctx.clip(hidden);
+ for(let y=0;y<WORLD_H;y+=460)for(let x=0;x<WORLD_W;x+=460){
+  const seed=Math.floor(x/460)+Math.floor(y/460)*91,rx=x+mapRand(seed,16)*460,ry=y+mapRand(seed,17)*460;
+  const g=ctx.createRadialGradient(rx,ry,0,rx,ry,280);g.addColorStop(0,'#50645623');g.addColorStop(1,'#50645600');
+  ctx.fillStyle=g;ctx.fillRect(rx-280,ry-280,560,560);
+ }
+ ctx.restore();
+ }
+ if(plan)for(const {i,total} of plan.steps){
+  const x=col(i)*100+50,y=row(i)*100+50;
+  ctx.strokeStyle='#302b20';ctx.lineWidth=3;
+  ctx.fillStyle=total<=state.moves?'#dbbd71':'#b0b3a5';
+  ctx.beginPath();ctx.arc(x,y,i===plan.goal?25:8,0,Math.PI*2);ctx.fill();ctx.stroke();
+ }
+ miniMap();
+}
+function miniMap(){
+ if(!state?.explored||editorMode)return;
+ const m=$('miniMap'),ctx=m.getContext('2d'),w=m.width/GRID_COLS,h=m.height/GRID_ROWS;if(!ctx)return;
+ const colors=currentStoryMap()?.palette||{water:'#528fa5',forest:'#255642',mountain:'#806f60',road:'#e7ca82',swamp:'#617448',plain:'#9fa96d',snow:'#dde0d7',cave:'#59606e'};
+ const borders=state.showTerritory!==false?territoryOwners():[];
+ mapTerrain.forEach((t,i)=>{
+  ctx.fillStyle=state.explored[i]?colors[t]:'#081b20';
+  ctx.fillRect(col(i)*w,row(i)*h,w+1,h+1);
+  if(state.explored[i]&&borders[i]){ctx.globalAlpha=.42;ctx.fillStyle=kingdomColor(borders[i]);ctx.fillRect(col(i)*w,row(i)*h,w+1,h+1);ctx.globalAlpha=1}
+ });
+ for(const n of NODES)if(state.explored[square(n)]){
+  ctx.fillStyle=state.nodes[n.id]?.owner?kingdomColor(state.nodes[n.id].owner):'#766f5d';ctx.fillRect(n.x*m.width/100-3,n.y*m.height/100-3,6,6);
+ }
+ ctx.lineWidth=2;ctx.strokeStyle='#fff5d8';
+ const box=$('mapCanvas');
+ ctx.beginPath();
+ for(const [x,y,index] of [[0,0,0],[box.clientWidth,0,1],[box.clientWidth,box.clientHeight,2],[0,box.clientHeight,3]]){
+  const p=mapScreenToWorld(x,y);if(index===0)ctx.moveTo(p.x*w/100,p.y*h/100);else ctx.lineTo(p.x*w/100,p.y*h/100);
+ }
+ ctx.closePath();ctx.stroke();
+ ctx.fillStyle=kingdomColor(state.playerKingdomId);ctx.fillRect(col(here())*w-2,row(here())*h-2,w+4,h+4);
+}
+$('miniMap').onclick=e=>{
+ const r=e.currentTarget.getBoundingClientRect();
+ const focus=mapFocus({x:(e.clientX-r.left)/r.width*100,y:(e.clientY-r.top)/r.height*100});mapPanX=focus.x;mapPanY=focus.y;
+ applyMapTransform();
+};
+
+
 // assets/town-art.js
 // Golden Vale, a layered vector stage. Each site grows independently.
 function skyline(city){
@@ -341,52 +654,6 @@ $('hireHeroBtn').onclick=hireHero;
 $('townSave').onclick=saveGame;
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('cityModal').classList.contains('open')&&!$('exchangeDialog').open&&!$('muster').open&&!$('tree').open)closeCity()});
 
-
-// assets/heritage.js
-function basicFigure(code){
- const race=Math.floor(code/3),tier=code%3,p=PEOPLES[race];
- const wings='<path d="M44 52Q8 5 3 17L13 51 5 43Q8 70 43 75M60 51L92 10 97 48 92 41 85 68 58 74Z"/>';
- const elites=[
-  wings+'<path fill="#f6d587" d="M26 86Q15 57 48 51L52 22 68 10 77 26 94 32 75 44 68 83 54 87 53 73 41 73 38 88Z"/><path fill="white" d="M43 45L54 17 75 17 81 30 68 44 49 55Z"/><path fill="#f5a736" d="M72 28L96 34 74 40Z"/>',
-  '<path d="M9 74Q20 48 32 70Q84 93 46 56Q23 37 59 14L86 20 92 35 60 39Q99 89 53 92Z"/><path fill="#4e3782" d="M43 49L17 18 51 27M63 16L75 3 77 21Z"/>',
-  '<path fill="#875332" d="M33 66L5 39 13 27 36 44 31 18 63 21 91 8 76 45 90 68 71 74 62 58 71 91 51 87 46 70 39 89 19 92Z"/><path d="M5 32Q4 8 28 14Q48-7 64 13Q90 2 90 32L65 41 35 36Z"/>',
-  '<path fill="#894835" d="M20 46L42 22 74 33 72 76 80 90 52 90 46 73 33 90 9 90 20 68Z"/><path d="M4 37L27 25 36 60 9 72ZM68 33L93 38 97 72 74 68ZM33 35L35 10 68 9 73 35Z"/><circle cx="51" cy="53" r="11" fill="#ffda54"/>',
-  wings+'<path fill="#bd3e24" d="M5 90L31 63 54 43 49 10 68 21 78 7 80 25 96 42 68 41 74 80 56 92 48 72Z"/><path fill="#ffc654" d="M32 56L21 10 48 43 61 59Z"/>',
-  '<path d="M4 38L28 60Q33 5 68 13L91 31 96 50 76 60Q63 91 27 83L8 93 16 70Z"/><path fill="#256578" d="M23 52L17 18 61 13 46 43ZM60 56L35 73 60 79 75 57Z"/><path fill="#ffefbc" d="M78 45L92 42 79 59Z"/>'
- ];
- if(tier===2)return '<svg class="person" viewBox="0 0 100 100" aria-hidden="true"><ellipse cx="50" cy="91" rx="42" ry="6" fill="#0005"/><g stroke="#272431" stroke-width="3" fill="'+p.color+'">'+elites[race]+'<circle cx="'+[67,71,55,56,72,72][race]+'" cy="'+[26,26,46,23,30,33][race]+'" r="4" fill="#fff791"/></g></svg>';
- const crowns=[
-  'M24 22L32 5 50 13 69 5 75 22 50 17Z','M25 24L14 3 43 14 54 3 75 24 51 18Z',
-  'M26 22L9 6 37 16 59 2 48 17 83 8 70 25Z','M21 25L22 9 31 20 36 5 63 5 70 19 78 7 78 26Z',
-  'M19 25L32 6 41 18 53 1 59 18 69 6 76 24Z','M25 25L7 11 28 14 45 4 67 10 84 5 72 22Z'
- ];
- const base=figure(tier?'ranger':'soldier').replaceAll(tier?'#318454':'#245ea2',p.roof).replaceAll('#e9b480',['#dfa677','#9983bd','#fec389','#dc996c','#eb7044','#7bd5cf'][race]);
- const weapon=tier?['M70 50H96','M88 18l9 10-9 10-9-10Z','M89 14Q66 8 83 29Z','M67 44H98V54H67Z','M91 7L99 27 83 31Z','M89 12v22m-7-18 7 14 7-14'][race]:['M86 18L93 0 98 18Z','M75 31L71 5Q86 26 96 16Z','M83 27Q69 15 95 3L97 19Z','M67 12H97V29H67Z','M84 28L70 2 99 25Z','M76 9L84 25 96 10 93 33Z'][race];
- return base.replace('</svg>','<g stroke="#302435" stroke-width="2" fill="'+p.color+'"><path d="'+crowns[race]+'"/><path d="'+weapon+'"/></g></svg>');
-}
-function citySilhouette(race){
- const p=PEOPLES[race],fill=p.roof;
- const towers=[
-  'M-87 0V-83H-65V-116H-24V-162H24V-116H65V-83H87V0Z',
-  'M-94 0L-77-171 -49-89 -35-149 -13-94 0-191 28-89 52-163 57-61 89-135 95 0Z',
-  'M-85 0Q-33-57-78-116L-31-96 -10-171 15-104 92-160Q38-82 96 0Z',
-  'M-107 0V-79H-83V-117H-53V-141H53V-117H83V-79H107V0Z',
-  'M-99 0L-105-133 -59-61 -34-168 6-131 43-185 69-89 101-115 84 0Z',
-  'M-100 0Q-122-107-61-86Q-94-142 0-180Q95-140 61-84Q120-111 100 0Z'
- ];
- return '<path d="'+towers[race]+'" fill="'+fill+'" stroke="'+p.color+'" stroke-width="4"/>';
-}
-function roofStyle(race){
- return ['M-27 0L0-57 27 0Z','M-27 0Q-5-9 0-77Q6-12 27 0Z','M-33 0Q-8-4 9-51Q33-18 21 0Z','M-29 0V-24H-18V-14H-7V-24H7V-14H18V-24H29V0Z','M-25 0L-30-45 -12-28 0-64 15-26 22-42 26 0Z','M-25 0Q-41-25 0-54Q41-24 25 0Z'][race];
-}
-function backdrop(race){
- const motifs=['','<circle cx="699" cy="83" r="38" fill="#403360"/><path d="M0 170L70 47 76 139 109 95 157 205ZM857 201L900 59 913 140 958 88 1000 165V225Z" fill="#33274a"/>',
- '<path fill="#204738" d="M0 0H1000V64Q909 102 877 43Q711 96 646 30Q562 85 438 32Q299 80 172 42Q51 119 0 88Z"/><path stroke="#473b26" stroke-width="32" fill="none" d="M26 254Q112 60 42 0M992 280Q871 159 938 0"/>',
- '<path fill="#474457" stroke="#f4b877" stroke-width="4" d="M0 207V33L90 102 174 18 345 186 207 111 120 192ZM680 209L812 20 875 145 961 30 1000 60V214Z"/>',
- '<path fill="#502633" d="M0 220L194 33H256L412 208Z"/><path stroke="#ff9333" stroke-width="10" fill="none" d="M103 126L207 37 244 38 293 105 270 100 341 191"/>',
- '<path fill="#396f88" d="M0 141Q430 104 1000 141V225H0Z"/><path fill="#fff3ca" d="M116 170L155 113V170ZM161 119L191 166H161ZM724 178L749 125V178Z"/>'];
- return motifs[race];
-}
 
 
 window.georgrandLoadedParts.push(5);

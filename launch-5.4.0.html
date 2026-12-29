@@ -14,7 +14,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="assets/app-icon-192.png">
 <meta name="gg-release" content="5.4.1">
 <title>Георгранд — По ту сторону короны · 5.4.0</title>
-<link rel="stylesheet" href="assets/style.css?v=62ae459ddb9c">
+<link rel="stylesheet" href="assets/style.css?v=75704599e21a">
 <style>html{background:#151919;color:#eed8ad;font-family:Georgia,serif}body{margin:0}button,a{touch-action:manipulation}[hidden]{display:none!important}.screen:not(.active){display:none}.startup-status{padding:10px;margin:6px;border:1px solid #aa8d57}#quickStart{min-height:48px}</style>
 <script>
 window.georgrandExpectedParts=11;
@@ -193,7 +193,7 @@ window.georgrandExpectedParts=11;
     <div class="editor-row">
      <button id="connectMode">Связи ИИ</button><button id="editorPanToggle">Перемещать карту</button><button id="deleteMapNode" class="danger">Удалить выбранную точку</button>
      <button id="saveMap" class="primary">Сохранить карту</button><button id="exportMap">Экспорт JSON</button>
-     <label>Импорт карты (.json, включая экспорт h3m2json) <input id="importMap" type="file" accept=".json,application/json"></label>
+     <label>Импорт карты (.h3m или .json) <input id="importMap" type="file" accept=".h3m,.json,application/json"></label>
      <button id="clearMap" class="quiet">Новая чистая карта</button>
     </div>
     <div id="editorStatus" aria-live="polite">Выбери кисть и нажимай на клетки карты. Связи ИИ используются для оценки расстояния между объектами.</div>
@@ -231,10 +231,11 @@ window.georgrandExpectedParts=11;
   <div><b id="playerBattleName">Твой отряд</b><div class="hpbar"><span id="playerHpBar"></span></div><small id="playerHpText"></small></div>
   <div><b id="enemyBattleName">Стража</b><div class="hpbar"><span id="enemyHpBar"></span></div><small id="enemyHpText"></small></div>
  </div>
- <div id="initiative" aria-live="polite"></div><div id="field" aria-label="Поле боя"></div><div class="battle-legend" aria-label="Обозначения поля боя"><span class="legend-move">Движение</span><span class="legend-own">Союзники</span><span class="legend-foe">Противники</span><span class="legend-active">Активный отряд</span></div><div class="battle-units" hidden>
+ <div id="initiative" aria-live="polite"></div><ol id="turnQueue" aria-label="Оставшиеся ходы раунда"></ol><div id="field" aria-label="Поле боя"></div><div class="battle-legend" aria-label="Обозначения поля боя"><span class="legend-move">Движение</span><span class="legend-own">Союзники</span><span class="legend-foe">Противники</span><span class="legend-active">Активный отряд</span></div><div class="battle-units" hidden>
   <div class="unitbox"><h3>Твои силы</h3><div id="playerUnitText"></div></div>
   <div class="unitbox"><h3>Противник</h3><div id="enemyUnitText"></div></div>
  </div>
+ <div id="attackForecast" aria-live="polite" hidden></div>
  <div id="battleLog">Отряды ждут приказа.</div>
  <div id="siegePanel" class="siege-panel" hidden aria-live="polite"><span id="siegeInfo"></span><button id="siegeLadder" type="button">Штурмовая лестница</button><button id="ramGate" type="button">Таран ворот</button></div>
  <div class="battle-actions"><button id="bookOpen">Книга</button>
@@ -273,13 +274,13 @@ window.georgrandExpectedParts=11;
 <section id="profileTalents"><div id="heroSpecialty"></div><h3>Дерево талантов</h3><div id="skillGrid"></div></section>
 <section id="profileGear" hidden><h3>Экипировка</h3><div id="gearSlots"></div><h3>Рюкзак</h3><div id="inventory"></div><p id="setBonus"></p></section>
 <section id="profileMagic" hidden><h3>Магическая специализация</h3><p id="schoolStatus"></p><div id="schoolGrid"></div><button id="bookInfo">Книга заклинаний</button></section></dialog><dialog id="book"><button id="bookClose">Назад</button><h2 id="bookTitle"></h2><p>Один раз в раунд вместо действия отряда. Мана восстанавливается каждый день. Специализация уменьшает стоимость заклинаний своей школы. Изучи руны в городе, чтобы открыть вторые заклинания каждой школы. Врождённая способность героя не требует маны.</p><div id="spells"></div></dialog><div id="toast"></div><div id="launchOverlay" role="status" aria-live="polite" hidden><div><strong>Подготавливаем карту…</strong><span>Это может занять несколько секунд.</span></div></div>
-<script defer data-gg-required src="assets/launch-5.4.0-1.js?v=974016262c34"></script>
-<script defer data-gg-required src="assets/launch-5.4.0-2.js?v=57d57f434006"></script>
-<script defer data-gg-required src="assets/launch-5.4.0-3.js?v=b1ef6ed5267d"></script>
-<script defer data-gg-required src="assets/launch-5.4.0-4.js?v=d97cc4bbdade"></script>
-<script defer data-gg-required src="assets/launch-5.4.0-5.js?v=8b25c3876160"></script>
-<script defer data-gg-required src="assets/launch-5.4.0-6.js?v=38155ea33fec"></script>
-<script defer data-gg-required src="assets/launch-5.4.0-7.js?v=67354a673c38"></script>
+<script defer data-gg-required src="assets/launch-5.4.0-1.js?v=cfa4e6e10e4a"></script>
+<script defer data-gg-required src="assets/launch-5.4.0-2.js?v=f37ac6f116cb"></script>
+<script defer data-gg-required src="assets/launch-5.4.0-3.js?v=379c3b182f59"></script>
+<script defer data-gg-required src="assets/launch-5.4.0-4.js?v=ec154f25f815"></script>
+<script defer data-gg-required src="assets/launch-5.4.0-5.js?v=4c793454d33d"></script>
+<script defer data-gg-required src="assets/launch-5.4.0-6.js?v=ff714f05f806"></script>
+<script defer data-gg-required src="assets/launch-5.4.0-7.js?v=475f69fc1e79"></script>
 <script defer data-gg-required src="assets/launch-5.4.0-8.js?v=51234cfa9722"></script>
 <script defer data-gg-required src="assets/launch-5.4.0-9.js?v=e1e9735f01e7"></script>
 <script defer data-gg-required src="assets/launch-5.4.0-10.js?v=6d24458aec00"></script>

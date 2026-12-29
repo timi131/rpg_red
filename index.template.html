@@ -131,7 +131,7 @@
     <div class="editor-row">
      <button id="connectMode">Связи ИИ</button><button id="editorPanToggle">Перемещать карту</button><button id="deleteMapNode" class="danger">Удалить выбранную точку</button>
      <button id="saveMap" class="primary">Сохранить карту</button><button id="exportMap">Экспорт JSON</button>
-     <label>Импорт карты (.json, включая экспорт h3m2json) <input id="importMap" type="file" accept=".json,application/json"></label>
+     <label>Импорт карты (.h3m или .json) <input id="importMap" type="file" accept=".h3m,.json,application/json"></label>
      <button id="clearMap" class="quiet">Новая чистая карта</button>
     </div>
     <div id="editorStatus" aria-live="polite">Выбери кисть и нажимай на клетки карты. Связи ИИ используются для оценки расстояния между объектами.</div>
@@ -169,10 +169,11 @@
   <div><b id="playerBattleName">Твой отряд</b><div class="hpbar"><span id="playerHpBar"></span></div><small id="playerHpText"></small></div>
   <div><b id="enemyBattleName">Стража</b><div class="hpbar"><span id="enemyHpBar"></span></div><small id="enemyHpText"></small></div>
  </div>
- <div id="initiative" aria-live="polite"></div><div id="field" aria-label="Поле боя"></div><div class="battle-legend" aria-label="Обозначения поля боя"><span class="legend-move">Движение</span><span class="legend-own">Союзники</span><span class="legend-foe">Противники</span><span class="legend-active">Активный отряд</span></div><div class="battle-units" hidden>
+ <div id="initiative" aria-live="polite"></div><ol id="turnQueue" aria-label="Оставшиеся ходы раунда"></ol><div id="field" aria-label="Поле боя"></div><div class="battle-legend" aria-label="Обозначения поля боя"><span class="legend-move">Движение</span><span class="legend-own">Союзники</span><span class="legend-foe">Противники</span><span class="legend-active">Активный отряд</span></div><div class="battle-units" hidden>
   <div class="unitbox"><h3>Твои силы</h3><div id="playerUnitText"></div></div>
   <div class="unitbox"><h3>Противник</h3><div id="enemyUnitText"></div></div>
  </div>
+ <div id="attackForecast" aria-live="polite" hidden></div>
  <div id="battleLog">Отряды ждут приказа.</div>
  <div id="siegePanel" class="siege-panel" hidden aria-live="polite"><span id="siegeInfo"></span><button id="siegeLadder" type="button">Штурмовая лестница</button><button id="ramGate" type="button">Таран ворот</button></div>
  <div class="battle-actions"><button id="bookOpen">Книга</button>

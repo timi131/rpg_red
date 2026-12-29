@@ -170,7 +170,7 @@ function validateMapData(data){
  return data;
 }
 // Read the documented h3m2json v2 export. Imported towns use Georgrand rules.
-function adaptHeroesMap(data){
+function adaptHeroesMap(data,addMissingCapitals=false){
  const {size,overworldTiles,objects}=data;
  if(data._version!==2||!['RoE','AB','SoD'].includes(data.format)){
   throw Error('Нужен экспорт h3m2json v2 для RoE, AB или SoD.');
@@ -199,7 +199,38 @@ function adaptHeroesMap(data){
   used.add(i);
   towns.push({x,y,index:obj.index});
  }
- if(towns.length<2||towns.length>500)throw Error('На поверхности нужно от 2 до 500 городов.');
+ if(addMissingCapitals&&towns.length<2){
+  // Put substitute capitals on the same landmass without modifying the imported cells.
+  const land=i=>Number.isFinite(costs[terrain[i]]);
+  function region(start,visited){
+   const cells=[start];visited.add(start);
+   for(const i of cells){
+    const x=i%size,y=Math.floor(i/size);
+    const near=[x>0?i-1:-1,x<size-1?i+1:-1,y>0?i-size:-1,y<size-1?i+size:-1];
+    for(const j of near)if(land(j)&&!visited.has(j)){visited.add(j);cells.push(j)}
+   }
+   return cells;
+  }
+  const existing=towns[0];
+  let sites=[];
+  if(existing)sites=region(existing.y*size+existing.x,new Set());
+  else{
+   const visited=new Set();
+   for(let i=0;i<terrain.length;i++)if(land(i)&&!visited.has(i)){
+    const cells=region(i,visited);
+    if(cells.length>sites.length)sites=cells;
+   }
+  }
+  if(sites.length>=2){
+   const add=i=>towns.push({x:i%size,y:Math.floor(i/size)});
+   if(!existing)add(sites[Math.floor(sites.length/4)]);
+   const distance=i=>Math.abs(i%size-towns[0].x)+Math.abs(Math.floor(i/size)-towns[0].y);
+   let rival=sites[0];
+   for(const i of sites)if(distance(i)>distance(rival))rival=i;
+   add(rival);
+  }
+ }
+ if(towns.length<2||towns.length>500)throw Error('Не удалось разместить на поверхности от 2 до 500 городов.');
  function isStart(t,p){
   const start=p?.startingTown;
   // h3m2json adjusts startingTown.x to the object anchor.
@@ -215,22 +246,43 @@ function adaptHeroesMap(data){
   type:'town',icon:'🏰',people:i%6,free:i>1&&!starts.some(p=>isStart(t,p)),
   x:(t.x+.5)*100/size,y:(t.y+.5)*100/size,links:[],desc:'Город на импортированной карте.'
  }));
+ if(addMissingCapitals){
+  const occupied=new Set(towns.map(t=>t.y*size+t.x));
+  const resourceTypes=['wood','crystal','wood','crystal','crystal','crystal','gold'];
+  const resourceNames={wood:'древесина',crystal:'кристаллы',gold:'золото'};
+  for(const obj of objects){
+   if(!obj.category||nodes.length>=500)continue;
+   const x=obj.x-obj.dx,y=obj.y-obj.dy,i=y*size+x;
+   if(x<0||x>=size||y<0||y>=size||occupied.has(i)||!Number.isFinite(costs[terrain[i]]))continue;
+   const material=resourceTypes[obj.resource??obj.subclass]||'gold';
+   const type=obj.category==='mine'?material:obj.category;
+   const guard=obj.guard||0;
+   const amount=obj.quantity?(material==='gold'?obj.quantity*100:obj.quantity):(material==='gold'?500:5);
+   const info=type==='resource'?{name:'Ресурсы · '+resourceNames[material],icon:'📦',desc:'Можно забрать: '+amount+'.',loot:{material,amount}}:
+    type==='neutral'?{name:'Нейтральный отряд',icon:'⚔️',desc:'Отряд охраняет проход.'}:OBJECTS[type];
+   if(!info)continue;
+   occupied.add(i);
+   nodes.push({...info,id:'h3m_site_'+obj.index,type,guard,importedGuard:true,
+    x:(x+.5)*100/size,y:(y+.5)*100/size,links:[]});
+  }
+ }
  return {format:'georgrand-map-v1',name:typeof data.name==='string'?data.name.replace(/[<>&]/g,''):'Карта Heroes III',
   grid:{columns:size,rows:size},terrain,nodes,settings:{type:'continent',kingdoms:nodes.filter(n=>!n.free).length,players:1}};
 }
-function importMapFile(file){
- if(!file)return;const reader=new FileReader();
- reader.onload=()=>{try{
-  const input=JSON.parse(reader.result);
-  const data=validateMapData(Array.isArray(input?.overworldTiles)?adaptHeroesMap(input):input);NODES=JSON.parse(JSON.stringify(data.nodes));NODES.filter(n=>n.type==='town').forEach((n,i)=>{if(!PEOPLES[n.people])n.people=i%6});
+async function importMapFile(file){
+ if(!file)return;
+ try{
+  const h3m=/\.h3m$/i.test(file.name);
+  const input=h3m?await readH3mFile(file):JSON.parse(await file.text());
+  const data=validateMapData(Array.isArray(input?.overworldTiles)?adaptHeroesMap(input,h3m):input);NODES=JSON.parse(JSON.stringify(data.nodes));NODES.filter(n=>n.type==='town').forEach((n,i)=>{if(!PEOPLES[n.people])n.people=i%6});
   setMapDimensions(data.grid?.columns||14,data.grid?.rows||9);
   mapTerrain=Array.isArray(data.terrain)&&data.terrain.length===GRID_COLS*GRID_ROWS?data.terrain:Array(GRID_COLS*GRID_ROWS).fill('plain');
   worldSettings={...worldSettings,...(data.settings||{})};
   currentMapName=(data.name||'Импортированная карта').slice(0,40);$('mapNameInput').value=currentMapName;
   if(state){state.nodes=Object.fromEntries(NODES.map(n=>[n.id,{owner:null,guard:n.guard||0,garrison:0,found:false}]));state.playerPos=getNode('town')?'town':NODES[0].id;state.enemyPos=getNode('enemycamp')?'enemycamp':NODES[NODES.length-1].id;state.terrain=[...mapTerrain];settleMap();setupKingdoms();state.roster.forEach(r=>r.pos=state.playerCapitalId);state.playerPos=state.playerCapitalId;startJourney(true)}
-  selectedEditorNode=null;saveMap();render();fitMap();setEditorStatus(`Карта «${currentMapName}» импортирована и применена.`);
- }catch(err){setEditorStatus('Ошибка импорта: '+err.message)}};
- reader.readAsText(file);
+  selectedEditorNode=null;saveMap();render();fitMap();setEditorStatus(`Карта «${currentMapName}» импортирована и применена.`+
+   (input.incomplete?' Часть объектов пропущена после записи неизвестного типа.':''));
+ }catch(err){setEditorStatus('Ошибка импорта: '+err.message)}
 }
 function clearMap(){
  if(!confirm('Создать чистую карту? Текущая карта останется в сохранениях только если ты уже экспортировал её.'))return;

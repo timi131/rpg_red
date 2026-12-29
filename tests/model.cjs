@@ -3,7 +3,7 @@ const nodes={},mem={};
 function mock(){return {style:{setProperty(){}},classList:{add(){},remove(){},toggle(){},contains(){return false}},clientWidth:640,clientHeight:412,dataset:{},getContext(){return new Proxy({createRadialGradient(){return {addColorStop(){}}}},{get:(o,k)=>o[k]||(()=>{})})},options:[],children:[],append(x){this.children.push(x)},prepend(){},setAttribute(){},listeners:{},addEventListener(type,fn){(this.listeners[type]??=[]).push(fn)},setPointerCapture(){},replaceChildren(){this.children=[]},getBoundingClientRect(){return {left:0,top:0}},querySelector(){return mock()},showModal(){},close(){}}}
 const document={getElementById:id=>nodes[id]??=mock(),createElement:mock,createElementNS:mock,querySelector:mock,body:mock(),addEventListener(){}};
 const paths=[...fs.readdirSync('assets').filter(x=>x.startsWith('illustrations-')).map(x=>'assets/'+x),'assets/hero-portraits.js','assets/core.js','assets/mobile.js'];
-const ctx=vm.createContext({document,window:Object.assign(mock(),{matchMedia:()=>({matches:true})}),localStorage:{getItem:k=>mem[k],setItem:(k,v)=>mem[k]=v},Path2D:class{moveTo(){}lineTo(){}quadraticCurveTo(){}closePath(){}rect(){}},performance:{now:()=>0},requestAnimationFrame:f=>f(999),setTimeout:f=>f(),clearTimeout:()=>{},confirm:()=>true,console,assert});
+const ctx=vm.createContext({Blob,TextDecoder,DecompressionStream,document,window:Object.assign(mock(),{matchMedia:()=>({matches:true})}),localStorage:{getItem:k=>mem[k],setItem:(k,v)=>mem[k]=v},Path2D:class{moveTo(){}lineTo(){}quadraticCurveTo(){}closePath(){}rect(){}},performance:{now:()=>0},requestAnimationFrame:f=>f(999),setTimeout:f=>f(),clearTimeout:()=>{},confirm:()=>true,console,assert});
 vm.runInContext(paths.map(p=>fs.readFileSync(p,'utf8')).join('\n'),ctx);
 vm.runInContext(`
 newGame();assert.equal(state.day,1);
@@ -353,7 +353,7 @@ console.log('PASS diplomacy cost/trust/trade, treaty attack restrictions, AI fie
 
 
 // 4.7: detailed sprites, active troop abilities and real siege interactions.
-vm.runInContext(`(async()=>{
+const warfareTests=vm.runInContext(`(async()=>{
  newGame();
  const race=homeRace(),roster=state.roster[0];
  roster.ranks=Array.from({length:7},(_,i)=>enlistCode(race,i+1));roster.troops=7;state.troops=7;
@@ -543,3 +543,126 @@ assert.equal(importedHeroesMap.terrain[1],'mountain');
 assert.throws(()=>adaptHeroesMap({...h3mFixture,overworldTiles:[]}));
 console.log('PASS Heroes III map conversion: terrain, roads, capital selection and truncated input');
 `,ctx);
+
+
+// Build small independent binary fixtures without using game assets.
+function h3mFixtureBytes(version,oneTown=false,unknownObject=false){
+ const ab=version!==14,sod=version===28;
+ const fields=[];
+ const block=(...bytes)=>fields.push(Buffer.from(bytes));
+ const zeros=n=>fields.push(Buffer.alloc(n));
+ const integer=n=>{const b=Buffer.alloc(4);b.writeUInt32LE(n);fields.push(b)};
+ const string=value=>{const b=Buffer.from(value);integer(b.length);fields.push(b)};
+ integer(version);block(1);integer(36);block(Number(sod));
+ string('Test map');string('Surface fixture');zeros(ab?2:1);
+ for(let i=0;i<8;i++){
+  block(Number(i===1),Number(i===0));
+  zeros(1+Number(sod)+(ab?2:1)+1);
+  const hasTown=i<2&&(!oneTown||i===1);
+  block(Number(hasTown));
+  if(hasTown){if(ab)block(1,255);block(i===0?8:17,9,0)}
+  block(0,255);
+  if(ab){block(0);integer(0)}
+ }
+ block(3,1,0,17,9,0,1,1); // Upgrade town objective.
+ block(2,100,0); // Time limit.
+ block(2,0,1,0,0,0,0,0,0); // Team assignments.
+ zeros(ab?20:16);
+ if(ab){integer(1);block(2)}
+ if(sod){block(1,7,255);string('Hero');block(255)}
+ zeros(31);
+ if(ab)zeros(sod?18:17);
+ if(sod)zeros(13);
+ integer(1);string('Rumor');string('Text');
+ if(sod){
+  block(1,1);integer(100);block(1);integer(1);block(2,1);
+  block(1);zeros(38);block(1,0,7,0);
+  block(1);string('Biography');block(255,1);zeros(9);block(1,1,2,3,4);
+  zeros(155);
+ }
+ const tiles=Buffer.alloc(36*36*7*(sod?2:1));
+ tiles[0]=4;tiles[4]=3;tiles[7]=8;tiles[14]=9;
+ fields.push(tiles);
+ const types=[[53,0],[79,6],[54,12],[unknownObject?250:91,0],[79,4]];
+ integer(types.length);
+ for(const [kind,subclass] of types){
+  string('fixture.def');zeros(6);zeros(5);block(1);zeros(4);
+  integer(kind);integer(subclass);zeros(18);
+ }
+ integer(types.length);
+ for(let i=0;i<types.length;i++){
+  block(20+i,12,0);integer(i);zeros(5);
+  if(i===0)integer(255);
+  if(i===1||i===4){block(0);integer(i===1?7:4);zeros(4)}
+  if(i===2){if(ab)integer(1);block(18,0,2,0);zeros(4)}
+  if(i===3){string('Sign');zeros(4)}
+ }
+ return Buffer.concat(fields);
+}
+
+warfareTests.then(async()=>{
+ const {gzipSync}=require('node:zlib');
+ const parse=vm.runInContext('readH3mSurface',ctx);
+ for(const [version,format] of [[14,'RoE'],[21,'AB'],[28,'SoD']]){
+  const bytes=h3mFixtureBytes(version);
+  const map=parse(bytes);
+  assert.equal(map.format,format);
+  assert.equal(map.overworldTiles[0].road,3);
+  assert.equal(map.overworldTiles[1].terrain,'water');
+  assert.equal(map.objects.find(o=>o.class===98&&o.x===19)?.x,19);
+  assert.equal(map.objects.find(o=>o.category==='neutral').guard,18);
+  assert.equal(map.objects.filter(o=>o.category==='resource').length,2);
+  assert.equal(map.incomplete,false);
+  assert.throws(()=>parse(bytes.subarray(0,-1)),/обрывается/);
+ }
+ const partial=parse(h3mFixtureBytes(28,false,true));
+ assert.equal(partial.incomplete,true);
+ assert.equal(partial.objects.filter(o=>o.category==='resource').length,1);
+ assert.ok(partial.objects.some(o=>o.category==='neutral'));
+ assert.throws(()=>parse(Buffer.from([32,0,0,0])),/RoE/);
+ const importFile=vm.runInContext('importMapFile',ctx);
+ const packed=gzipSync(h3mFixtureBytes(28,true));
+ const input=new Blob([packed]);input.name='map.H3M';
+ await importFile(input);
+ const saved=JSON.parse(mem.georgrandCustomMap);
+ assert.equal(saved.name,'Test map');
+ assert.equal(saved.terrain[0],'road');
+ assert.equal(saved.terrain[1],'water');
+ assert.equal(saved.nodes[0].x,17.5*100/36);
+ assert.equal(saved.nodes[1].id,'enemycamp');
+ assert.ok(saved.nodes.some(n=>n.type==='wood'&&n.rate===2&&n.guard===0));
+ assert.ok(saved.nodes.some(n=>n.type==='neutral'&&n.guard===18));
+ const goldPile=saved.nodes.find(n=>n.loot?.material==='gold');
+ assert.equal(goldPile.loot.amount,700);
+ const broken=new Blob([packed.subarray(0,-4)]);broken.name='broken.h3m';
+ await importFile(broken);
+ assert.equal(JSON.parse(mem.georgrandCustomMap).name,'Test map');
+ vm.runInContext("document.getElementById('scenarioChoice').value='auto';newGame();assert.equal(GRID_COLS,36);assert.equal(col(here()),17);assert.ok(findPath(here(),square(getNode('enemycamp')),false));",ctx);
+ vm.runInContext(`
+ const deposit=NODES.find(n=>n.loot?.material==='gold');
+ const goldBeforeImportPickup=state.gold;
+ state.playerPos=deposit.id;
+ collectMapResource(deposit,state.nodes[deposit.id]);
+ collectMapResource(deposit,state.nodes[deposit.id]);
+ assert.equal(state.gold,goldBeforeImportPickup+700);
+ const importedArmy=NODES.find(n=>n.type==='neutral');
+ state.playerPos=importedArmy.id;startBattle(importedArmy.id);
+ assert.equal(living().find(u=>u.enemy).count,18);
+ assert.equal($('turnQueue').children.length,battle.units.length);
+ const activeStack=living().find(u=>!u.enemy),targetStack=living().find(u=>u.enemy);
+ activeStack.at=9;targetStack.at=10;
+ const targetHp=targetStack.hp;
+ const prediction=attackForecast(activeStack,targetStack);
+ assert.ok(prediction.damage.length&&prediction.losses.length);
+ assert.ok(prediction.reply.length);
+ assert.equal(prediction.damage[0],strikeDamage(activeStack,targetStack,false,false,false,1));
+ assert.equal(targetStack.hp,targetHp);
+ finishBattle(true);
+ assert.equal(state.nodes[importedArmy.id].guard,0);
+ assert.equal(state.nodes[importedArmy.id].found,true);
+ `,ctx);
+ const native=new Blob([JSON.stringify({...saved,name:'Native JSON'})]);native.name='map.json';
+ await importFile(native);
+ assert.equal(JSON.parse(mem.georgrandCustomMap).name,'Native JSON');
+ console.log('PASS direct H3M import, partial object block, resource pickup, neutral combat, queue, forecast and JSON');
+}).catch(error=>{console.error(error);process.exitCode=1});

@@ -15,15 +15,27 @@ function showNodeAction(id){
  if(at)adventureActions(n,d,add);
  if(n.type==='town'&&isPlayerOwner(d.owner))add('Открыть город',()=>openCity(n.id),'primary');
  if(at&&n.type==='town'&&!isPlayerOwner(d.owner))add(n.free?'Атаковать город':'Атаковать столицу',()=>startBattle(id),'primary');
+ if(at&&n.type==='neutral'&&d.guard)add('Атаковать отряд',()=>startBattle(id),'danger');
+ if(at&&n.type==='resource'&&!d.found){
+  if(d.guard)add('Победить охрану',()=>startBattle(id),'primary');
+  else add('Забрать ресурсы',()=>collectMapResource(n,d),'primary');
+ }
  if(at&&n.type==='chest'&&!d.found)add('Открыть сундук',()=>collectChest(id),'primary');
  if(at&&n.type==='artifact'&&d.guard)add('Вступить в бой',()=>startBattle(id),'primary');
  if(at&&n.type==='artifact'&&!d.guard&&!d.found)add('Забрать артефакт',()=>collectArtifact(id),'primary');
  if(at&&['gold','wood','crystal','ruins','village','tower'].includes(n.type)){
-  if(!isPlayerOwner(d.owner))add(d.owner?'Отвоевать объект':'Очистить и захватить',()=>startBattle(id),'primary');
+  if(!isPlayerOwner(d.owner))add(d.owner?'Отвоевать объект':'Очистить и захватить',()=>{if(n.importedGuard&&!d.owner&&!d.guard){d.owner=state.playerKingdomId;render()}else startBattle(id)},'primary');
   if(isPlayerOwner(d.owner))add('Усилить гарнизон (2 бойца)',()=>reinforce(id));
  }
  if(at&&['forest','mountain'].includes(n.type)&&d.guard)add('Вступить в бой',()=>startBattle(id),'primary');
  if(at&&n.type==='camp'&&!isPlayerOwner(d.owner))add('Атаковать лагерь',()=>startBattle(id),'danger');
+}
+function collectMapResource(n,d){
+ const loot=n.loot;
+ if(d.found||d.guard||state.playerPos!==n.id||!loot||!['gold','wood','crystal'].includes(loot.material)||!Number.isSafeInteger(loot.amount)||loot.amount<1)return;
+ d.found=true;
+ state[loot.material]+=loot.amount;
+ syncPlayerKingdom();log(n.name+' · +'+loot.amount);render();
 }
 function collectChest(id){
  const d=state.nodes[id];if(d.found)return;d.found=true;findRelic();gainXP(40);state.gold+=80;state.crystal+=1;state.wood+=2;log('В сундуке найдены 80 золотых, 2 древесины и кристалл.');actionNode=null;render();showToast('Находка собрана!');
@@ -152,10 +164,11 @@ function startBattle(id,opts={}){
  const defendingKingdom=kingdomById(d.owner);
  let power=opts.enemyHero?(state.enemyStrength||9):(defendingKingdom?Math.max(d.guard||0,Math.ceil((d.garrison||0)/2),defendingKingdom.ai?0:Math.ceil((defendingKingdom.army||0)/5),defendingKingdom.ai?3:6):(d.guard||6));
  if(n.type==='camp'&&!opts.enemyHero)power=10;
+ if(n.importedGuard&&!opts.enemyHero&&d.guard&&!d.owner)power=Math.min(35,Math.max(2,Math.ceil(d.guard/2)));
  const rival=opts.enemyHero&&kingdomById(opts.kingdom);
  const commander=rival&&(opts.commander==='deputy'?rival.deputy:rival);
  const artifactBonus=modifiers(state.roster[state.activeIndex]).power;
- battle={node:id,targetOwner:d.owner,enemyHero:!!opts.enemyHero,enemyKingdom:opts.kingdom,enemyCommander:opts.commander,enemyRanks:commander?.ranks?.slice()||(!opts.enemyHero&&defendingKingdom?.ai?(n.type==='town'?(townData(n),d.reserve):d.reserve)?.slice():null),enemyDoctrine:rival?.doctrine||defendingKingdom?.doctrine,enemyName:opts.enemyHero?(rival?rival.name+' · '+(opts.commander==='deputy'?'Разведчик':'Военачальник'):'Вражеский герой'):defendingKingdom?`Армия королевства «${defendingKingdom.name}»`:n.type==='camp'?'Стража Чёрного Знамени':`Стража: ${n.name}`,enemyMax:power*14,enemyHp:power*14,playerMax:100+state.troops*2,playerHp:state.playerHp,playerPower:h.power+Math.floor(state.troops/2)+artifactBonus+(state.roster[state.activeIndex].tempered?4:0),enemyPower:power,spellUsed:false,round:1,enemyType:n.type,terrain:mapTerrain[square(n)]||"plain",realm:n.type==="town"?nation(n):null};
+ battle={node:id,targetOwner:d.owner,enemyHero:!!opts.enemyHero,enemyKingdom:opts.kingdom,enemyCommander:opts.commander,enemyRanks:commander?.ranks?.slice()||(!opts.enemyHero&&defendingKingdom?.ai?(n.type==='town'?(townData(n),d.reserve):d.reserve)?.slice():null),enemyDoctrine:rival?.doctrine||defendingKingdom?.doctrine,enemyName:opts.enemyHero?(rival?rival.name+' · '+(opts.commander==='deputy'?'Разведчик':'Военачальник'):'Вражеский герой'):defendingKingdom?`Армия королевства «${defendingKingdom.name}»`:n.type==='camp'?'Стража Чёрного Знамени':`Стража: ${n.name}`,enemyMax:power*14,enemyHp:power*14,playerMax:100+state.troops*2,playerHp:state.playerHp,playerPower:h.power+Math.floor(state.troops/2)+artifactBonus+(state.roster[state.activeIndex].tempered?4:0),enemyPower:power,neutralCount:n.importedGuard&&!opts.enemyHero&&!d.owner?d.guard:0,spellUsed:false,round:1,enemyType:n.type,terrain:mapTerrain[square(n)]||"plain",realm:n.type==="town"?nation(n):null};
  defending=false;
  $('battleTitle').textContent=`Сражение за ${n.name}`;$('battleIntro').textContent=`${h.name} ведёт отряд против ${battle.enemyName}. Победа позволит захватить объект.`;
  $('playerBattleName').textContent=h.name;$('enemyBattleName').textContent=battle.enemyName;

@@ -1823,3 +1823,9 @@ body:not(.gg-menu) main{padding:8px;max-width:1900px}
 @media(max-width:720px),(max-width:1000px) and (pointer:coarse){#mapWorld::before{opacity:.42}#mapWorld::after{animation:none;opacity:.12}#mapWorld .terrain-cell.water::after{animation:none}}
 @media(prefers-reduced-motion:reduce){#mapWorld::after,#mapWorld .terrain-cell.water::after{animation:none!important}}
 .gg-lite #mapWorld::after,.gg-lite #mapWorld .terrain-cell.water::after{animation:none;display:none}
+
+#turnQueue{display:flex;gap:5px;overflow-x:auto;list-style:none;margin:0 0 6px;padding:2px 0;font:12px system-ui}
+#turnQueue li{flex:none;padding:4px 7px;border:1px solid #547468;border-radius:3px;background:#263b35;color:#edf0df}
+#turnQueue .queue-enemy{background:#452d2b;border-color:#8b5c51}
+#turnQueue li[aria-current="step"]{border-color:#e8c37f;color:#ffe6ac}
+#attackForecast{margin-top:6px;padding:6px 8px;background:#252b28;color:#f1dfb9;font:13px/1.4 system-ui}
